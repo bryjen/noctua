@@ -1,0 +1,113 @@
+@page "/transactions"
+@using ShadcnBlazor.Components.DataTable
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Card
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<PageTitle>Transactions – SmartFinances</PageTitle>
+
+<div class="flex flex-col gap-6 px-6 py-6">
+
+    @* ── Page header ── *@
+    <div>
+        <h1 class="text-2xl font-bold text-foreground">Transactions</h1>
+        <p class="text-sm text-muted-foreground mt-0.5">View and manage your financial activity across all accounts.</p>
+    </div>
+
+    @* ── Data table ── *@
+    <DataTable T="TransactionItem"
+               Items="FilteredTransactions"
+               PageSize="8"
+               PageSizeOptions="@(new[] { 8, 15, 25, 50 })"
+               Label="Transactions table"
+               Hover="true">
+
+        <ToolBarContent>
+            <div class="flex items-center justify-between gap-3 mb-3">
+                @* Search *@
+                <div class="relative w-72">
+                    <LuSearch class="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+                    <input type="text"
+                           placeholder="Filter merchants..."
+                           value="@SearchQuery"
+                           @oninput="@(e => SearchQuery = e.Value?.ToString() ?? string.Empty)"
+                           class="w-full pl-9 pr-3 h-9 rounded-md border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
+                </div>
+                @* Actions *@
+                <Button Variant="Variant.Default" Size="Size.Sm">
+                    <LuPlus class="size-4 mr-1.5" />
+                    Add Transaction
+                </Button>
+            </div>
+        </ToolBarContent>
+
+        <Columns>
+            <DataTableColumn T="TransactionItem" Title="DATE" Field="@(t => t.Date)" Sortable="true">
+                <CellTemplate Context="t">
+                    <span class="text-sm text-muted-foreground whitespace-nowrap">@t.Date.ToString("MMM d, yyyy")</span>
+                </CellTemplate>
+            </DataTableColumn>
+
+            <DataTableColumn T="TransactionItem" Title="MERCHANT" Field="@(t => t.Merchant)" Sortable="true">
+                <CellTemplate Context="t">
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-center justify-center size-8 rounded-full text-white text-xs font-semibold shrink-0"
+                             style="background-color: @GetAvatarColor(t.Merchant);">
+                            @t.Merchant[0]
+                        </div>
+                        <span class="text-sm font-medium text-foreground">@t.Merchant</span>
+                    </div>
+                </CellTemplate>
+            </DataTableColumn>
+
+            <DataTableColumn T="TransactionItem" Title="CATEGORY" Field="@(t => t.Category)" Sortable="true">
+                <CellTemplate Context="t">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                          style="@GetCategoryBadgeStyle(t.Category)">
+                        @t.Category
+                    </span>
+                </CellTemplate>
+            </DataTableColumn>
+
+            <DataTableColumn T="TransactionItem" Title="TYPE" Field="@(t => t.Type)" Sortable="true">
+                <CellTemplate Context="t">
+                    <span class="text-xs font-medium text-muted-foreground tracking-wide">@t.Type</span>
+                </CellTemplate>
+            </DataTableColumn>
+
+            <DataTableColumn T="TransactionItem" Title="AMOUNT" Field="@(t => t.Amount)" Sortable="true">
+                <CellTemplate Context="t">
+                    <span class="text-sm font-semibold @(t.Amount >= 0 ? "text-emerald-400" : "text-red-400")">
+                        @(t.Amount >= 0 ? $"+${t.Amount:N2}" : $"-${Math.Abs(t.Amount):N2}")
+                    </span>
+                </CellTemplate>
+            </DataTableColumn>
+
+            <DataTableColumn T="TransactionItem" Title="BALANCE" Field="@(t => t.Balance)" Sortable="true">
+                <CellTemplate Context="t">
+                    <span class="text-sm text-foreground">$@t.Balance.ToString("N2")</span>
+                </CellTemplate>
+            </DataTableColumn>
+        </Columns>
+
+    </DataTable>
+
+    @* ── Summary cards ── *@
+    <div class="grid grid-cols-3 gap-4">
+        <Card>
+            <p class="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Total Spending (This Month)</p>
+            <p class="text-2xl font-bold text-red-400">-$@TotalSpending.ToString("N2")</p>
+        </Card>
+        <Card>
+            <p class="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Total Income (This Month)</p>
+            <p class="text-2xl font-bold text-emerald-400">+$@TotalIncome.ToString("N2")</p>
+        </Card>
+        <Card>
+            <p class="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Net Savings</p>
+            <p class="text-2xl font-bold @(NetSavings >= 0 ? "text-emerald-400" : "text-red-400")">
+                @(NetSavings >= 0 ? "+" : "-")$@Math.Abs(NetSavings).ToString("N2")
+            </p>
+        </Card>
+    </div>
+
+</div>

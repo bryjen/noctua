@@ -1,10 +1,13 @@
-using SmartFinances.Web.Components;
+using SmartFinances.Web;
+using SmartFinances.Web.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.ConfigureFrontend();
 
 var app = builder.Build();
 

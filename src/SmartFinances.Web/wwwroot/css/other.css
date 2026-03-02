@@ -1,3 +1,23 @@
+html {
+    font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Accordion body enter animation */
+@keyframes accordion-down {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-accordion-down {
+    animation: accordion-down 0.18s ease-out forwards;
+}
+
 h1:focus {
     outline: none;
 }
@@ -35,4 +55,50 @@ h1:focus {
 
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
+}
+
+/* Scrollbar override - after imports, outside @layer */
+* {
+    scrollbar-width: thin !important;
+    scrollbar-color: transparent transparent;
+}
+
+*:hover {
+    scrollbar-color: hsl(var(--border)) transparent;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 9999px;
+    transition: background-color 0.2s;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+}
+
+html {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+
+/* ── Debug panel size tokens (right side only) ───────────────────────────── */
+:root {
+    --debug-expanded:      25rem;   /* debug panel expanded width  */
+    --debug-collapsed:      4rem;   /* debug panel collapsed width */
+    --panel-inset:          1rem;   /* right-4 inset               */
+    --panel-gap:           0.25rem; /* breathing room              */
+
+    /* derived: header right edge / chat padding-right */
+    --debug-offset-expanded:  calc(var(--debug-expanded)  + var(--panel-inset) + var(--panel-gap));
+    --debug-offset-collapsed: calc(var(--debug-collapsed) + var(--panel-inset) + var(--panel-gap));
+}
+
+/* ── Panel transition (replaces Tailwind transition-[width]) ─────────────── */
+.panel-width-transition {
+    transition: width 300ms ease-in-out;
 }

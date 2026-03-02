@@ -1,0 +1,229 @@
+@page "/budgets"
+@using ShadcnBlazor.Components.Card
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Badge
+@using ShadcnBlazor.Components.DataTable
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<PageTitle>Budgets – SmartFinances</PageTitle>
+
+<div class="flex flex-col gap-6 px-6 py-6">
+    @RenderPageHeader
+    @RenderSummaryCards
+    @RenderActiveCategories
+    @RenderRecentTransactions
+</div>
+
+@code {
+
+    // ── Page header ───────────────────────────────────────────────────────────
+
+    private RenderFragment RenderPageHeader => __builder =>
+    {
+        <div class="flex items-end justify-between">
+            <div>
+                <p class="text-sm text-muted-foreground font-medium uppercase tracking-wider mb-1">Monthly Budget</p>
+                <h1 class="text-3xl font-bold text-foreground">October 2023</h1>
+                <p class="text-sm text-muted-foreground mt-1">Manage your spending limits and track your financial health across different categories.</p>
+            </div>
+            <Button Variant="Variant.Default" Size="Size.Md">
+                <LuPlus class="size-4 mr-1.5" />
+                Add Budget
+            </Button>
+        </div>
+    };
+
+    // ── Summary cards ─────────────────────────────────────────────────────────
+
+    private RenderFragment RenderSummaryCards => __builder =>
+    {
+        <div class="grid grid-cols-3 gap-4">
+            @* Total Budget *@
+            <Card>
+                <div class="flex items-start justify-between mb-3">
+                    <span class="text-sm text-muted-foreground">Total Budget</span>
+                    <div class="flex items-center justify-center size-8 rounded-full bg-muted">
+                        <LuLandmark class="size-4 text-muted-foreground" />
+                    </div>
+                </div>
+                <div class="text-2xl font-bold text-foreground">$@TotalBudget.ToString("N2")</div>
+                <div class="flex items-center gap-1 mt-1.5">
+                    <LuTrendingUp class="size-3.5 text-emerald-400" />
+                    <span class="text-xs text-emerald-400">+2.5% from last month</span>
+                </div>
+            </Card>
+
+            @* Total Spent *@
+            <Card>
+                <div class="flex items-start justify-between mb-3">
+                    <span class="text-sm text-muted-foreground">Total Spent</span>
+                    <div class="flex items-center justify-center size-8 rounded-full bg-muted">
+                        <LuCreditCard class="size-4 text-muted-foreground" />
+                    </div>
+                </div>
+                <div class="text-2xl font-bold text-foreground">$@TotalSpent.ToString("N2")</div>
+                <div class="mt-1.5">
+                    <span class="text-xs text-muted-foreground">@SpentPercent.ToString("F0")% of total budget</span>
+                </div>
+            </Card>
+
+            @* Remaining *@
+            <Card>
+                <div class="flex items-start justify-between mb-3">
+                    <span class="text-sm text-muted-foreground">Remaining</span>
+                    <div class="flex items-center justify-center size-8 rounded-full bg-muted">
+                        <LuPiggyBank class="size-4 text-muted-foreground" />
+                    </div>
+                </div>
+                <div class="text-2xl font-bold @(Remaining >= 0 ? "text-emerald-400" : "text-red-400")">
+                    $@Remaining.ToString("N2")
+                </div>
+                <div class="mt-1.5">
+                    <span class="text-xs text-muted-foreground">On track to save</span>
+                </div>
+            </Card>
+        </div>
+    };
+
+    // ── Active categories ─────────────────────────────────────────────────────
+
+    private RenderFragment RenderActiveCategories => __builder =>
+    {
+        <div>
+            <h2 class="text-base font-semibold text-foreground mb-4">Active Categories</h2>
+            <div class="grid grid-cols-4 gap-4">
+                @foreach (var cat in Categories)
+                {
+                    var c = cat;
+                    var pct = CategoryPercent(c);
+                    var barColor = ProgressColor(pct);
+                    <Card>
+                        @* Category header *@
+                        <div class="flex items-start justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="flex items-center justify-center size-9 rounded-lg"
+                                     style="background-color: @(c.Color)22; color: @c.Color;">
+                                    @RenderCategoryIcon(c.IconName, "size-4")
+                                </div>
+                                <div>
+                                    <div class="text-sm font-semibold text-foreground leading-tight">@c.Name</div>
+                                    <div class="text-xs text-muted-foreground">@c.Subtitle</div>
+                                </div>
+                            </div>
+                            <Button Variant="Variant.Ghost" Size="Size.Sm" Class="size-7 p-0 text-muted-foreground">
+                                <LuEllipsis class="size-4" />
+                            </Button>
+                        </div>
+
+                        @* Spent / Total *@
+                        <div class="flex items-baseline gap-1 mb-2">
+                            <span class="text-xs text-muted-foreground">Spent</span>
+                            <span class="text-base font-bold text-foreground ml-1">$@c.Spent.ToString("N0")</span>
+                            <span class="text-xs text-muted-foreground">/ $@c.Total.ToString("N0")</span>
+                        </div>
+
+                        @* Progress bar *@
+                        <div class="h-1.5 w-full rounded-full bg-muted overflow-hidden mb-2">
+                            <div class="h-full rounded-full transition-all duration-500"
+                                 style="width: @pct.ToString("F1")%; background-color: @barColor;"></div>
+                        </div>
+
+                        @* Percent label *@
+                        <div class="text-right">
+                            <span class="text-xs font-medium" style="color: @barColor;">@pct.ToString("F0")% used</span>
+                        </div>
+                    </Card>
+                }
+
+                @* Create Category placeholder *@
+                <Card Class="flex items-center justify-center cursor-pointer border-dashed hover:brightness-110 transition-all min-h-[140px]">
+                    <div class="flex flex-col items-center gap-2 text-muted-foreground">
+                        <div class="flex items-center justify-center size-9 rounded-full bg-muted">
+                            <LuPlus class="size-4" />
+                        </div>
+                        <span class="text-sm font-medium">Create Category</span>
+                    </div>
+                </Card>
+            </div>
+        </div>
+    };
+
+    // ── Recent transactions ───────────────────────────────────────────────────
+
+    private RenderFragment RenderRecentTransactions => __builder =>
+    {
+        <div>
+            <DataTable T="BudgetTransaction"
+                       Items="RecentTransactions"
+                       PageSize="8"
+                       PageSizeOptions="@(new[] { 8, 12, 25 })"
+                       Label="Recent transactions">
+
+                <ToolBarContent>
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-base font-semibold text-foreground">Recent Transactions</h2>
+                        <Button Variant="Variant.Ghost" Size="Size.Md">View All</Button>
+                    </div>
+                </ToolBarContent>
+
+                <Columns>
+                    <DataTableColumn T="BudgetTransaction" Title="DATE" Field="@(t => t.Date)" Sortable="true">
+                        <CellTemplate Context="t">
+                            <span class="text-sm text-muted-foreground whitespace-nowrap">@t.Date.ToString("MMM d")</span>
+                        </CellTemplate>
+                    </DataTableColumn>
+
+                    <DataTableColumn T="BudgetTransaction" Title="MERCHANT" Field="@(t => t.Merchant)" Sortable="true">
+                        <CellTemplate Context="t">
+                            <span class="text-sm font-medium text-foreground">@t.Merchant</span>
+                        </CellTemplate>
+                    </DataTableColumn>
+
+                    <DataTableColumn T="BudgetTransaction" Title="CATEGORY" Field="@(t => t.Category)" Sortable="true">
+                        <CellTemplate Context="t">
+                            <Badge Size="Size.Md" style="@GetCategoryBadgeStyle(t.Category)">
+                                @t.Category
+                            </Badge>
+                        </CellTemplate>
+                    </DataTableColumn>
+
+                    <DataTableColumn T="BudgetTransaction" Title="AMOUNT" Field="@(t => t.Amount)" Sortable="true">
+                        <CellTemplate Context="t">
+                            <span class="text-sm font-semibold @(t.Amount >= 0 ? "text-emerald-400" : "text-red-400")">
+                                @(t.Amount >= 0 ? $"+${t.Amount:N2}" : $"-${Math.Abs(t.Amount):N2}")
+                            </span>
+                        </CellTemplate>
+                    </DataTableColumn>
+                </Columns>
+
+            </DataTable>
+        </div>
+    };
+
+    // ── Icon helper ───────────────────────────────────────────────────────────
+
+    private static RenderFragment RenderCategoryIcon(string iconName, string cssClass) => __builder =>
+    {
+        switch (iconName)
+        {
+            case "LuShoppingCart": <LuShoppingCart class="@cssClass" />
+                break;
+            case "LuUtensils":     <LuUtensils     class="@cssClass" />
+                break;
+            case "LuCar":          <LuCar          class="@cssClass" />
+                break;
+            case "LuZap":          <LuZap          class="@cssClass" />
+                break;
+            case "LuMonitor":      <LuMonitor      class="@cssClass" />
+                break;
+            case "LuShoppingBag":  <LuShoppingBag  class="@cssClass" />
+                break;
+            case "LuHeart":        <LuHeart        class="@cssClass" />
+                break;
+            default:               <LuCircle       class="@cssClass" />
+                break;
+        }
+
+        ;
+    };
+}

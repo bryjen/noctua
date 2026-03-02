@@ -1,0 +1,74 @@
+@inherits ShadcnComponentBase
+
+@Render
+
+@code {
+    private RenderFragment Render => __builder =>
+    {
+        <div class="nav-scroll h-full w-full py-4 px-3 flex flex-col overflow-x-hidden overflow-y-auto @(HideToggleButton ? "pt-6" : "")">
+            <!-- Header: Logo + Toggle Button -->
+            @if (!HideToggleButton)
+            {
+                <div class="shrink-0 mb-4">
+                    <div class="flex items-center @(Collapsed ? "justify-center" : "justify-between")">
+                        <div class="flex items-center gap-2 @(Collapsed ? "justify-center w-full" : "")">
+                            <LuWallet class="size-5 shrink-0" />
+                            @if (!Collapsed)
+                            {
+                                <span class="text-lg font-semibold text-foreground whitespace-nowrap">SmartFinances</span>
+                            }
+                        </div>
+                        @if (!Collapsed)
+                        {
+                            <button @onclick="OnToggle" class="p-1 rounded-md hover:bg-muted transition-colors text-muted-foreground flex-shrink-0">
+                                <LuPanelLeftClose class="size-4" />
+                            </button>
+                        }
+                    </div>
+                    @if (Collapsed)
+                    {
+                        <div class="flex justify-center pt-4">
+                            <button @onclick="OnToggle" class="p-1 rounded-md hover:bg-muted transition-colors text-muted-foreground">
+                                <LuPanelLeftOpen class="size-4" />
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="flex-1 flex flex-col gap-2 overflow-hidden pt-2">
+                <NavLink href="/" Match="NavLinkMatch.All" class="@GetNavButtonClass("/")">
+                    <LuLayoutDashboard class="size-4 shrink-0" />
+                    @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Dashboard</span> }
+                </NavLink>
+
+                <NavLink href="/transactions" class="@GetNavButtonClass("/transactions")">
+                    <LuArrowLeftRight class="size-4 shrink-0" />
+                    @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Transactions</span> }
+                </NavLink>
+
+                <NavLink href="/budgets" class="@GetNavButtonClass("/budgets")">
+                    <LuTarget class="size-4 shrink-0" />
+                    @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Budgets</span> }
+                </NavLink>
+
+                <NavLink href="/goals" class="@GetNavButtonClass("/goals")">
+                    <LuChartBar class="size-4 shrink-0" />
+                    @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Goals</span> }
+                </NavLink>
+                
+                <NavLink href="/chat" class="@GetNavButtonClass("/chat")">
+                    <LuMessageSquareText class="size-4 shrink-0" />
+                    @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Chat</span> }
+                </NavLink>
+            </div>
+
+            <div class="shrink-0 flex flex-col gap-2 pt-2">
+                <NavLink href="/settings/import" class="@GetNavButtonClass("/settings", prefixMatch: true)">
+                    <LuSettings class="size-4 shrink-0" />
+                    @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Settings</span> }
+                </NavLink>
+            </div>
+        </div>
+    };
+}

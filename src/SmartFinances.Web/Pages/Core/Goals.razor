@@ -1,0 +1,152 @@
+@page "/goals"
+@using ShadcnBlazor.Components.Card
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Badge
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<PageTitle>Goals – SmartFinances</PageTitle>
+
+<div class="flex flex-col gap-6 px-6 py-6">
+    @RenderPageHeader
+    @RenderSummaryCards
+    @RenderGoalsGrid
+</div>
+
+@code {
+
+    // ── Page header ───────────────────────────────────────────────────────────
+
+    private RenderFragment RenderPageHeader => __builder =>
+    {
+        <div class="flex items-start justify-between">
+            <div>
+                <h1 class="text-2xl font-bold text-foreground">Savings Goals</h1>
+                <p class="text-sm text-muted-foreground mt-0.5">Manage and track your long-term financial objectives.</p>
+            </div>
+            <Button Variant="Variant.Default" Size="Size.Md">
+                <LuPlus class="size-4 mr-1.5" />
+                Add New Goal
+            </Button>
+        </div>
+    };
+
+    // ── Summary cards ─────────────────────────────────────────────────────────
+
+    private RenderFragment RenderSummaryCards => __builder =>
+    {
+        <div class="grid grid-cols-3 gap-4">
+            <Card>
+                <div class="flex items-start justify-between mb-3">
+                    <span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Total Saved</span>
+                    <div class="flex items-center justify-center size-8 rounded-full bg-muted">
+                        <LuPiggyBank class="size-4 text-muted-foreground" />
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-bold text-foreground">$@TotalSaved.ToString("N2")</span>
+                    <div class="flex items-center gap-1">
+                        <LuTrendingUp class="size-3.5 text-emerald-400" />
+                        <span class="text-xs text-emerald-400">8.2%</span>
+                    </div>
+                </div>
+            </Card>
+
+            <Card>
+                <div class="flex items-start justify-between mb-3">
+                    <span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Active Goals</span>
+                    <div class="flex items-center justify-center size-8 rounded-full bg-muted">
+                        <LuTarget class="size-4 text-muted-foreground" />
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-bold text-foreground">@ActiveGoals.ToString("D2")</span>
+                    <span class="text-sm text-muted-foreground">on track</span>
+                </div>
+            </Card>
+
+            <Card>
+                <div class="flex items-start justify-between mb-3">
+                    <span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Monthly Contribution</span>
+                    <div class="flex items-center justify-center size-8 rounded-full bg-muted">
+                        <LuArrowUpRight class="size-4 text-muted-foreground" />
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-bold text-foreground">$@TotalMonthly.ToString("N2")</span>
+                    <div class="flex items-center gap-1">
+                        <LuTrendingUp class="size-3.5 text-emerald-400" />
+                        <span class="text-xs text-emerald-400">12%</span>
+                    </div>
+                </div>
+            </Card>
+        </div>
+    };
+
+    // ── Goals grid ────────────────────────────────────────────────────────────
+
+    private RenderFragment RenderGoalsGrid => __builder =>
+    {
+        <div class="grid grid-cols-3 gap-4">
+            @foreach (var goal in GoalsList)
+            {
+                var g = goal;
+                var pct = GoalPercent(g);
+                var barColor = ProgressBarColor(g.Status);
+                <Card>
+                    @* Header row: name + badges *@
+                    <div class="flex items-start justify-between mb-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-base font-semibold text-foreground">@g.Name</span>
+                            <Badge Size="Size.Md" style="@CategoryBadgeStyle(g.CategoryColor)">@g.Category</Badge>
+                            <Badge Size="Size.Md" style="@StatusBadgeStyle(g.Status)">@StatusLabel(g.Status)</Badge>
+                        </div>
+                    </div>
+
+                    @* Subtitle *@
+                    <p class="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-4">@g.Subtitle</p>
+
+                    @* Progress label *@
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs text-muted-foreground">Progress</span>
+                        <span class="text-xs font-medium text-foreground">
+                            $@g.Saved.ToString("N0") / $@g.Target.ToString("N0")
+                        </span>
+                    </div>
+
+                    @* Progress bar *@
+                    <div class="h-2 w-full rounded-full bg-muted overflow-hidden mb-4">
+                        <div class="h-full rounded-full transition-all duration-500"
+                             style="width: @pct.ToString("F1")%; background-color: @barColor;"></div>
+                    </div>
+
+                    @* Footer: target date + view details *@
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            @if (g.IsFinished)
+                            {
+                                <LuCircleCheck class="size-3.5 text-emerald-400" />
+                                <span>Finished: @g.TargetLabel</span>
+                            }
+                            else
+                            {
+                                <LuCalendar class="size-3.5" />
+                                <span>Target: @g.TargetLabel</span>
+                            }
+                        </div>
+                        <Button Variant="Variant.Ghost" Size="Size.Sm">View Details</Button>
+                    </div>
+                </Card>
+            }
+
+            @* Create New Goal placeholder *@
+            <Card Class="flex items-center justify-center cursor-pointer border-dashed hover:brightness-110 transition-all min-h-[180px]">
+                <div class="flex flex-col items-center gap-2 text-muted-foreground">
+                    <div class="flex items-center justify-center size-10 rounded-full bg-muted">
+                        <LuPlus class="size-5" />
+                    </div>
+                    <span class="text-sm font-medium">Create New Goal</span>
+                </div>
+            </Card>
+        </div>
+    };
+}
