@@ -1,8 +1,16 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using SmartFinances.Web;
 using SmartFinances.Web.Configuration;
 using SmartFinances.Web.Data;
+using SmartFinances.Web.Data.Initialization;
 using SmartFinances.Web.Services;
+using SmartFinances.Web.Services.Imports;
+
+var englishCulture = CultureInfo.GetCultureInfo("en-US");
+CultureInfo.DefaultThreadCurrentCulture = englishCulture;
+CultureInfo.DefaultThreadCurrentUICulture = englishCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,16 +20,27 @@ builder.Services.AddRazorComponents()
 
 builder.Services.ConfigureFrontend();
 
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    options.DefaultRequestCulture = new RequestCulture(englishCulture);
+    options.SupportedCultures = [englishCulture];
+    options.SupportedUICultures = [englishCulture];
+});
+
 builder.Services.AddDbContext<AppDbContext>(opt =>
     opt.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<TransactionService>();
+builder.Services.AddScoped<TransactionImportService>();
+builder.Services.AddScoped<ITransactionCsvParser, ScotiabankCsvParser>();
 
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.EnsureCreated();
+    AppDbBootstrapper.EnsureImportSchema(db);
 }
 
 // Configure the HTTP request pipeline.
@@ -35,6 +54,7 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseRequestLocalization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();

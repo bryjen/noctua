@@ -1,8 +1,141 @@
-﻿@page "/transactions/import"
+@page "/transactions/import"
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Shared.Models.Enums
 @layout TransactionsWithNavLayout
 
-<h3>Import</h3>
+<PageTitle>Import Transactions - SmartFinances</PageTitle>
 
-@code {
-    
-}
+<div class="flex flex-col gap-6 px-6 py-6">
+
+    <div>
+        <h1 class="text-2xl font-bold text-foreground">Import Transactions</h1>
+        <p class="text-sm text-muted-foreground mt-0.5">Upload your bank statements to sync your financial activity.</p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(LastImportSummary))
+    {
+        <div class="rounded-md border border-border bg-muted/30 px-4 py-2 text-sm text-foreground">
+            @LastImportSummary
+        </div>
+    }
+
+    <section class="rounded-lg border border-border bg-card/20 p-4">
+        <InputFile id="import-file-input" OnChange="OnFileSelected" accept=".csv" class="hidden" />
+
+        <label for="import-file-input"
+               @ondragenter="() => IsDragOver = true"
+               @ondragleave="() => IsDragOver = false"
+               @ondragover:preventDefault
+               @ondrop="() => IsDragOver = false"
+               class="block cursor-pointer rounded-lg border-2 border-dashed px-6 py-12 text-center transition-colors @(IsDragOver ? "border-ring bg-ring/5" : "border-border")">
+            <div class="mx-auto mb-4 inline-flex size-12 items-center justify-center rounded-full bg-muted/60">
+                <LuFileUp class="size-5 text-muted-foreground" />
+            </div>
+            <p class="text-xl font-semibold text-foreground">Drag and drop or click to upload CSV</p>
+            <p class="mt-2 text-sm text-muted-foreground">Supports standard banking formats (Monzo, Chase, Scotiabank)</p>
+        </label>
+
+        <div class="mt-4 flex items-center justify-between gap-3 rounded-md border border-border bg-background/30 px-3 py-2">
+            @if (SelectedFile is null)
+            {
+                <p class="text-sm text-muted-foreground">No file selected.</p>
+            }
+            else
+            {
+                <div class="flex min-w-0 items-center gap-2">
+                    <LuFileText class="size-4 shrink-0 text-muted-foreground" />
+                    <p class="truncate text-sm font-medium text-foreground">@SelectedFile.Name</p>
+                    <span class="text-xs text-muted-foreground">@SelectedFileSize</span>
+                </div>
+            }
+
+            <div class="flex items-center gap-2">
+                <Button Variant="Variant.Secondary"
+                        State="@(SelectedFile is null ? ButtonState.Disabled : null)"
+                        OnClick="@(_ => ClearSelectedFile())">
+                    Clear
+                </Button>
+                <Button Variant="Variant.Default"
+                        State="@(IsImporting ? ButtonState.Loading : (CanImport ? null : ButtonState.Disabled))"
+                        OnClick="@(_ => ImportCsvAsync())">
+                    Import CSV
+                </Button>
+            </div>
+        </div>
+    </section>
+
+    <section class="space-y-4">
+        <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Import History</h2>
+            <div class="flex items-center gap-3 text-sm">
+                <Button Variant="Variant.Outline"
+                        Size="Size.Md"
+                        State="@(History.Count == 0 ? ButtonState.Disabled : null)"
+                        OnClick="@(_ => ExportLogs())">
+                    Export Logs
+                </Button>
+                <button class="text-amber-300 hover:text-amber-200 transition-colors disabled:opacity-60"
+                        disabled="@(IsLoadingAll || !HasMoreHistory)"
+                        @onclick="ViewAllAsync">
+                    View all
+                </button>
+            </div>
+        </div>
+
+        <div class="rounded-lg border border-border overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-muted/40 text-xs uppercase tracking-widest text-muted-foreground">
+                    <tr>
+                        <th class="px-4 py-3 text-left">Filename</th>
+                        <th class="px-4 py-3 text-left">Date & Time</th>
+                        <th class="px-4 py-3 text-right">Total Rows</th>
+                        <th class="px-4 py-3 text-right">Duplicates</th>
+                        <th class="px-4 py-3 text-right">Inserted</th>
+                        <th class="px-4 py-3 text-right">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (IsHistoryLoading)
+                    {
+                        <tr>
+                            <td colspan="6" class="px-4 py-6 text-center text-muted-foreground">Loading history...</td>
+                        </tr>
+                    }
+                    else if (History.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6" class="px-4 py-6 text-center text-muted-foreground">No imports yet.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in History)
+                        {
+                            <tr class="border-t border-border/60">
+                                <td class="px-4 py-3 font-medium text-foreground">@item.FileName</td>
+                                <td class="px-4 py-3 text-muted-foreground">@item.StartedAtUtc.ToLocalTime().ToString("MMM dd, yyyy HH:mm")</td>
+                                <td class="px-4 py-3 text-right text-foreground">@item.TotalRows</td>
+                                <td class="px-4 py-3 text-right text-foreground">@item.DuplicateRows</td>
+                                <td class="px-4 py-3 text-right text-emerald-400">@item.InsertedRows</td>
+                                <td class="px-4 py-3 text-right">
+                                    <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold @StatusClass(item.Status)">
+                                        @StatusLabel(item.Status)
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex justify-center">
+            <Button Variant="Variant.Secondary"
+                    State="@(IsLoadingPrevious ? ButtonState.Loading : (HasMoreHistory ? null : ButtonState.Disabled))"
+                    OnClick="@(_ => LoadPreviousImportsAsync())">
+                <LuChevronDown class="mr-2 size-4" /> Load Previous Imports
+            </Button>
+        </div>
+    </section>
+
+</div>

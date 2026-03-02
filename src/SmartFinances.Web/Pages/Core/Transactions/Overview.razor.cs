@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Forms;
 using SmartFinances.Web.Models;
 using SmartFinances.Web.Services;
 
@@ -20,6 +19,7 @@ public partial class Overview : ComponentBase
         "placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
     protected List<Transaction> Transactions { get; set; } = [];
+    protected List<BalancePoint> BalanceSeries { get; set; } = [];
     protected string SearchQuery { get; set; } = string.Empty;
     protected bool IsTableLoading { get; set; }
     protected bool IsLoadMoreLoading { get; set; }
@@ -35,28 +35,6 @@ public partial class Overview : ComponentBase
 
     protected override async Task OnInitializedAsync()
     {
-        await RefreshTotalsAsync();
-        await ResetAndLoadFirstPageAsync();
-    }
-
-    protected IBrowserFile? ImportFile { get; set; }
-    protected bool IsDragOver { get; set; }
-    protected string ImportFileSize => ImportFile is null ? "" :
-        ImportFile.Size < 1024 ? $"{ImportFile.Size} B" :
-        ImportFile.Size < 1048576 ? $"{ImportFile.Size / 1024.0:F1} KB" :
-        $"{ImportFile.Size / 1048576.0:F1} MB";
-
-    protected void OnFileSelected(InputFileChangeEventArgs e) => ImportFile = e.File;
-    protected void ClearImportFile() => ImportFile = null;
-
-    protected async Task ConfirmImport()
-    {
-        if (ImportFile is null) return;
-
-        await using var stream = ImportFile.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
-        await TransactionService.ImportCsvAsync(stream);
-        ImportFile = null;
-
         await RefreshTotalsAsync();
         await ResetAndLoadFirstPageAsync();
     }
@@ -104,6 +82,7 @@ public partial class Overview : ComponentBase
                 searchQuery: LastAppliedSearch);
 
             Transactions.AddRange(next);
+            RebuildBalanceSeries();
         }
         finally
         {
@@ -123,6 +102,8 @@ public partial class Overview : ComponentBase
                 skip: 0,
                 take: LazyLoadBatchSize,
                 searchQuery: LastAppliedSearch);
+
+            RebuildBalanceSeries();
         }
         finally
         {
@@ -136,4 +117,17 @@ public partial class Overview : ComponentBase
         TotalSpending = totals.TotalSpending;
         TotalIncome = totals.TotalIncome;
     }
+
+    private void RebuildBalanceSeries()
+    {
+        BalanceSeries = Transactions
+            .OrderBy(t => t.Date)
+            .ThenBy(t => t.Id)
+            .Select(t => new BalancePoint(
+                t.Date.ToString("MMM d"),
+                (double)t.Balance))
+            .ToList();
+    }
+
+    protected sealed record BalancePoint(string Label, double Balance);
 }

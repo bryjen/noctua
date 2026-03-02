@@ -6,6 +6,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
         <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+        <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**</DefaultItemExcludes>
     </PropertyGroup>
 
     <ItemGroup>
@@ -28,6 +29,10 @@
     <ItemGroup>
       <_ContentIncludedByDefault Remove="artifacts\obj\project.assets.json" />
       <_ContentIncludedByDefault Remove="artifacts\obj\SmartFinances.Web.csproj.nuget.dgspec.json" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="Components\Charts\" />
     </ItemGroup>
 
 

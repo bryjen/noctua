@@ -18,6 +18,22 @@
         <p class="text-sm text-muted-foreground mt-0.5">View and manage your financial activity across all accounts.</p>
     </div>
 
+    @if (BalanceSeries.Count == 0)
+    {
+        <p class="text-sm text-muted-foreground">No transactions to chart yet.</p>
+    }
+    else
+    {
+        <div class="h-[420px] w-full">
+            <LineChart Data="@BalanceSeries" Height="100%">
+                <LineXAxis DataKey="Label" />
+                <LineYAxis />
+                <LineTooltip />
+                <LineSeries DataKey="Balance" Name="Balance" Color="var(--primary)" Smooth="true" />
+            </LineChart>
+        </div>
+    }
+
     @* ── Data table ── *@
     <DataTable T="Transaction"
                Items="Transactions"
@@ -191,6 +207,3 @@
     </div>
 
 </div>
-
-
-
