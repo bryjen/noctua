@@ -42,7 +42,7 @@
                     @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Dashboard</span> }
                 </NavLink>
 
-                <NavLink href="/transactions" class="@GetNavButtonClass("/transactions")">
+                <NavLink href="/transactions/overview" class="@GetNavButtonClass("/transactions", prefixMatch: true)">
                     <LuArrowLeftRight class="size-4 shrink-0" />
                     @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Transactions</span> }
                 </NavLink>

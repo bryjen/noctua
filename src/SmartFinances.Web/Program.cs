@@ -1,5 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using SmartFinances.Web;
 using SmartFinances.Web.Configuration;
+using SmartFinances.Web.Data;
+using SmartFinances.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,7 +12,17 @@ builder.Services.AddRazorComponents()
 
 builder.Services.ConfigureFrontend();
 
+builder.Services.AddDbContext<AppDbContext>(opt =>
+    opt.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddScoped<TransactionService>();
+
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

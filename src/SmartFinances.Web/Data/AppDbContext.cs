@@ -1,6 +1,29 @@
-﻿namespace SmartFinances.Web.Data;
+using Microsoft.EntityFrameworkCore;
+using SmartFinances.Web.Models;
 
-public class AppDbContext
+namespace SmartFinances.Web.Data;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
-    
+    public DbSet<Transaction> Transactions => Set<Transaction>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Transaction>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Filter).HasMaxLength(64);
+            entity.Property(e => e.Date).IsRequired();
+            entity.Property(e => e.Description).IsRequired().HasMaxLength(512);
+            entity.Property(e => e.SubDescription).HasMaxLength(512);
+            entity.Property(e => e.Type).IsRequired().HasMaxLength(64);
+            entity.Property(e => e.Amount).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.Balance).HasColumnType("decimal(18,2)");
+
+            entity.HasIndex(e => e.Date);
+        });
+    }
 }

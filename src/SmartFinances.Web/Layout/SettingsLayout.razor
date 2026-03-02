@@ -8,14 +8,26 @@
     <nav class="w-44 shrink-0 px-3 py-6 flex flex-col gap-6 border-r border-border">
 
         <div class="flex flex-col gap-0.5">
+            <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">Preferences</p>
+            <NavLink href="/settings/general"      class="@NavClass("/settings/general")">General</NavLink>
+            <NavLink href="/settings/integrations" class="@NavClass("/settings/integrations")">Integrations</NavLink>
+        </div>
+
+        <div class="flex flex-col gap-0.5">
             <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">Data</p>
             <NavLink href="/settings/import"     class="@NavClass("/settings/import")">Import</NavLink>
             <NavLink href="/settings/categories" class="@NavClass("/settings/categories")">Categories</NavLink>
+            <NavLink href="/settings/usage"      class="@NavClass("/settings/usage")">Usage</NavLink>
         </div>
 
         <div class="flex flex-col gap-0.5">
             <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">General</p>
             <NavLink href="/settings/appearance" class="@NavClass("/settings/appearance")">Appearance</NavLink>
+        </div>
+
+        <div class="flex flex-col gap-0.5">
+            <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">Info</p>
+            <NavLink href="/settings/about" class="@NavClass("/settings/about")">About</NavLink>
         </div>
 
     </nav>

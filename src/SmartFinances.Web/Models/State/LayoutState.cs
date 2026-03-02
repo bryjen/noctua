@@ -1,4 +1,4 @@
-namespace SmartFinances.Web.Configuration;
+namespace SmartFinances.Web.Models.State;
 
 public class LayoutState
 {

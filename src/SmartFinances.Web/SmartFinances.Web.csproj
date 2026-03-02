@@ -16,6 +16,8 @@
 
     <ItemGroup>
         <PackageReference Include="EasyAppDev.Blazor.Icons.Lucide" Version="2.0.4" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.*" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.*" />
         <PackageReference Include="TailwindMerge.NET" Version="1.2.0" />
     </ItemGroup>
 
@@ -24,8 +26,9 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Folder Include="Models\" />
-      <Folder Include="Services\" />
+      <_ContentIncludedByDefault Remove="artifacts\obj\project.assets.json" />
+      <_ContentIncludedByDefault Remove="artifacts\obj\SmartFinances.Web.csproj.nuget.dgspec.json" />
     </ItemGroup>
+
 
 </Project>
