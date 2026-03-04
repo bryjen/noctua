@@ -1,5 +1,6 @@
 @page "/transactions/overview"
 @using SmartFinances.Web.Models
+@using SmartFinances.Web.Services.Plaid
 @using ShadcnBlazor.Components.DataTable
 @using ShadcnBlazor.Components.Button
 @using ShadcnBlazor.Components.Card
@@ -18,29 +19,56 @@
         <p class="text-sm text-muted-foreground mt-0.5">View and manage your financial activity across all accounts.</p>
     </div>
 
+    @* ── Plaid accounts strip ── *@
+    @if (IsPlaidLinked && PlaidAccounts.Count > 0)
+    {
+        <div class="flex flex-wrap gap-3">
+            @foreach (var account in PlaidAccounts)
+            {
+                <div class="flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3 min-w-[180px]">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="text-sm font-medium text-foreground">@account.Name</span>
+                        @if (account.Mask is not null)
+                        {
+                            <span class="text-xs text-muted-foreground font-mono">••••@account.Mask</span>
+                        }
+                    </div>
+                    <span class="text-xs text-muted-foreground capitalize">@account.Type@(account.Subtype is not null ? $" / {account.Subtype}" : "")</span>
+                    @if (account.CurrentBalance.HasValue)
+                    {
+                        <span class="text-base font-semibold text-foreground">@account.CurrentBalance.Value.ToString("C") <span class="text-xs text-muted-foreground">@account.Currency</span></span>
+                    }
+                </div>
+            }
+        </div>
+    }
+
     @if (BalanceSeries.Count == 0)
     {
         <p class="text-sm text-muted-foreground">No transactions to chart yet.</p>
     }
     else
     {
-        <div class="h-[420px] w-full">
-            <LineChart Data="@BalanceSeries" Height="100%">
-                <LineXAxis DataKey="Label" />
-                <LineYAxis />
-                <LineTooltip />
-                <LineSeries DataKey="Balance" Name="Balance" Color="var(--primary)" Smooth="true" />
-            </LineChart>
-        </div>
+        <Card Class="p-0">
+            <div class="h-[35vh] w-full">
+                <LineChart Data="@BalanceSeries" Height="100%">
+                    <LineXAxis DataKey="Label" />
+                    <LineYAxis />
+                    <LineTooltip />
+                    <LineSeries DataKey="Balance" Name="Balance" Smooth="true" />
+                </LineChart>
+            </div>
+        </Card>
     }
 
     @* ── Data table ── *@
-    <DataTable T="Transaction"
-               Items="Transactions"
-               PageSize="8"
-               PageSizeOptions="@(new[] { 8, 15, 25, 50 })"
+    <DataTable @ref="_tableRef"
+               T="Transaction"
+               DataProvider="FetchTransactionsAsync"
+               PageSize="25"
+               PageSizeOptions="@(new[] { 10, 25, 50, 100 })"
                Label="Transactions table"
-               Hover="true" IsLoading="IsTableLoading">
+               Hover="true">
 
         <ToolBarContent>
             <div class="flex items-center justify-between gap-3 mb-3">
@@ -58,10 +86,21 @@
                 @* Actions *@
                 <div class="flex items-center gap-2">
 
-                    @* Import Transactions dialog *@
-                    <Button Variant="Variant.Default" OnClick="@(_ => NavigationManager.NavigateTo("/transactions/import"))">
-                        <LuUpload class="size-4 mr-1.5" /> Import Transactions
-                    </Button>
+                    @* Import / Sync button *@
+                    @if (IsPlaidLinked)
+                    {
+                        <Button Variant="Variant.Default"
+                                State="@(IsSyncing ? (ButtonState?)ButtonState.Loading : null)"
+                                OnClick="@(_ => SyncPlaidTransactionsAsync())">
+                            <LuRefreshCw class="size-4 mr-1.5" /> Sync Transactions
+                        </Button>
+                    }
+                    else
+                    {
+                        <Button Variant="Variant.Default" OnClick="@(_ => NavigationManager.NavigateTo("/transactions/import"))">
+                            <LuUpload class="size-4 mr-1.5" /> Import Transactions
+                        </Button>
+                    }
 
                     @* Add Transaction dialog *@
                     <DialogRoot>
@@ -86,10 +125,15 @@
                                     <label class="block text-sm font-medium text-foreground mb-1.5">Description</label>
                                     <Input @bind-Value="NewDescription" Placeholder="e.g. PURCHASE - STARBUCKS #4521" />
                                 </div>
-                                @* Sub-description *@
+                                @* Merchant *@
                                 <div>
-                                    <label class="block text-sm font-medium text-foreground mb-1.5">Sub-description</label>
-                                    <Input @bind-Value="NewSubDescription" Placeholder="e.g. Starbucks" />
+                                    <label class="block text-sm font-medium text-foreground mb-1.5">Merchant</label>
+                                    <Input @bind-Value="NewMerchant" Placeholder="e.g. Starbucks" />
+                                </div>
+                                @* Category *@
+                                <div>
+                                    <label class="block text-sm font-medium text-foreground mb-1.5">Category</label>
+                                    <Input @bind-Value="NewCategory" Placeholder="e.g. Food And Drink" />
                                 </div>
                                 @* Type *@
                                 <div>
@@ -128,21 +172,21 @@
         </ToolBarContent>
 
         <Columns>
-            <DataTableColumn T="Transaction" Title="DATE" Field="@(t => t.Date)" Sortable="true">
+            <DataTableColumn T="Transaction" Title="DATE" Field="@(t => t.Date)" SortKey="Date" Sortable="true">
                 <CellTemplate Context="t">
                     <span class="text-sm text-muted-foreground whitespace-nowrap">@t.Date.ToString("MMM d, yyyy")</span>
                 </CellTemplate>
             </DataTableColumn>
 
-            <DataTableColumn T="Transaction" Title="DESCRIPTION" Field="@(t => t.Description)" Sortable="true">
+            <DataTableColumn T="Transaction" Title="DESCRIPTION" Field="@(t => t.Description)" SortKey="Description" Sortable="true">
                 <CellTemplate Context="t">
                     <span class="text-sm font-medium text-foreground">@t.Description</span>
                 </CellTemplate>
             </DataTableColumn>
 
-            <DataTableColumn T="Transaction" Title="SUB-DESCRIPTION" Field="@(t => t.SubDescription)" Sortable="true">
+            <DataTableColumn T="Transaction" Title="ACCOUNT" Field="@(t => t.SubDescription)" SortKey="Account" Sortable="true">
                 <CellTemplate Context="t">
-                    <span class="text-sm text-muted-foreground">@t.SubDescription</span>
+                    <span class="text-sm text-muted-foreground whitespace-nowrap">@ResolveAccountName(t)</span>
                 </CellTemplate>
             </DataTableColumn>
 
@@ -163,15 +207,18 @@
                 </CellTemplate>
             </DataTableColumn>
 
-            <DataTableColumn T="Transaction" Title="AMOUNT" Field="@(t => t.Amount)" Sortable="true">
+            <DataTableColumn T="Transaction" Title="AMOUNT" Field="@(t => t.Amount)" SortKey="Amount" Sortable="true">
                 <CellTemplate Context="t">
-                    <span class="text-sm font-semibold @(t.Amount >= 0 ? "text-emerald-400" : "text-red-400")">
-                        @(t.Amount >= 0 ? $"+${t.Amount:N2}" : $"-${Math.Abs(t.Amount):N2}")
+                    @{
+                        var isCredit = t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase);
+                    }
+                    <span class="text-sm font-semibold @(isCredit ? "text-emerald-400" : "text-red-400")">
+                        @(isCredit ? "+" : "-")$@t.Amount.ToString("N2")
                     </span>
                 </CellTemplate>
             </DataTableColumn>
 
-            <DataTableColumn T="Transaction" Title="BALANCE" Field="@(t => t.Balance)" Sortable="true">
+            <DataTableColumn T="Transaction" Title="BALANCE" Field="@(t => t.Balance)" SortKey="Balance" Sortable="true">
                 <CellTemplate Context="t">
                     <span class="text-sm text-foreground">$@t.Balance.ToString("N2")</span>
                 </CellTemplate>
@@ -179,15 +226,7 @@
         </Columns>
 
     </DataTable>
-    <div class="flex items-center justify-between gap-3">
-        <p class="text-sm text-muted-foreground">Loaded @Transactions.Count of @TotalCount transactions</p>
-        <Button Variant="Variant.Outline"
-                State="@(IsLoadMoreLoading ? (ButtonState?)ButtonState.Loading : (HasMoreTransactions ? null : ButtonState.Disabled))"
-                OnClick="@(_ => LoadMoreTransactions())">
-            <LuChevronsDown class="size-4 mr-1.5" />
-            Load More
-        </Button>
-    </div>
+
     @* ── Summary cards ── *@
     <div class="grid grid-cols-3 gap-4">
         <Card>

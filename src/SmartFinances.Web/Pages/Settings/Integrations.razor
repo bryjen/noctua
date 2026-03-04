@@ -1,5 +1,5 @@
 @page "/settings/integrations"
-@inherits IntegrationsBase
+@using SmartFinances.Web.Services.Plaid
 
 <PageTitle>Integrations – SmartFinances</PageTitle>
 
@@ -71,4 +71,66 @@
         </button>
     </div>
 
+</div>
+
+<div class="mt-8">
+    <h2 class="text-lg font-semibold text-foreground">Bank Connection</h2>
+    <p class="text-sm text-muted-foreground mt-1 mb-4">Connect your bank account via Plaid to automatically sync transactions.</p>
+
+    @if (PlaidErrorMessage is not null)
+    {
+        <div class="mb-4 px-4 py-3 rounded-md border border-red-500/30 bg-red-500/10 text-sm text-red-400">
+            @PlaidErrorMessage
+        </div>
+    }
+
+    @if (!IsLinked)
+    {
+        <button @onclick="ConnectBankAsync"
+                disabled="@(_module is null || IsConnecting)"
+                class="text-sm px-4 py-2 rounded-md border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            @(IsConnecting ? "Opening Plaid…" : "Connect Bank")
+        </button>
+    }
+    else if (IsPlaidLoading)
+    {
+        <p class="text-sm text-muted-foreground">Loading accounts…</p>
+    }
+    else
+    {
+        <table class="w-full text-sm border-collapse">
+            <thead>
+                <tr class="border-b border-border">
+                    <th class="text-left py-2 pr-4 font-medium text-muted-foreground text-xs uppercase tracking-wider">Account</th>
+                    <th class="text-left py-2 pr-4 font-medium text-muted-foreground text-xs uppercase tracking-wider">Number</th>
+                    <th class="text-left py-2 pr-4 font-medium text-muted-foreground text-xs uppercase tracking-wider">Type</th>
+                    <th class="text-right py-2 font-medium text-muted-foreground text-xs uppercase tracking-wider">Balance</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var account in LinkedAccounts)
+                {
+                    <tr class="border-b border-border last:border-0">
+                        <td class="py-3 pr-4 text-foreground font-medium">@account.Name</td>
+                        <td class="py-3 pr-4 text-muted-foreground font-mono">
+                            @(account.Mask is not null ? $"••••{account.Mask}" : "—")
+                        </td>
+                        <td class="py-3 pr-4 text-muted-foreground capitalize">
+                            @account.Type@(account.Subtype is not null ? $" / {account.Subtype}" : "")
+                        </td>
+                        <td class="py-3 text-right text-foreground">
+                            @if (account.CurrentBalance.HasValue)
+                            {
+                                <span>@account.CurrentBalance.Value.ToString("C") @account.Currency</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted-foreground">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
 </div>

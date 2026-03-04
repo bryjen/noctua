@@ -15,7 +15,7 @@ public partial class LineSeries : ComponentBase, IDisposable
 
     [Parameter, EditorRequired] public string DataKey { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
-    [Parameter, EditorRequired] public string Color { get; set; } = string.Empty;
+    [Parameter] public string Color { get; set; } = "var(--chart-1)";
     [Parameter] public bool Smooth { get; set; }
     [Parameter] public bool Highlighted { get; set; }
 

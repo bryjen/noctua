@@ -7,6 +7,7 @@ using SmartFinances.Web.Data;
 using SmartFinances.Web.Data.Initialization;
 using SmartFinances.Web.Services;
 using SmartFinances.Web.Services.Imports;
+using SmartFinances.Web.Services.Plaid;
 
 var englishCulture = CultureInfo.GetCultureInfo("en-US");
 CultureInfo.DefaultThreadCurrentCulture = englishCulture;
@@ -30,6 +31,13 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 builder.Services.AddDbContext<AppDbContext>(opt =>
     opt.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.Configure<PlaidOptions>(
+    builder.Configuration.GetSection(PlaidOptions.SectionName));
+builder.Services.AddHttpClient<IPlaidClient, PlaidClient>();
+builder.Services.AddScoped<PlaidDebugFlowService>();
+builder.Services.AddScoped<PlaidLinkService>();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+
 builder.Services.AddScoped<TransactionService>();
 builder.Services.AddScoped<TransactionImportService>();
 builder.Services.AddScoped<ITransactionCsvParser, ScotiabankCsvParser>();
@@ -41,6 +49,8 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.EnsureCreated();
     AppDbBootstrapper.EnsureImportSchema(db);
+    AppDbBootstrapper.EnsurePlaidSchema(db);
+    AppDbBootstrapper.EnsureTransactionSchema(db);
 }
 
 // Configure the HTTP request pipeline.

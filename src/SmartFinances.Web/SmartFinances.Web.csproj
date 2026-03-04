@@ -16,6 +16,19 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- ai -->
+        <PackageReference Include="Azure.AI.OpenAI" Version="2.8.0-beta.1" />
+        <PackageReference Include="Azure.Identity" Version="1.18.0-beta.2" />
+        <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.2.0-preview.1.26063.2" />
+        <PackageReference Include="Microsoft.SemanticKernel.Connectors.InMemory" Version="1.70.0-preview" />
+        <PackageReference Include="Microsoft.Agents.AI" Version="1.0.0-preview.260128.1" />
+        <PackageReference Include="Microsoft.Agents.AI.DevUI" Version="1.0.0-preview.260128.1" />
+        <PackageReference Include="Microsoft.Agents.AI.Hosting" Version="1.0.0-preview.260128.1" />
+        <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.0.0-preview.260128.1" />
+        <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.0.0-preview.260128.1" />
+        <PackageReference Include="Microsoft.Agents.AI.Anthropic" Version="1.0.0-preview.260128.1" />
+
+        <!-- other -->
         <PackageReference Include="EasyAppDev.Blazor.Icons.Lucide" Version="2.0.4" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.*" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.*" />
@@ -33,6 +46,7 @@
 
     <ItemGroup>
       <Folder Include="Components\Charts\" />
+      <Folder Include="Pages\Debug\" />
     </ItemGroup>
 
 

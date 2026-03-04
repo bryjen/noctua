@@ -1,47 +1,80 @@
 using Microsoft.AspNetCore.Components;
+using ShadcnBlazor.Components.DataTable;
 using SmartFinances.Web.Models;
 using SmartFinances.Web.Services;
+using SmartFinances.Web.Services.Plaid;
 
 namespace SmartFinances.Web.Pages.Core.Transactions;
 
 public partial class Overview : ComponentBase
 {
-    private const int LazyLoadBatchSize = 50;
-
-    [Inject]
-    private TransactionService TransactionService { get; set; } = null!;
-
-    [Inject]
-    private NavigationManager NavigationManager { get; set; } = null!;
+    [Inject] private TransactionService TransactionService { get; set; } = null!;
+    [Inject] private NavigationManager NavigationManager { get; set; } = null!;
+    [Inject] private PlaidLinkService PlaidLinkService { get; set; } = null!;
+    [Inject] private ICurrentUserService CurrentUserService { get; set; } = null!;
 
     protected const string InputClass =
         "h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground " +
         "placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
-    protected List<Transaction> Transactions { get; set; } = [];
+    // DataTable ref — used to reset to page 1 after search/sync/add
+    private DataTable<Transaction> _tableRef = null!;
+
     protected List<BalancePoint> BalanceSeries { get; set; } = [];
     protected string SearchQuery { get; set; } = string.Empty;
-    protected bool IsTableLoading { get; set; }
-    protected bool IsLoadMoreLoading { get; set; }
-    protected int TotalCount { get; set; }
-
-    private string LastAppliedSearch { get; set; } = string.Empty;
-
-    protected bool HasMoreTransactions => Transactions.Count < TotalCount;
 
     protected decimal TotalSpending { get; set; }
     protected decimal TotalIncome { get; set; }
     protected decimal NetSavings => TotalIncome - TotalSpending;
 
+    protected bool IsPlaidLinked { get; set; }
+    protected bool IsSyncing { get; set; }
+    protected List<LinkedAccountView> PlaidAccounts { get; set; } = [];
+
+    // Account ID → display name lookup, built from PlaidAccounts
+    private Dictionary<string, string> _accountById = [];
+
     protected override async Task OnInitializedAsync()
     {
+        var userId = await CurrentUserService.GetCurrentUserIdAsync();
+        IsPlaidLinked = await PlaidLinkService.IsLinkedAsync(userId);
+        if (IsPlaidLinked)
+            await RefreshPlaidAccountsAsync(userId);
+
         await RefreshTotalsAsync();
-        await ResetAndLoadFirstPageAsync();
+        await LoadChartDataAsync();
+        // DataTable will call DataProvider on its own init
     }
 
+    // ── DataProvider ────────────────────────────────────────────────────────
+    protected async Task<DataTableResult<Transaction>> FetchTransactionsAsync(DataTableRequest req)
+    {
+        var items = await TransactionService.GetPageAsync(
+            skip: req.Page * req.PageSize,
+            take: req.PageSize,
+            searchQuery: SearchQuery.Trim(),
+            sortColumn: req.SortColumn,
+            sortDescending: req.SortDescending);
+
+        var total = await TransactionService.GetCountAsync(SearchQuery.Trim());
+
+        return new DataTableResult<Transaction>(items, total);
+    }
+
+    // ── Account display ─────────────────────────────────────────────────────
+    protected string ResolveAccountName(Transaction t)
+    {
+        if (string.IsNullOrEmpty(t.SubDescription))
+            return "—";
+
+        return _accountById.TryGetValue(t.SubDescription, out var name) ? name : t.SubDescription;
+    }
+
+    // ── Add Transaction dialog ───────────────────────────────────────────────
     protected DateTime NewDate { get; set; } = DateTime.Today;
     protected string NewDescription { get; set; } = string.Empty;
-    protected string NewSubDescription { get; set; } = string.Empty;
+    protected string NewMerchant { get; set; } = string.Empty;
+    protected string NewCategory { get; set; } = string.Empty;
     protected string NewType { get; set; } = "Debit";
     protected decimal NewAmount { get; set; }
     protected decimal NewBalance { get; set; }
@@ -52,63 +85,52 @@ public partial class Overview : ComponentBase
         {
             Date = NewDate,
             Description = NewDescription,
-            SubDescription = NewSubDescription,
+            Merchant = string.IsNullOrWhiteSpace(NewMerchant) ? null : NewMerchant,
+            Category = string.IsNullOrWhiteSpace(NewCategory) ? null : NewCategory,
             Type = NewType,
             Amount = NewAmount,
             Balance = NewBalance,
         });
 
         await RefreshTotalsAsync();
-        await ResetAndLoadFirstPageAsync();
+        await LoadChartDataAsync();
+        await _tableRef.ResetAsync();
     }
 
+    // ── Search ───────────────────────────────────────────────────────────────
     protected async Task OnSearchInput(ChangeEventArgs e)
     {
         SearchQuery = e.Value?.ToString() ?? string.Empty;
-        await ResetAndLoadFirstPageAsync();
+        await _tableRef.ResetAsync();
     }
 
-    protected async Task LoadMoreTransactions()
+    // ── Plaid sync ───────────────────────────────────────────────────────────
+    protected async Task SyncPlaidTransactionsAsync()
     {
-        if (IsLoadMoreLoading || !HasMoreTransactions)
-            return;
-
-        IsLoadMoreLoading = true;
+        if (IsSyncing) return;
+        IsSyncing = true;
         try
         {
-            var next = await TransactionService.GetPageAsync(
-                skip: Transactions.Count,
-                take: LazyLoadBatchSize,
-                searchQuery: LastAppliedSearch);
-
-            Transactions.AddRange(next);
-            RebuildBalanceSeries();
+            var userId = await CurrentUserService.GetCurrentUserIdAsync();
+            await PlaidLinkService.SyncTransactionsAsync(userId);
+            await RefreshPlaidAccountsAsync(userId);
+            await RefreshTotalsAsync();
+            await LoadChartDataAsync();
+            await _tableRef.ResetAsync();
         }
         finally
         {
-            IsLoadMoreLoading = false;
+            IsSyncing = false;
         }
     }
 
-    private async Task ResetAndLoadFirstPageAsync()
+    // ── Helpers ──────────────────────────────────────────────────────────────
+    private async Task RefreshPlaidAccountsAsync(int userId)
     {
-        IsTableLoading = true;
-        try
-        {
-            LastAppliedSearch = SearchQuery.Trim();
-            TotalCount = await TransactionService.GetCountAsync(LastAppliedSearch);
-
-            Transactions = await TransactionService.GetPageAsync(
-                skip: 0,
-                take: LazyLoadBatchSize,
-                searchQuery: LastAppliedSearch);
-
-            RebuildBalanceSeries();
-        }
-        finally
-        {
-            IsTableLoading = false;
-        }
+        PlaidAccounts = await PlaidLinkService.GetLinkedAccountsAsync(userId);
+        _accountById = PlaidAccounts.ToDictionary(
+            a => a.PlaidAccountId,
+            a => a.Mask is not null ? $"{a.Name} ••{a.Mask}" : a.Name);
     }
 
     private async Task RefreshTotalsAsync()
@@ -118,14 +140,16 @@ public partial class Overview : ComponentBase
         TotalIncome = totals.TotalIncome;
     }
 
-    private void RebuildBalanceSeries()
+    private async Task LoadChartDataAsync()
     {
-        BalanceSeries = Transactions
+        var all = await TransactionService.GetAllOrderedAsync();
+        BalanceSeries = all
             .OrderBy(t => t.Date)
             .ThenBy(t => t.Id)
-            .Select(t => new BalancePoint(
-                t.Date.ToString("MMM d"),
-                (double)t.Balance))
+            .GroupBy(t => t.Date.Date)
+            .Select(g => new BalancePoint(
+                g.Key.ToString("MMM d"),
+                (double)g.Last().Balance))
             .ToList();
     }
 

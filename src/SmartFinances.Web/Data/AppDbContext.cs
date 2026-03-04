@@ -22,6 +22,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.Date).IsRequired();
             entity.Property(e => e.Description).IsRequired().HasMaxLength(512);
             entity.Property(e => e.SubDescription).HasMaxLength(512);
+            entity.Property(e => e.Merchant).HasMaxLength(256);
+            entity.Property(e => e.Category).HasMaxLength(128);
             entity.Property(e => e.Type).IsRequired().HasMaxLength(64);
             entity.Property(e => e.Amount).HasColumnType("decimal(18,2)");
             entity.Property(e => e.Balance).HasColumnType("decimal(18,2)");
