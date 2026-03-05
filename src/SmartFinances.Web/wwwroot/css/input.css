@@ -186,8 +186,25 @@
     * {
         @apply border-border outline-ring/50;
     }
+    html {
+        scrollbar-color: oklch(0.35 0.004 106) transparent;
+        scrollbar-width: thin;
+    }
     body {
         @apply bg-background text-foreground;
         letter-spacing: var(--tracking-normal);
+        overflow-y: scroll;
+        scrollbar-color: oklch(0.35 0.004 106) transparent;
+        scrollbar-width: thin;
+    }
+    ::-webkit-scrollbar {
+        width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: oklch(0.35 0.004 106);
+        border-radius: 3px;
     }
 }

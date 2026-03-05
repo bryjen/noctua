@@ -22,6 +22,7 @@ public partial class LineChart : ComponentBase, IAsyncDisposable
     internal LineXAxis? XAxis { get; private set; }
     internal LineYAxis? YAxis { get; private set; }
     internal LineTooltip? Tooltip { get; private set; }
+    internal LineGrid? Grid { get; private set; }
 
     internal void RegisterXAxis(LineXAxis xAxis)
     {
@@ -49,6 +50,21 @@ public partial class LineChart : ComponentBase, IAsyncDisposable
         if (ReferenceEquals(YAxis, yAxis))
         {
             YAxis = null;
+            NotifyConfigurationChanged();
+        }
+    }
+
+    internal void RegisterGrid(LineGrid grid)
+    {
+        Grid = grid;
+        NotifyConfigurationChanged();
+    }
+
+    internal void UnregisterGrid(LineGrid grid)
+    {
+        if (ReferenceEquals(Grid, grid))
+        {
+            Grid = null;
             NotifyConfigurationChanged();
         }
     }
@@ -123,7 +139,7 @@ public partial class LineChart : ComponentBase, IAsyncDisposable
                 Highlighted: s.Highlighted))
             .ToList();
 
-        var options = LineChartOptionBuilder.Build(Data, XAxis.DataKey, definitions, Tooltip is not null);
+        var options = LineChartOptionBuilder.Build(Data, XAxis.DataKey, definitions, Tooltip is not null, Grid);
         await _module.InvokeVoidAsync("setOption", _chart, options);
 
         _pendingRender = false;

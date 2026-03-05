@@ -81,7 +81,7 @@ public partial class Integrations : ComponentBase, IAsyncDisposable
     }
 
     [JSInvokable]
-    public async Task OnPlaidSuccess(string publicToken)
+    public async Task OnPlaidSuccess(string publicToken, string? institutionName)
     {
         IsConnecting = false;
         IsPlaidLoading = true;
@@ -90,7 +90,7 @@ public partial class Integrations : ComponentBase, IAsyncDisposable
 
         try
         {
-            await PlaidLinkService.LinkAccountAsync(publicToken, _userId);
+            await PlaidLinkService.LinkAccountAsync(publicToken, _userId, institutionName);
             LinkedAccounts = await PlaidLinkService.GetLinkedAccountsAsync(_userId);
             IsLinked = true;
         }

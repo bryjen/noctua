@@ -28,7 +28,11 @@
         <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.0.0-preview.260128.1" />
         <PackageReference Include="Microsoft.Agents.AI.Anthropic" Version="1.0.0-preview.260128.1" />
 
+        <!-- validation -->
+        <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
+
         <!-- other -->
+        <PackageReference Include="Going.Plaid" Version="6.58.0" />
         <PackageReference Include="EasyAppDev.Blazor.Icons.Lucide" Version="2.0.4" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.*" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.*" />
@@ -46,7 +50,8 @@
 
     <ItemGroup>
       <Folder Include="Components\Charts\" />
-      <Folder Include="Pages\Debug\" />
+      <Folder Include="Components\Temp\Calendar\" />
+      <Folder Include="Services\Orchestrators\" />
     </ItemGroup>
 
 

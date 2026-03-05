@@ -1,248 +1,456 @@
 @page "/transactions/overview"
 @using SmartFinances.Web.Models
-@using SmartFinances.Web.Services.Plaid
+@using SmartFinances.Web.Services
 @using ShadcnBlazor.Components.DataTable
 @using ShadcnBlazor.Components.Button
 @using ShadcnBlazor.Components.Card
 @using ShadcnBlazor.Components.Shared.Models.Enums
 @using ShadcnBlazor.Components.Dialog.Declarative
 @using ShadcnBlazor.Components.Input
+@using ShadcnBlazor.Components.Select
+@using ShadcnBlazor.Components.Tabs
+@using ShadcnBlazor.Components.ToggleButton
+@using SmartFinances.Web.Components.Temp.Calendar
+@using SmartFinances.Web.Components
+
+@*
 @layout TransactionsWithNavLayout
+*@
 
 <PageTitle>Transactions – SmartFinances</PageTitle>
 
-<div class="flex flex-col gap-6 px-6 py-6">
+@Render
 
-    @* ── Page header ── *@
-    <div>
-        <h1 class="text-2xl font-bold text-foreground">Transactions</h1>
-        <p class="text-sm text-muted-foreground mt-0.5">View and manage your financial activity across all accounts.</p>
-    </div>
-
-    @* ── Plaid accounts strip ── *@
-    @if (IsPlaidLinked && PlaidAccounts.Count > 0)
+@code {
+    private RenderFragment Render => __builder =>
     {
-        <div class="flex flex-wrap gap-3">
-            @foreach (var account in PlaidAccounts)
-            {
-                <div class="flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3 min-w-[180px]">
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="text-sm font-medium text-foreground">@account.Name</span>
-                        @if (account.Mask is not null)
-                        {
-                            <span class="text-xs text-muted-foreground font-mono">••••@account.Mask</span>
+        <div class="flex flex-col gap-6 px-6 py-6">
+            @* ── Page header ── *@
+            <div class="flex justify-between">
+                <div class="flex-1">
+                    <h1 class="text-2xl font-bold text-foreground">Transactions</h1>
+                    <p class="text-sm text-muted-foreground mt-0.5">View and manage your financial activity across all accounts.</p>
+                </div>
+                
+                <div class="w-fit shrink-0 pr-8">
+                    <style>
+                        .popover-anchor {
+                            width: 20rem;
                         }
-                    </div>
-                    <span class="text-xs text-muted-foreground capitalize">@account.Type@(account.Subtype is not null ? $" / {account.Subtype}" : "")</span>
-                    @if (account.CurrentBalance.HasValue)
+                    </style>
+                    
+                    @if (IsPlaidLinked && PlaidAccounts.Count > 0)
                     {
-                        <span class="text-base font-semibold text-foreground">@account.CurrentBalance.Value.ToString("C") <span class="text-xs text-muted-foreground">@account.Currency</span></span>
+                        <Select T="@string" @bind-Value="SelectedAccountId" Size="Size.Lg" Class="w-full">
+                            @foreach (var account in PlaidAccounts)
+                            {
+                                <SelectItem Value="@account.PlaidAccountId" Text="@($"{account.Name} ({account.Mask})")">
+                                    <div class="w-full text-left flex flex-col gap-1 py-0.5">
+                                        <span class="text-base font-semibold">@account.Name</span>
+                                        <span class="text-xs text-muted-foreground">
+                                            ••••@account.Mask · @account.Type@(account.Subtype != null ? $"/{account.Subtype}" : "")
+                                        </span>
+                                        @if (account.CurrentBalance.HasValue)
+                                        {
+                                            <span class="text-sm font-bold">@account.CurrentBalance.Value.ToString("C")</span>
+                                        }
+                                    </div>
+                                </SelectItem>
+                            }
+                        </Select>
                     }
                 </div>
-            }
-        </div>
-    }
+            </div>
 
-    @if (BalanceSeries.Count == 0)
-    {
-        <p class="text-sm text-muted-foreground">No transactions to chart yet.</p>
-    }
-    else
+            <div class="grid grid-cols-[75%_25%] gap-4">
+                <div class="w-full flex gap-10 flex-col mb-[10vh]">
+                    @RenderCore
+                </div>
+                <div class="w-full">
+                    @RenderSidebar
+                </div>
+            </div>
+        </div>
+    };
+
+    // Renders the core page contents
+    private RenderFragment RenderCore => __builder =>
     {
         <Card Class="p-0">
-            <div class="h-[35vh] w-full">
-                <LineChart Data="@BalanceSeries" Height="100%">
-                    <LineXAxis DataKey="Label" />
-                    <LineYAxis />
-                    <LineTooltip />
-                    <LineSeries DataKey="Balance" Name="Balance" Smooth="true" />
-                </LineChart>
+            <div class="relative w-full h-full">
+                @* ── Balance chart ── *@
+                @if (BalanceSeries.Count == 0)
+                {
+                    <p class="text-sm text-muted-foreground">No transactions to chart yet.</p>
+                }
+                else
+                {
+                    <div class=" p-4 flex items-cetner justify-between w-full">
+                        @* numeric info *@
+                        <div class="flex py-4">
+                            <div class="px-6 border-r border-border">
+                                <p class="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Current Balance</p>
+                                <p class="text-2xl font-bold">@(SelectedAccount?.CurrentBalance?.ToString("C") ?? "—")</p>
+                            </div>
+                            <div class="px-6 border-r border-border">
+                                <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Total Spending</p>
+                                <p class="text-xl font-bold text-red-400">-$@TotalSpending.ToString("N2")</p>
+                            </div>
+                            <div class="px-6 border-r border-border">
+                                <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Total Income</p>
+                                <p class="text-xl font-bold text-emerald-400">+$@TotalIncome.ToString("N2")</p>
+                            </div>
+                            <div class="px-6 border-r border-border">
+                                <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Net Savings</p>
+                                <p class="text-xl font-bold @(NetSavings >= 0 ? "text-emerald-400" : "text-red-400")">
+                                    @(NetSavings >= 0 ? "+" : "-")$@Math.Abs(NetSavings).ToString("N2")
+                                </p>
+                            </div>
+                        </div>
+                        
+                        @* controls *@
+                        <div class="flex flex-col items-end gap-2 w-[20rem]">
+                            @* Preset range buttons *@
+                            <div class="inline-flex rounded-md border border-border overflow-hidden">
+                                @foreach (var preset in new[] { "1W", "1M", "3M", "6M", "YTD" })
+                                {
+                                    <ToggleButton IsToggled="@(ActivePreset == preset)"
+                                                  IsToggledChanged="@(_ => ApplyPreset(preset))"
+                                                  VariantUntoggled="Variant.Ghost"
+                                                  VariantToggled="Variant.Default"
+                                                  Class="rounded-none text-xs">
+                                        @preset
+                                    </ToggleButton>
+                                }
+                            </div>
+                            <DateRangePicker @bind-RangeStart="RangeStart"
+                                             @bind-RangeEnd="RangeEnd"
+                                             Clearable="false"
+                                             MaxDate="@DateOnly.FromDateTime(DateTime.Today)"
+                                             Class="w-full"/>
+                        </div>
+                    </div>
+                    
+                    <div class="h-[450px] w-full">
+                        <LineChart Data="@FilteredBalanceSeries" Height="100%">
+                            <LineGrid Top="@(20)" Right="@(35)" Bottom="@(20)" Left="@(35)" ContainLabel="true"/>
+                            <LineXAxis DataKey="Label"/>
+                            <LineYAxis/>
+                            <LineTooltip/>
+                            <LineSeries DataKey="Balance" Name="Balance" Smooth="true"/>
+                        </LineChart>
+                    </div>
+                }
             </div>
         </Card>
-    }
+        
+        @* ── Tabs ── *@
+        <style>
+            [data-slot="tabs-list"] {
+                width: fit-content;
+            }
+        </style>
+        
+        <Tabs @bind-Value="_activeTab" DefaultValue="transactions">
+            <TabsList>
+                <TabsTrigger Value="transactions">Transactions</TabsTrigger>
+                <TabsTrigger Value="daily">Daily Summary</TabsTrigger>
+            </TabsList>
 
-    @* ── Data table ── *@
-    <DataTable @ref="_tableRef"
-               T="Transaction"
-               DataProvider="FetchTransactionsAsync"
-               PageSize="25"
-               PageSizeOptions="@(new[] { 10, 25, 50, 100 })"
-               Label="Transactions table"
-               Hover="true">
+            <TabsContent Value="transactions">
+                <Card Class="px-0 py-4">
+                    <DataTable @ref="_tableRef"
+                               T="Transaction"
+                               DataProvider="FetchTransactionsAsync"
+                               PageSize="25"
+                               PageSizeOptions="@(new[] { 10, 25, 50, 100 })"
+                               Label="Transactions table"
+                               Hover="true">
 
-        <ToolBarContent>
-            <div class="flex items-center justify-between gap-3 mb-3">
-
-                @* Search *@
-                <div class="relative flex-1 max-w-72">
-                    <LuSearch class="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-                    <input type="text"
-                           placeholder="Filter transactions..."
-                           value="@SearchQuery"
-                           @oninput="OnSearchInput"
-                           class="w-full pl-9 pr-3 h-9 rounded-md border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
-                </div>
-
-                @* Actions *@
-                <div class="flex items-center gap-2">
-
-                    @* Import / Sync button *@
-                    @if (IsPlaidLinked)
-                    {
-                        <Button Variant="Variant.Default"
-                                State="@(IsSyncing ? (ButtonState?)ButtonState.Loading : null)"
-                                OnClick="@(_ => SyncPlaidTransactionsAsync())">
-                            <LuRefreshCw class="size-4 mr-1.5" /> Sync Transactions
-                        </Button>
-                    }
-                    else
-                    {
-                        <Button Variant="Variant.Default" OnClick="@(_ => NavigationManager.NavigateTo("/transactions/import"))">
-                            <LuUpload class="size-4 mr-1.5" /> Import Transactions
-                        </Button>
-                    }
-
-                    @* Add Transaction dialog *@
-                    <DialogRoot>
-                        <DialogTrigger>
-                            <Button Variant="Variant.Outline">
-                                <LuPlus class="size-4 mr-1.5" /> Add Transaction
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent MaxWidth="480px">
-                            <DialogHeader>
-                                <DialogTitle>Add Transaction</DialogTitle>
-                            </DialogHeader>
-
-                            <div class="grid gap-4 py-4">
-                                @* Date *@
-                                <div>
-                                    <label class="block text-sm font-medium text-foreground mb-1.5">Date</label>
-                                    <input type="date" @bind="NewDate" class="@InputClass" />
+                        <ToolBarContent>
+                            <div class="flex items-center justify-between gap-3 mb-3 px-4">
+                                @* Search *@
+                                <div class="relative flex-1 max-w-72">
+                                    <LuSearch class="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+                                    <input type="text"
+                                           placeholder="Filter transactions..."
+                                           value="@SearchQuery"
+                                           @oninput="OnSearchInput"
+                                           class="w-full pl-9 pr-3 h-9 rounded-md border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
                                 </div>
-                                @* Description *@
-                                <div>
-                                    <label class="block text-sm font-medium text-foreground mb-1.5">Description</label>
-                                    <Input @bind-Value="NewDescription" Placeholder="e.g. PURCHASE - STARBUCKS #4521" />
-                                </div>
-                                @* Merchant *@
-                                <div>
-                                    <label class="block text-sm font-medium text-foreground mb-1.5">Merchant</label>
-                                    <Input @bind-Value="NewMerchant" Placeholder="e.g. Starbucks" />
-                                </div>
-                                @* Category *@
-                                <div>
-                                    <label class="block text-sm font-medium text-foreground mb-1.5">Category</label>
-                                    <Input @bind-Value="NewCategory" Placeholder="e.g. Food And Drink" />
-                                </div>
-                                @* Type *@
-                                <div>
-                                    <label class="block text-sm font-medium text-foreground mb-1.5">Type</label>
-                                    <select @bind="NewType" class="@InputClass">
-                                        <option value="Debit">Debit</option>
-                                        <option value="Credit">Credit</option>
-                                    </select>
-                                </div>
-                                @* Amount + Balance *@
-                                <div class="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <label class="block text-sm font-medium text-foreground mb-1.5">Amount</label>
-                                        <input type="number" step="0.01" @bind="NewAmount" class="@InputClass" />
-                                    </div>
-                                    <div>
-                                        <label class="block text-sm font-medium text-foreground mb-1.5">Balance</label>
-                                        <input type="number" step="0.01" @bind="NewBalance" class="@InputClass" />
-                                    </div>
+
+                                @* Actions *@
+                                <div class="flex items-center gap-2">
+
+                                    @if (IsPlaidLinked)
+                                    {
+                                        <Button Variant="Variant.Default"
+                                                State="@(IsSyncing ? (ButtonState?)ButtonState.Loading : null)"
+                                                OnClick="@(_ => SyncPlaidTransactionsAsync())">
+                                            <LuRefreshCw class="size-4 mr-1.5" /> Sync Transactions
+                                        </Button>
+                                    }
+
+                                    @* Add Transaction dialog *@
+                                    <DialogRoot>
+                                        <DialogTrigger>
+                                            <Button Variant="Variant.Outline">
+                                                <LuPlus class="size-4 mr-1.5" /> Add Transaction
+                                            </Button>
+                                        </DialogTrigger>
+                                        <DialogContent MaxWidth="480px">
+                                            <DialogHeader>
+                                                <DialogTitle>Add Transaction</DialogTitle>
+                                            </DialogHeader>
+
+                                            <div class="grid gap-4 py-4">
+                                                @* Date *@
+                                                <div>
+                                                    <label class="block text-sm font-medium text-foreground mb-1.5">Date</label>
+                                                    <input type="date" @bind="NewDate" class="@InputClass" />
+                                                </div>
+                                                @* Description *@
+                                                <div>
+                                                    <label class="block text-sm font-medium text-foreground mb-1.5">Description</label>
+                                                    <Input @bind-Value="NewDescription" Placeholder="e.g. PURCHASE - STARBUCKS #4521" />
+                                                </div>
+                                                @* Merchant *@
+                                                <div>
+                                                    <label class="block text-sm font-medium text-foreground mb-1.5">Merchant</label>
+                                                    <Input @bind-Value="NewMerchant" Placeholder="e.g. Starbucks" />
+                                                </div>
+                                                @* Category *@
+                                                <div>
+                                                    <label class="block text-sm font-medium text-foreground mb-1.5">Category</label>
+                                                    <Input @bind-Value="NewCategory" Placeholder="e.g. Food And Drink" />
+                                                </div>
+                                                @* Type *@
+                                                <div>
+                                                    <label class="block text-sm font-medium text-foreground mb-1.5">Type</label>
+                                                    <select @bind="NewType" class="@InputClass">
+                                                        <option value="Debit">Debit</option>
+                                                        <option value="Credit">Credit</option>
+                                                    </select>
+                                                </div>
+                                                @* Amount + Balance *@
+                                                <div class="grid grid-cols-2 gap-3">
+                                                    <div>
+                                                        <label class="block text-sm font-medium text-foreground mb-1.5">Amount</label>
+                                                        <input type="number" step="0.01" @bind="NewAmount" class="@InputClass" />
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-sm font-medium text-foreground mb-1.5">Balance</label>
+                                                        <input type="number" step="0.01" @bind="NewBalance" class="@InputClass" />
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <DialogFooter>
+                                                <DialogClose>
+                                                    <Button Variant="Variant.Secondary">Cancel</Button>
+                                                </DialogClose>
+                                                <DialogClose>
+                                                    <Button Variant="Variant.Default" OnClick="SaveTransaction">Save</Button>
+                                                </DialogClose>
+                                            </DialogFooter>
+                                        </DialogContent>
+                                    </DialogRoot>
+
                                 </div>
                             </div>
+                        </ToolBarContent>
 
-                            <DialogFooter>
-                                <DialogClose>
-                                    <Button Variant="Variant.Secondary">Cancel</Button>
-                                </DialogClose>
-                                <DialogClose>
-                                    <Button Variant="Variant.Default" OnClick="SaveTransaction">Save</Button>
-                                </DialogClose>
-                            </DialogFooter>
-                        </DialogContent>
-                    </DialogRoot>
+                        <Columns>
+                            <DataTableColumn T="Transaction" Title="DATE" Field="@(t => t.Date)" SortKey="Date" Sortable="true">
+                                <CellTemplate Context="t">
+                                    <span class="text-sm text-muted-foreground whitespace-nowrap">@t.Date.ToString("MMM d, yyyy")</span>
+                                </CellTemplate>
+                            </DataTableColumn>
 
+                            <DataTableColumn T="Transaction" Title="DESCRIPTION" Field="@(t => t.Description)" SortKey="Description" Sortable="true">
+                                <CellTemplate Context="t">
+                                    <span class="text-sm font-medium text-foreground">@t.Description</span>
+                                </CellTemplate>
+                            </DataTableColumn>
+
+                            <DataTableColumn T="Transaction" Title="ACCOUNT" Field="@(t => t.SubDescription)" SortKey="Account" Sortable="true">
+                                <CellTemplate Context="t">
+                                    <span class="text-sm text-muted-foreground whitespace-nowrap">@ResolveAccountName(t)</span>
+                                </CellTemplate>
+                            </DataTableColumn>
+
+                            <DataTableColumn T="Transaction" Title="TYPE" Field="@(t => t.Type)" Sortable="true">
+                                <CellTemplate Context="t">
+                                    @if (t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400">
+                                            CREDIT
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-zinc-500/10 text-zinc-400">
+                                            DEBIT
+                                        </span>
+                                    }
+                                </CellTemplate>
+                            </DataTableColumn>
+
+                            <DataTableColumn T="Transaction" Title="AMOUNT" Field="@(t => t.Amount)" SortKey="Amount" Sortable="true">
+                                <CellTemplate Context="t">
+                                    @{
+                                        var isCredit = t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase);
+                                    }
+                                    <span class="text-sm font-semibold @(isCredit ? "text-emerald-400" : "text-red-400")">
+                                        @(isCredit ? "+" : "-")$@t.Amount.ToString("N2")
+                                    </span>
+                                </CellTemplate>
+                            </DataTableColumn>
+
+                            <DataTableColumn T="Transaction" Title="BALANCE" Field="@(t => t.Balance)" SortKey="Balance" Sortable="true">
+                                <CellTemplate Context="t">
+                                    <span class="text-sm text-foreground">$@t.Balance.ToString("N2")</span>
+                                </CellTemplate>
+                            </DataTableColumn>
+                        </Columns>
+
+                    </DataTable>
+                </Card>
+            </TabsContent>
+
+            <TabsContent Value="daily">
+                <Card Class="px-0 py-4">
+                    <DataTable @ref="_dailyTableRef"
+                               T="DailyAggregate"
+                               DataProvider="FetchDailyAggregatesAsync"
+                               PageSize="25"
+                               PageSizeOptions="@(new[] { 10, 25, 50, 100 })"
+                               Label="Daily summary table"
+                               Hover="true">
+                        <Columns>
+                            <DataTableColumn T="DailyAggregate" Title="DATE" Field="@(r => r.Date)">
+                                <CellTemplate Context="r">
+                                    <span class="text-sm text-muted-foreground whitespace-nowrap">@r.Date.ToString("MMM d, yyyy")</span>
+                                </CellTemplate>
+                            </DataTableColumn>
+
+                            <DataTableColumn T="DailyAggregate" Title="TX COUNT" Field="@(r => r.TxCount)">
+                                <CellTemplate Context="r">
+                                    <span class="text-sm text-foreground">@r.TxCount</span>
+                                </CellTemplate>
+                            </DataTableColumn>
+
+                            <DataTableColumn T="DailyAggregate" Title="NET AMOUNT" Field="@(r => r.NetAmount)">
+                                <CellTemplate Context="r">
+                                    <span class="text-sm font-semibold @(r.NetAmount >= 0 ? "text-emerald-400" : "text-red-400")">
+                                        @(r.NetAmount >= 0 ? "+" : "")$@Math.Abs(r.NetAmount).ToString("N2")
+                                    </span>
+                                </CellTemplate>
+                            </DataTableColumn>
+
+                            <DataTableColumn T="DailyAggregate" Title="END BALANCE" Field="@(r => r.EndBalance)">
+                                <CellTemplate Context="r">
+                                    <span class="text-sm text-foreground">$@r.EndBalance.ToString("N2")</span>
+                                </CellTemplate>
+                            </DataTableColumn>
+                        </Columns>
+                    </DataTable>
+                </Card>
+            </TabsContent>
+        </Tabs>
+    };
+
+    private RenderFragment RenderSidebar => __builder =>
+    {
+        <Card Class="flex flex-col gap-5 p-5">
+
+            @* ── Bank header ── *@
+            <div class="flex items-start justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="size-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                        <LuLandmark class="size-5 text-primary" />
+                    </div>
+                    <div>
+                        <p class="text-sm font-semibold text-foreground leading-tight">@(LastSyncInfo?.InstitutionName ?? "—")</p>
+                        <p class="text-xs text-muted-foreground">@(SelectedAccount?.Type ?? "—")</p>
+                    </div>
+                </div>
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-400">
+                    <span class="size-1.5 rounded-full bg-emerald-400"></span>
+                    Connected
+                </span>
+            </div>
+
+            <p class="text-xs text-muted-foreground flex items-center gap-1.5 -mt-3">
+                <LuClock class="size-3.5 shrink-0" />
+                @if (LastSyncInfo?.LastSyncedAt is { } syncedAt)
+                {
+                    <span>Last synced: @syncedAt.ToLocalTime().ToString("MMM d, yyyy 'at' h:mm tt")</span>
+                }
+                else
+                {
+                    <span>Never synced</span>
+                }
+            </p>
+
+            <div class="h-px bg-border" />
+
+            @* ── Fetch range ── *@
+            <div>
+                <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Fetch Range</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs text-muted-foreground mb-1">Start Date</label>
+                        <div class="h-9 rounded-md border border-border bg-muted/40 px-3 flex items-center text-sm text-foreground">
+                            @(LastSyncInfo?.FetchRangeStart?.ToString("MM/dd/yyyy") ?? "—")
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-muted-foreground mb-1">End Date</label>
+                        <div class="h-9 rounded-md border border-border bg-muted/40 px-3 flex items-center text-sm text-foreground">
+                            @(LastSyncInfo?.FetchRangeEnd?.ToString("MM/dd/yyyy") ?? "—")
+                        </div>
+                    </div>
                 </div>
             </div>
-        </ToolBarContent>
 
-        <Columns>
-            <DataTableColumn T="Transaction" Title="DATE" Field="@(t => t.Date)" SortKey="Date" Sortable="true">
-                <CellTemplate Context="t">
-                    <span class="text-sm text-muted-foreground whitespace-nowrap">@t.Date.ToString("MMM d, yyyy")</span>
-                </CellTemplate>
-            </DataTableColumn>
+            <div class="h-px bg-border" />
 
-            <DataTableColumn T="Transaction" Title="DESCRIPTION" Field="@(t => t.Description)" SortKey="Description" Sortable="true">
-                <CellTemplate Context="t">
-                    <span class="text-sm font-medium text-foreground">@t.Description</span>
-                </CellTemplate>
-            </DataTableColumn>
+            @* ── Last fetch stats ── *@
+            @if (LastSyncInfo is not null)
+            {
+                <div>
+                    <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Last Fetch</p>
+                    <div class="grid grid-cols-2 gap-y-1.5 text-xs">
+                        <span class="text-muted-foreground">Total fetched</span>
+                        <span class="text-foreground font-medium text-right">@LastSyncInfo.TotalFetched</span>
+                        <span class="text-muted-foreground">Pages used</span>
+                        <span class="text-foreground font-medium text-right">@LastSyncInfo.PagesFetched</span>
+                        <span class="text-muted-foreground">Added</span>
+                        <span class="text-emerald-400 font-medium text-right">+@LastSyncInfo.Added</span>
+                        <span class="text-muted-foreground">Modified</span>
+                        <span class="text-foreground font-medium text-right">@LastSyncInfo.Modified</span>
+                        <span class="text-muted-foreground">Removed</span>
+                        <span class="text-foreground font-medium text-right">@LastSyncInfo.Removed</span>
+                    </div>
+                </div>
+                <div class="h-px bg-border" />
+            }
 
-            <DataTableColumn T="Transaction" Title="ACCOUNT" Field="@(t => t.SubDescription)" SortKey="Account" Sortable="true">
-                <CellTemplate Context="t">
-                    <span class="text-sm text-muted-foreground whitespace-nowrap">@ResolveAccountName(t)</span>
-                </CellTemplate>
-            </DataTableColumn>
+            <div class="mt-auto flex flex-col gap-3">
+                <div>
+                    <label class="block text-xs text-muted-foreground mb-1">Max Pages</label>
+                    <input type="number" min="1" max="100" @bind="MaxPages"
+                           class="@InputClass" />
+                    <p class="text-xs text-muted-foreground mt-1.5">* Plaid uses cursor-based pagination rather than date ranges — each page returns up to 100 transactions.</p>
+                </div>
+                <Button Variant="Variant.Default" Class="w-full" OnClick="@(_ => SyncPlaidTransactionsAsync())"
+                        State="@(IsSyncing ? (ButtonState?)ButtonState.Loading : null)">
+                    <LuRefreshCw class="size-4 mr-1.5" /> Sync Transactions
+                </Button>
+            </div>
 
-            <DataTableColumn T="Transaction" Title="TYPE" Field="@(t => t.Type)" Sortable="true">
-                <CellTemplate Context="t">
-                    @if (t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase))
-                    {
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400">
-                            CREDIT
-                        </span>
-                    }
-                    else
-                    {
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-zinc-500/10 text-zinc-400">
-                            DEBIT
-                        </span>
-                    }
-                </CellTemplate>
-            </DataTableColumn>
-
-            <DataTableColumn T="Transaction" Title="AMOUNT" Field="@(t => t.Amount)" SortKey="Amount" Sortable="true">
-                <CellTemplate Context="t">
-                    @{
-                        var isCredit = t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase);
-                    }
-                    <span class="text-sm font-semibold @(isCredit ? "text-emerald-400" : "text-red-400")">
-                        @(isCredit ? "+" : "-")$@t.Amount.ToString("N2")
-                    </span>
-                </CellTemplate>
-            </DataTableColumn>
-
-            <DataTableColumn T="Transaction" Title="BALANCE" Field="@(t => t.Balance)" SortKey="Balance" Sortable="true">
-                <CellTemplate Context="t">
-                    <span class="text-sm text-foreground">$@t.Balance.ToString("N2")</span>
-                </CellTemplate>
-            </DataTableColumn>
-        </Columns>
-
-    </DataTable>
-
-    @* ── Summary cards ── *@
-    <div class="grid grid-cols-3 gap-4">
-        <Card>
-            <p class="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Total Spending (This Month)</p>
-            <p class="text-2xl font-bold text-red-400">-$@TotalSpending.ToString("N2")</p>
         </Card>
-        <Card>
-            <p class="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Total Income (This Month)</p>
-            <p class="text-2xl font-bold text-emerald-400">+$@TotalIncome.ToString("N2")</p>
-        </Card>
-        <Card>
-            <p class="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Net Savings</p>
-            <p class="text-2xl font-bold @(NetSavings >= 0 ? "text-emerald-400" : "text-red-400")">
-                @(NetSavings >= 0 ? "+" : "-")$@Math.Abs(NetSavings).ToString("N2")
-            </p>
-        </Card>
-    </div>
+    };
 
-</div>
+}

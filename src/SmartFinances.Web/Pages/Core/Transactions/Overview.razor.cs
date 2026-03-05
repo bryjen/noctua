@@ -9,6 +9,7 @@ namespace SmartFinances.Web.Pages.Core.Transactions;
 public partial class Overview : ComponentBase
 {
     [Inject] private TransactionService TransactionService { get; set; } = null!;
+    [Inject] private TransactionOrchestrator TransactionOrchestrator { get; set; } = null!;
     [Inject] private NavigationManager NavigationManager { get; set; } = null!;
     [Inject] private PlaidLinkService PlaidLinkService { get; set; } = null!;
     [Inject] private ICurrentUserService CurrentUserService { get; set; } = null!;
@@ -19,34 +20,105 @@ public partial class Overview : ComponentBase
 
     // DataTable ref — used to reset to page 1 after search/sync/add
     private DataTable<Transaction> _tableRef = null!;
+    private DataTable<DailyAggregate> _dailyTableRef = null!;
 
-    protected List<BalancePoint> BalanceSeries { get; set; } = [];
+    private DateOnly _rangeStart = DateOnly.FromDateTime(DateTime.Today.AddMonths(-1));
+    private DateOnly _rangeEnd   = DateOnly.FromDateTime(DateTime.Today);
+
+    protected string? ActivePreset { get; private set; } = "1M";
+
+    protected DateOnly? RangeStart
+    {
+        get => _rangeStart;
+        set { _rangeStart = value ?? DateOnly.FromDateTime(DateTime.Today.AddMonths(-1)); ActivePreset = null; _ = RefreshRangeTotalsAsync(); }
+    }
+
+    protected DateOnly? RangeEnd
+    {
+        get => _rangeEnd;
+        set { _rangeEnd = value ?? DateOnly.FromDateTime(DateTime.Today); ActivePreset = null; _ = RefreshRangeTotalsAsync(); }
+    }
+
+    protected void ApplyPreset(string preset)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        _rangeStart = preset switch
+        {
+            "1W"  => today.AddDays(-7),
+            "1M"  => today.AddMonths(-1),
+            "3M"  => today.AddMonths(-3),
+            "6M"  => today.AddMonths(-6),
+            "YTD" => new DateOnly(today.Year, 1, 1),
+            _     => today.AddMonths(-1),
+        };
+        _rangeEnd = today;
+        ActivePreset = preset;
+        _ = RefreshRangeTotalsAsync();
+    }
+
+    protected List<DailyPoint> BalanceSeries { get; set; } = [];
+
+    protected List<DailyPoint> FilteredBalanceSeries =>
+        BalanceSeries
+            .Where(p => p.Date >= _rangeStart && p.Date <= _rangeEnd)
+            .ToList();
+    protected List<DailyAggregate> DailyAggregates { get; set; } = [];
     protected string SearchQuery { get; set; } = string.Empty;
 
     protected decimal TotalSpending { get; set; }
     protected decimal TotalIncome { get; set; }
     protected decimal NetSavings => TotalIncome - TotalSpending;
 
+    protected LinkedAccountView? SelectedAccount =>
+        PlaidAccounts.FirstOrDefault(a => a.PlaidAccountId == _selectedAccountId);
+
     protected bool IsPlaidLinked { get; set; }
     protected bool IsSyncing { get; set; }
     protected List<LinkedAccountView> PlaidAccounts { get; set; } = [];
+    protected PlaidSyncInfo? LastSyncInfo { get; set; }
+    protected int MaxPages { get; set; } = 5;
 
     // Account ID → display name lookup, built from PlaidAccounts
     private Dictionary<string, string> _accountById = [];
+
+    private string? _selectedAccountId;
+    protected string? SelectedAccountId
+    {
+        get => _selectedAccountId;
+        set
+        {
+            if (_selectedAccountId == value) return;
+            _selectedAccountId = value;
+            _ = OnAccountSelected(value);
+        }
+    }
+
+    protected string _activeTab = "transactions";
 
     protected override async Task OnInitializedAsync()
     {
         var userId = await CurrentUserService.GetCurrentUserIdAsync();
         IsPlaidLinked = await PlaidLinkService.IsLinkedAsync(userId);
         if (IsPlaidLinked)
+        {
             await RefreshPlaidAccountsAsync(userId);
+            LastSyncInfo = await PlaidLinkService.GetLastSyncInfoAsync(userId);
+        }
+
+        // Select first account by default
+        _selectedAccountId = PlaidAccounts.FirstOrDefault()?.PlaidAccountId;
 
         await RefreshTotalsAsync();
-        await LoadChartDataAsync();
-        // DataTable will call DataProvider on its own init
+        await RefreshAccountViewAsync();
     }
 
-    // ── DataProvider ────────────────────────────────────────────────────────
+    // ── DataProviders ────────────────────────────────────────────────────────
+    protected Task<DataTableResult<DailyAggregate>> FetchDailyAggregatesAsync(DataTableRequest req)
+    {
+        var page = DailyAggregates.Skip(req.Page * req.PageSize).Take(req.PageSize).ToList();
+        return Task.FromResult(new DataTableResult<DailyAggregate>(page, DailyAggregates.Count));
+    }
+
     protected async Task<DataTableResult<Transaction>> FetchTransactionsAsync(DataTableRequest req)
     {
         var items = await TransactionService.GetPageAsync(
@@ -54,11 +126,24 @@ public partial class Overview : ComponentBase
             take: req.PageSize,
             searchQuery: SearchQuery.Trim(),
             sortColumn: req.SortColumn,
-            sortDescending: req.SortDescending);
+            sortDescending: req.SortDescending,
+            accountId: _selectedAccountId);
 
-        var total = await TransactionService.GetCountAsync(SearchQuery.Trim());
+        var total = await TransactionService.GetCountAsync(SearchQuery.Trim(), _selectedAccountId);
 
         return new DataTableResult<Transaction>(items, total);
+    }
+
+    // ── Account selection ───────────────────────────────────────────────────
+    private async Task OnAccountSelected(string? accountId)
+    {
+        await RefreshAccountViewAsync();
+        await RefreshTotalsAsync();
+        if (_tableRef is not null)
+            await _tableRef.ResetAsync();
+        if (_dailyTableRef is not null)
+            await _dailyTableRef.ResetAsync();
+        StateHasChanged();
     }
 
     // ── Account display ─────────────────────────────────────────────────────
@@ -93,7 +178,7 @@ public partial class Overview : ComponentBase
         });
 
         await RefreshTotalsAsync();
-        await LoadChartDataAsync();
+        await RefreshAccountViewAsync();
         await _tableRef.ResetAsync();
     }
 
@@ -112,10 +197,15 @@ public partial class Overview : ComponentBase
         try
         {
             var userId = await CurrentUserService.GetCurrentUserIdAsync();
-            await PlaidLinkService.SyncTransactionsAsync(userId);
+            LastSyncInfo = await PlaidLinkService.SyncTransactionsAsync(userId, MaxPages);
             await RefreshPlaidAccountsAsync(userId);
+
+            // Keep selection valid after sync
+            if (_selectedAccountId is null || !PlaidAccounts.Any(a => a.PlaidAccountId == _selectedAccountId))
+                _selectedAccountId = PlaidAccounts.FirstOrDefault()?.PlaidAccountId;
+
             await RefreshTotalsAsync();
-            await LoadChartDataAsync();
+            await RefreshAccountViewAsync();
             await _tableRef.ResetAsync();
         }
         finally
@@ -135,23 +225,27 @@ public partial class Overview : ComponentBase
 
     private async Task RefreshTotalsAsync()
     {
-        var totals = await TransactionService.GetTotalsAsync();
+        await RefreshRangeTotalsAsync();
+    }
+
+    private async Task RefreshRangeTotalsAsync()
+    {
+        var totals = await TransactionService.GetTotalsAsync(_selectedAccountId, _rangeStart, _rangeEnd);
         TotalSpending = totals.TotalSpending;
         TotalIncome = totals.TotalIncome;
+        StateHasChanged();
     }
 
-    private async Task LoadChartDataAsync()
+    private async Task RefreshAccountViewAsync()
     {
-        var all = await TransactionService.GetAllOrderedAsync();
-        BalanceSeries = all
-            .OrderBy(t => t.Date)
-            .ThenBy(t => t.Id)
-            .GroupBy(t => t.Date.Date)
-            .Select(g => new BalancePoint(
-                g.Key.ToString("MMM d"),
-                (double)g.Last().Balance))
-            .ToList();
-    }
+        if (_selectedAccountId is null)
+        {
+            BalanceSeries = [];
+            DailyAggregates = [];
+            return;
+        }
 
-    protected sealed record BalancePoint(string Label, double Balance);
+        BalanceSeries = await TransactionOrchestrator.GetDailySeriesAsync(_selectedAccountId);
+        DailyAggregates = await TransactionOrchestrator.GetDailyAggregatesAsync(_selectedAccountId);
+    }
 }

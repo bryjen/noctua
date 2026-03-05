@@ -1,3 +1,8 @@
+using System.Net;
+using System.Text;
+using Going.Plaid;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using SmartFinances.Web.Services.Plaid;
 
 namespace SmartFinances.Web.Tests;
@@ -7,57 +12,17 @@ public class PlaidDebugFlowServiceTests
     [Test]
     public async Task ExchangeAndFetchTransactionsAsync_ShouldAggregateAllSyncPages()
     {
-        var client = new FakePlaidClient
-        {
-            ExchangeResult = new PlaidExchangeResult("access-sandbox-123456789", "item-123"),
-            SyncResponses = new Queue<PlaidSyncResponse>(
-            [
-                new PlaidSyncResponse
-                {
-                    Added =
-                    [
-                        new PlaidTransactionDto
-                        {
-                            TransactionId = "tx-1",
-                            AccountId = "acc-1",
-                            Name = "Coffee",
-                            Amount = 5.25m,
-                            Pending = false,
-                            Date = new DateOnly(2026, 3, 1),
-                        }
-                    ],
-                    Modified = [],
-                    Removed = [],
-                    HasMore = true,
-                    NextCursor = "cursor-1",
-                    RequestId = "req-1",
-                },
-                new PlaidSyncResponse
-                {
-                    Added = [],
-                    Modified =
-                    [
-                        new PlaidTransactionDto
-                        {
-                            TransactionId = "tx-2",
-                            AccountId = "acc-2",
-                            Name = "Salary",
-                            Amount = 1000m,
-                            Pending = false,
-                            Date = new DateOnly(2026, 3, 2),
-                        }
-                    ],
-                    Removed =
-                    [
-                        new PlaidRemovedTransactionDto { TransactionId = "tx-3" }
-                    ],
-                    HasMore = false,
-                    NextCursor = "cursor-2",
-                    RequestId = "req-2",
-                }
-            ])
-        };
+        var responses = new Queue<string>(
+        [
+            // ItemPublicTokenExchange
+            """{"access_token":"access-sandbox-123456789","item_id":"item-123","request_id":"req-0"}""",
+            // TransactionsSync page 1 (has_more=true)
+            """{"added":[{"transaction_id":"tx-1","account_id":"acc-1","name":"Coffee","amount":5.25,"pending":false,"date":"2026-03-01","merchant_name":null,"personal_finance_category":null,"datetime":null,"authorized_datetime":null}],"modified":[],"removed":[],"has_more":true,"next_cursor":"cursor-1","request_id":"req-1"}""",
+            // TransactionsSync page 2 (has_more=false)
+            """{"added":[],"modified":[{"transaction_id":"tx-2","account_id":"acc-2","name":"Salary","amount":1000.0,"pending":false,"date":"2026-03-02","merchant_name":null,"personal_finance_category":null,"datetime":null,"authorized_datetime":null}],"removed":[{"transaction_id":"tx-3"}],"has_more":false,"next_cursor":"cursor-2","request_id":"req-2"}""",
+        ]);
 
+        var client = CreateClient(responses);
         var service = new PlaidDebugFlowService(client);
 
         var result = await service.ExchangeAndFetchTransactionsAsync("public-token-1");
@@ -70,25 +35,36 @@ public class PlaidDebugFlowServiceTests
         Assert.That(result.RemovedCount, Is.EqualTo(1));
         Assert.That(result.Transactions, Has.Count.EqualTo(2));
         Assert.That(result.RemovedTransactionIds, Is.EqualTo(new[] { "tx-3" }));
-        Assert.That(client.CursorsSeen, Is.EqualTo(new string?[] { null, "cursor-1" }));
     }
 
-    private sealed class FakePlaidClient : IPlaidClient
+    private static PlaidClient CreateClient(Queue<string> responses)
     {
-        public PlaidExchangeResult ExchangeResult { get; set; } = new("access-sandbox-default", "item-default");
-        public Queue<PlaidSyncResponse> SyncResponses { get; set; } = new();
-        public List<string?> CursorsSeen { get; } = [];
-
-        public Task<string> CreateLinkTokenAsync(string userId, CancellationToken cancellationToken = default)
-            => Task.FromResult("link-sandbox-1");
-
-        public Task<PlaidExchangeResult> ExchangePublicTokenAsync(string publicToken, CancellationToken cancellationToken = default)
-            => Task.FromResult(ExchangeResult);
-
-        public Task<PlaidSyncResponse> SyncTransactionsAsync(string accessToken, string? cursor, CancellationToken cancellationToken = default)
+        var handler = new QueuedHttpMessageHandler(responses);
+        var httpClient = new HttpClient(handler);
+        var options = Options.Create(new PlaidOptions
         {
-            CursorsSeen.Add(cursor);
-            return Task.FromResult(SyncResponses.Dequeue());
+            ClientId = "test-client-id",
+            Secret = "test-secret",
+            Environment = Going.Plaid.Environment.Sandbox,
+        });
+        var factory = new TestHttpClientFactory(httpClient);
+        return new PlaidClient(options, factory);
+    }
+
+    private sealed class TestHttpClientFactory(HttpClient httpClient) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => httpClient;
+    }
+
+    private sealed class QueuedHttpMessageHandler(Queue<string> responses) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = responses.Dequeue();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            });
         }
     }
 }

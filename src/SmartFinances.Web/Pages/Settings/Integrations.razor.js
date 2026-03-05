@@ -5,8 +5,8 @@ export function openPlaid(linkToken, dotNetRef) {
 
   const handler = window.Plaid.create({
     token: linkToken,
-    onSuccess: (publicToken) => {
-      dotNetRef.invokeMethodAsync('OnPlaidSuccess', publicToken);
+    onSuccess: (publicToken, metadata) => {
+      dotNetRef.invokeMethodAsync('OnPlaidSuccess', publicToken, metadata?.institution?.name ?? null);
     },
     onExit: (error) => {
       const errorCode = error?.error_code ?? null;

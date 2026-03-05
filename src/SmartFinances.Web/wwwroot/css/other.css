@@ -58,12 +58,12 @@ h1:focus {
 }
 
 /* Scrollbar override - after imports, outside @layer */
-* {
+*:not(html):not(body) {
     scrollbar-width: thin !important;
     scrollbar-color: transparent transparent;
 }
 
-*:hover {
+*:not(html):not(body):hover {
     scrollbar-color: hsl(var(--border)) transparent;
 }
 

@@ -7,7 +7,7 @@ namespace SmartFinances.Web.Services;
 public class TransactionService(AppDbContext db)
 {
     /// <summary>
-    /// Returns a page of transactions with optional search and sort.
+    /// Returns a page of transactions with optional search, sort, and account filter.
     /// Defaults to newest-first when no sort column is specified.
     /// </summary>
     public Task<List<Transaction>> GetPageAsync(
@@ -15,19 +15,20 @@ public class TransactionService(AppDbContext db)
         int take,
         string? searchQuery = null,
         string? sortColumn = null,
-        bool sortDescending = false)
+        bool sortDescending = false,
+        string? accountId = null)
     {
-        var query = BuildQuery(searchQuery);
+        var query = BuildQuery(searchQuery, accountId);
         query = ApplySort(query, sortColumn, sortDescending);
         return query.Skip(skip).Take(take).ToListAsync();
     }
 
     /// <summary>
-    /// Returns the total transaction count for the current search filter.
+    /// Returns the total transaction count for the current search and account filter.
     /// </summary>
-    public Task<int> GetCountAsync(string? searchQuery = null)
+    public Task<int> GetCountAsync(string? searchQuery = null, string? accountId = null)
     {
-        return BuildQuery(searchQuery).CountAsync();
+        return BuildQuery(searchQuery, accountId).CountAsync();
     }
 
     /// <summary>
@@ -42,15 +43,39 @@ public class TransactionService(AppDbContext db)
     }
 
     /// <summary>
-    /// Returns total spending and income across all transactions this month.
+    /// Returns all transactions for a specific account, ordered date/id ascending.
+    /// Used by TransactionOrchestrator for series and aggregate computation.
     /// </summary>
-    public async Task<(decimal TotalSpending, decimal TotalIncome)> GetTotalsAsync()
+    public Task<List<Transaction>> GetForAccountAsync(string accountId)
     {
-        var spending = await db.Transactions
+        return db.Transactions.AsNoTracking()
+            .Where(t => t.SubDescription == accountId)
+            .OrderBy(t => t.Date)
+            .ThenBy(t => t.Id)
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// Returns total spending and income for the given account (or all accounts if null).
+    /// </summary>
+    public async Task<(decimal TotalSpending, decimal TotalIncome)> GetTotalsAsync(
+        string? accountId = null,
+        DateOnly? from = null,
+        DateOnly? to = null)
+    {
+        var baseQuery = db.Transactions.AsQueryable();
+        if (accountId is not null)
+            baseQuery = baseQuery.Where(t => t.SubDescription == accountId);
+        if (from is not null)
+            baseQuery = baseQuery.Where(t => DateOnly.FromDateTime(t.Date) >= from);
+        if (to is not null)
+            baseQuery = baseQuery.Where(t => DateOnly.FromDateTime(t.Date) <= to);
+
+        var spending = await baseQuery
             .Where(t => t.Type == "Debit" || t.Type == "debit")
             .SumAsync(t => (decimal?)(t.Amount < 0 ? -t.Amount : t.Amount)) ?? 0m;
 
-        var income = await db.Transactions
+        var income = await baseQuery
             .Where(t => t.Type == "Credit" || t.Type == "credit")
             .SumAsync(t => (decimal?)t.Amount) ?? 0m;
 
@@ -66,9 +91,12 @@ public class TransactionService(AppDbContext db)
         await db.SaveChangesAsync();
     }
 
-    private IQueryable<Transaction> BuildQuery(string? searchQuery)
+    private IQueryable<Transaction> BuildQuery(string? searchQuery, string? accountId = null)
     {
         var query = db.Transactions.AsNoTracking();
+
+        if (accountId is not null)
+            query = query.Where(t => t.SubDescription == accountId);
 
         if (string.IsNullOrWhiteSpace(searchQuery))
             return query;

@@ -1,7 +1,9 @@
 ﻿using Anthropic;
+using Anthropic.Core;
 using Anthropic.Models.Messages;
 using Azure;
 using Azure.AI.OpenAI;
+using FluentValidation;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using SmartFinances.Web.Configuration.Models;
@@ -11,7 +13,6 @@ using Converter = SmartFinances.Web.Configuration.AgentProviderConverter;
 
 namespace SmartFinances.Web.Configuration;
 
-/*
 public static class AiConfiguration
 {
     /// <summary>
@@ -47,6 +48,7 @@ public static class AiConfiguration
                                           ?? throw new InvalidOperationException());
 
         // core services, no ui dependencies
+        /*
         services.AddSingleton<MessageFormatter>();
         services.AddScoped<SessionManager>();
         services.AddScoped<ChatService>();
@@ -65,6 +67,7 @@ public static class AiConfiguration
         services.AddScoped<ConsoleResponseWriter>();
         services.AddScoped<HttpResponseWriter>();
         services.AddScoped<ResponseWriter>(sp => sp.GetRequiredService<HttpResponseWriter>());
+         */
 
         return services;
     }
@@ -109,9 +112,10 @@ log health episodes, and generate assessments based on what they report.
             AgentProvider.Anthropic => ConstructAnthropicBaseChatClient(aiOptions,sp.GetRequiredService<IValidator<AnthropicOptions>>()),
         };
         var baseChatClient = chatClientBuilder
-            .Use(getResponseFunc: AgentMiddleware.ChatClientMiddleware, getStreamingResponseFunc: AgentMiddleware.ChatClientStreamingMiddleware)
+            // .Use(getResponseFunc: AgentMiddleware.ChatClientMiddleware, getStreamingResponseFunc: AgentMiddleware.ChatClientStreamingMiddleware)
             .Build();
 
+        /*
         var assessmentPlugin = sp.GetRequiredService<AssessmentPlugin>();
         var symptomTrackerPlugin = sp.GetRequiredService<SymptomTrackerPlugin>();
         IList<AITool> tools = [
@@ -122,6 +126,10 @@ log health episodes, and generate assessments based on what they report.
         // "core" agent creation
         var agentMiddleware = sp.GetRequiredService<AgentMiddleware>();
         var responseWriter = sp.GetRequiredService<ResponseWriter>();
+         */
+        
+        IList<AITool> tools = [
+        ];
 
         return baseChatClient
             .AsAIAgent(new ChatClientAgentOptions
@@ -134,11 +142,10 @@ log health episodes, and generate assessments based on what they report.
                     Instructions = ModelInstructions,
                     Tools = tools
                 },
-                ChatHistoryProviderFactory = (ctx, _) => new ValueTask<ChatHistoryProvider>(
-                    new DbChatHistoryProvider(serviceScopeFactory, responseWriter, ctx.SerializedState))
+                // ChatHistoryProviderFactory = (ctx, _) => new ValueTask<ChatHistoryProvider>( new DbChatHistoryProvider(serviceScopeFactory, responseWriter, ctx.SerializedState))
             })
             .AsBuilder()
-            .Use(agentMiddleware.FunctionCallMiddleware)
+            // .Use(agentMiddleware.FunctionCallMiddleware)
             .Build();
     }
 
@@ -196,7 +203,6 @@ log health episodes, and generate assessments based on what they report.
     }
 #endregion
 }
- */
 
 public static class AgentProviderConverter
 {

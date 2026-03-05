@@ -1,0 +1,69 @@
+@namespace SmartFinances.Web.Components.Temp.Calendar
+@inherits ShadcnBlazor.Components.Shared.ShadcnComponentBase
+
+<div class="@ContainerClass" @attributes="AdditionalAttributes">
+    @* Header *@
+    <div class="@HeaderClass">
+        <button class="@NavButtonClass" @onclick="PrevMonth" type="button" aria-label="Previous month">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+        </button>
+        <span class="@MonthLabelClass">@MonthYearLabel</span>
+        <button class="@NavButtonClass" @onclick="NextMonth" type="button" aria-label="Next month">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+        </button>
+    </div>
+
+    @* Weekday labels *@
+    <div class="@WeekdayRowClass">
+        @foreach (var label in WeekdayLabels)
+        {
+            <div class="@WeekdayCellClass">@label</div>
+        }
+    </div>
+
+    @* Day grid *@
+    <div class="@DayGridClass">
+        @foreach (var day in GetDayCells())
+        {
+            if (day is null)
+            {
+                <div class="h-8 w-8"></div>
+            }
+            else
+            {
+                var d = day.Value;
+                var isOutside = d.Month != _viewMonth;
+                var isDisabled = IsDayDisabled(d);
+                var isSelected = IsDaySelected(d);
+                var isToday = IsDayToday(d);
+                var isInRange = IsDayInRange(d);
+                var isStart = IsRangeStart(d);
+                var isEnd = IsRangeEnd(d);
+                var dayClass = CalendarStyles.BuildDay(
+                    classes => MergeCssNoUserClass(classes),
+                    isSelected, isToday, isDisabled, isInRange, isStart, isEnd, isOutside, (int)d.DayOfWeek);
+
+                <button class="@dayClass"
+                        type="button"
+                        disabled="@isDisabled"
+                        data-selected="@isSelected"
+                        data-today="@isToday"
+                        data-disabled="@isDisabled"
+                        data-in-range="@isInRange"
+                        data-range-start="@isStart"
+                        data-range-end="@isEnd"
+                        @onclick="() => OnDayClick(d)"
+                        @onmouseenter="() => OnDayHover(d)"
+                        @onmouseleave="() => OnDayHover(null)">
+                    @d.Day
+                </button>
+            }
+        }
+    </div>
+</div>

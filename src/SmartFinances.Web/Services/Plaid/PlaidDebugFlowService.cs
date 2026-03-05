@@ -1,20 +1,35 @@
+using Going.Plaid;
+using Going.Plaid.Entity;
+using Going.Plaid.Item;
+using Going.Plaid.Link;
+using Going.Plaid.Transactions;
+
 namespace SmartFinances.Web.Services.Plaid;
 
-public sealed class PlaidDebugFlowService(IPlaidClient plaidClient)
+public sealed class PlaidDebugFlowService(PlaidClient plaidClient)
 {
-    private readonly IPlaidClient _plaidClient = plaidClient;
-
-    public Task<string> CreateLinkTokenForDebugAsync(CancellationToken cancellationToken = default)
+    public async Task<string> CreateLinkTokenForDebugAsync(CancellationToken cancellationToken = default)
     {
         var userId = $"debug-{Guid.NewGuid():N}";
-        return _plaidClient.CreateLinkTokenAsync(userId, cancellationToken);
+        var response = await plaidClient.LinkTokenCreateAsync(new LinkTokenCreateRequest
+        {
+            ClientName = "SmartFinances Debug",
+            User = new LinkTokenCreateRequestUser { ClientUserId = userId },
+            Products = [Products.Transactions],
+            CountryCodes = [CountryCode.Us, CountryCode.Ca],
+            Language = Language.English,
+        });
+
+        return response.LinkToken;
     }
 
     public async Task<PlaidDebugFlowResult> ExchangeAndFetchTransactionsAsync(
         string publicToken,
         CancellationToken cancellationToken = default)
     {
-        var exchange = await _plaidClient.ExchangePublicTokenAsync(publicToken, cancellationToken);
+        var exchange = await plaidClient.ItemPublicTokenExchangeAsync(
+            new ItemPublicTokenExchangeRequest { PublicToken = publicToken });
+
         return await ResyncTransactionsAsync(exchange.AccessToken, exchange.ItemId, cursor: null, cancellationToken);
     }
 
@@ -32,7 +47,8 @@ public sealed class PlaidDebugFlowService(IPlaidClient plaidClient)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var sync = await _plaidClient.SyncTransactionsAsync(accessToken, cursor, cancellationToken);
+            var sync = await plaidClient.TransactionsSyncAsync(
+                new TransactionsSyncRequest { AccessToken = accessToken, Cursor = cursor, Count = 100 });
 
             added.AddRange(sync.Added.Select(t => MapRow("added", t)));
             modified.AddRange(sync.Modified.Select(t => MapRow("modified", t)));
@@ -56,21 +72,23 @@ public sealed class PlaidDebugFlowService(IPlaidClient plaidClient)
         };
     }
 
-    private static PlaidDebugTransactionRow MapRow(string source, PlaidTransactionDto transaction)
+#pragma warning disable CS0612
+    private static PlaidDebugTransactionRow MapRow(string source, Transaction transaction)
     {
         return new PlaidDebugTransactionRow
         {
             Source = source,
             TransactionId = transaction.TransactionId,
             AccountId = transaction.AccountId,
-            Name = transaction.Name,
-            Amount = transaction.Amount,
-            Pending = transaction.Pending,
-            Date = transaction.Date,
-            DateTime = transaction.DateTime,
-            AuthorizedDateTime = transaction.AuthorizedDateTime,
+            Name = transaction.OriginalDescription ?? transaction.Name ?? string.Empty,
+            Amount = transaction.Amount ?? 0m,
+            Pending = transaction.Pending ?? false,
+            Date = transaction.Date ?? DateOnly.MinValue,
+            Datetime = transaction.Datetime,
+            AuthorizedDatetime = transaction.AuthorizedDatetime,
         };
     }
+#pragma warning restore CS0612
 
     private static string MaskToken(string token)
     {
@@ -106,6 +124,6 @@ public sealed class PlaidDebugTransactionRow
     public decimal Amount { get; init; }
     public bool Pending { get; init; }
     public DateOnly Date { get; init; }
-    public DateTime? DateTime { get; init; }
-    public DateTime? AuthorizedDateTime { get; init; }
+    public DateTimeOffset? Datetime { get; init; }
+    public DateTimeOffset? AuthorizedDatetime { get; init; }
 }

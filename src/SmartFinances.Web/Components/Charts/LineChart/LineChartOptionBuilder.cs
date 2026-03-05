@@ -13,7 +13,8 @@ internal static class LineChartOptionBuilder
         object data,
         string xAxisDataKey,
         IReadOnlyList<LineSeriesDefinition> seriesDefinitions,
-        bool showTooltip = false)
+        bool showTooltip = false,
+        LineGrid? grid = null)
     {
         var rows = GetRows(data);
 
@@ -73,8 +74,20 @@ internal static class LineChartOptionBuilder
             })
             .ToList();
 
+        var gridOption = grid is not null
+            ? new LineChartGridOption
+            {
+                Top = grid.Top,
+                Right = grid.Right,
+                Bottom = grid.Bottom,
+                Left = grid.Left,
+                ContainLabel = grid.ContainLabel,
+            }
+            : null;
+
         return new LineChartOption
         {
+            Grid = gridOption,
             Tooltip = showTooltip
                 ? new LineChartTooltipOption
                 {
@@ -212,10 +225,20 @@ internal sealed record LineSeriesDefinition(
 
 internal sealed class LineChartOption
 {
+    public LineChartGridOption? Grid { get; init; }
     public LineChartTooltipOption? Tooltip { get; init; }
     public required LineChartAxisOption XAxis { get; init; }
     public required LineChartAxisOption YAxis { get; init; }
     public required List<LineChartSeriesOption> Series { get; init; }
+}
+
+internal sealed class LineChartGridOption
+{
+    public int? Top { get; init; }
+    public int? Right { get; init; }
+    public int? Bottom { get; init; }
+    public int? Left { get; init; }
+    public bool ContainLabel { get; init; }
 }
 
 internal sealed class LineChartTooltipOption
