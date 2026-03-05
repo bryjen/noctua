@@ -1,4 +1,5 @@
 @inherits ShadcnComponentBase
+@inject IWebHostEnvironment Environment
 
 @Render
 
@@ -61,6 +62,14 @@
                     <LuMessageSquareText class="size-4 shrink-0" />
                     @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Chat</span> }
                 </NavLink>
+                
+                @if (Environment.IsDevelopment())
+                {
+                    <NavLink href="/debug/calendar" class="@GetNavButtonClass("/debug")">
+                        <LuBug class="size-4 shrink-0" />
+                        @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Debug</span> }
+                    </NavLink>
+                }
             </div>
 
             <div class="shrink-0 flex flex-col gap-2 pt-2">

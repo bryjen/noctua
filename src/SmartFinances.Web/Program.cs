@@ -48,6 +48,7 @@ using (var scope = app.Services.CreateScope())
     AppDbBootstrapper.EnsurePlaidSchema(db);
     AppDbBootstrapper.EnsureTransactionSchema(db);
     AppDbBootstrapper.EnsureSyncHistorySchema(db);
+    AppDbBootstrapper.EnsureEnrichmentSchema(db);
 }
 
 // Configure the HTTP request pipeline.

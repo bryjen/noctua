@@ -91,6 +91,34 @@ public class TransactionService(AppDbContext db)
         await db.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Updates an existing transaction with new values.
+    /// </summary>
+    public async Task UpdateAsync(Transaction updated)
+    {
+        var existing = await db.Transactions.FindAsync(updated.Id);
+        if (existing is null) return;
+        existing.Date        = updated.Date;
+        existing.Description = updated.Description;
+        existing.Merchant    = updated.Merchant;
+        existing.Category    = updated.Category;
+        existing.Type        = updated.Type;
+        existing.Amount      = updated.Amount;
+        existing.Balance     = updated.Balance;
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Deletes a transaction by ID.
+    /// </summary>
+    public async Task DeleteAsync(int id)
+    {
+        var t = await db.Transactions.FindAsync(id);
+        if (t is null) return;
+        db.Transactions.Remove(t);
+        await db.SaveChangesAsync();
+    }
+
     private IQueryable<Transaction> BuildQuery(string? searchQuery, string? accountId = null)
     {
         var query = db.Transactions.AsNoTracking();

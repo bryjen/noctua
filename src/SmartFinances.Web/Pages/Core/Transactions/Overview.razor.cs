@@ -1,8 +1,14 @@
 using Microsoft.AspNetCore.Components;
 using ShadcnBlazor.Components.DataTable;
+using ShadcnBlazor.Components.Dialog;
+using ShadcnBlazor.Components.Dialog.Models;
+using ShadcnBlazor.Components.Dialog.Services;
+using ShadcnBlazor.Components.Select;
 using SmartFinances.Web.Models;
 using SmartFinances.Web.Services;
 using SmartFinances.Web.Services.Plaid;
+using SmartFinances.Web.Components;
+using SmartFinances.Web.Pages.Core.Transactions.Dialogs;
 
 namespace SmartFinances.Web.Pages.Core.Transactions;
 
@@ -13,10 +19,13 @@ public partial class Overview : ComponentBase
     [Inject] private NavigationManager NavigationManager { get; set; } = null!;
     [Inject] private PlaidLinkService PlaidLinkService { get; set; } = null!;
     [Inject] private ICurrentUserService CurrentUserService { get; set; } = null!;
+    [Inject] private IDialogService DialogService { get; set; } = null!;
 
     protected const string InputClass =
         "h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground " +
         "placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+
+    protected const string LabelClass = "block text-sm font-medium text-foreground mb-1.5";
 
     // DataTable ref — used to reset to page 1 after search/sync/add
     private DataTable<Transaction> _tableRef = null!;
@@ -95,6 +104,25 @@ public partial class Overview : ComponentBase
 
     protected string _activeTab = "transactions";
 
+    // ── Column visibility ─────────────────────────────────────────────────────
+    private IReadOnlyList<string> _visibleColumns = ["date", "description", "account", "type", "amount", "balance"];
+
+    protected bool ColVisible(string key) => _visibleColumns.Contains(key);
+
+    protected static readonly SelectOption<string>[] ColumnOptions =
+    [
+        new("date",            "Date"),
+        new("description",     "Description"),
+        new("account",         "Account"),
+        new("type",            "Type"),
+        new("amount",          "Amount"),
+        new("balance",         "Balance"),
+        new("merchant",        "Merchant"),
+        new("category",        "Category"),
+        new("payment_channel", "Payment Channel"),
+        new("pending",         "Pending"),
+    ];
+
     protected override async Task OnInitializedAsync()
     {
         var userId = await CurrentUserService.GetCurrentUserIdAsync();
@@ -164,6 +192,7 @@ public partial class Overview : ComponentBase
     protected decimal NewAmount { get; set; }
     protected decimal NewBalance { get; set; }
 
+
     protected async Task SaveTransaction()
     {
         await TransactionService.AddAsync(new Transaction
@@ -177,6 +206,44 @@ public partial class Overview : ComponentBase
             Balance = NewBalance,
         });
 
+        await RefreshTotalsAsync();
+        await RefreshAccountViewAsync();
+        await _tableRef.ResetAsync();
+    }
+
+    protected async Task BeginEdit(Transaction t)
+    {
+        var parameters = new DialogParameters
+        {
+            { nameof(EditTransactionDialog.Transaction), t }
+        };
+        var dialogRef = DialogService.Show<EditTransactionDialog>("Edit Transaction", parameters);
+        var result = await dialogRef.Result;
+
+        if (!result.Cancelled)
+        {
+            await TransactionService.UpdateAsync(new Transaction
+            {
+                Id             = t.Id,
+                Date           = t.Date,
+                Description    = t.Description,
+                Merchant       = string.IsNullOrWhiteSpace(t.Merchant) ? null : t.Merchant,
+                Category       = string.IsNullOrWhiteSpace(t.Category) ? null : t.Category,
+                Type           = t.Type,
+                Amount         = t.Amount,
+                Balance        = t.Balance,
+                SubDescription = t.SubDescription,
+            });
+
+            await RefreshTotalsAsync();
+            await RefreshAccountViewAsync();
+            await _tableRef.ResetAsync();
+        }
+    }
+
+    protected async Task DeleteTransactionAsync(int id)
+    {
+        await TransactionService.DeleteAsync(id);
         await RefreshTotalsAsync();
         await RefreshAccountViewAsync();
         await _tableRef.ResetAsync();

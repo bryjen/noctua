@@ -9,6 +9,7 @@ SmartFinances.sln.DotSettings.user
 appsettings.Development.json
 
 src/SmartFinances.Web/smartfinances.db
+src/SmartFinances.Web/smartfinances-bkp.db
 src/SmartFinances.Web/smartfinances.db-shm
 src/SmartFinances.Web/smartfinances.db-wal
 

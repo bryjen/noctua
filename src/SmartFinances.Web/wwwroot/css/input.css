@@ -1,7 +1,7 @@
-/*noinspection CssUnknownTarget*/
+/* noinspection CssUnknownTarget */
 @import "tailwindcss";
 @import "../../../ShadcnBlazor/src/ShadcnBlazor/wwwroot/css/tw_in.css";
-@import "../../../ShadcnBlazor/src/ShadcnBlazor/wwwroot/css/other.css";
+@import "../../../ShadcnBlazor/src/ShadcnBlazor/wwwroot/css/other.css"; 
 
 /* this project */
 @source "../../";

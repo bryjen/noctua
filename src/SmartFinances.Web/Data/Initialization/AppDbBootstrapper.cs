@@ -73,4 +73,35 @@ public static class AppDbBootstrapper
         try { db.Database.ExecuteSqlRaw("ALTER TABLE PlaidSyncRecords ADD COLUMN TotalFetched INTEGER NOT NULL DEFAULT 0;"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE PlaidSyncRecords ADD COLUMN PagesFetched INTEGER NOT NULL DEFAULT 0;"); } catch { /* already exists */ }
     }
+
+    public static void EnsureEnrichmentSchema(AppDbContext db)
+    {
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN Pending INTEGER NOT NULL DEFAULT 0;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN AuthorizedDate TEXT NULL;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN PaymentChannel TEXT NULL;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN Currency TEXT NULL;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN DetailedCategory TEXT NULL;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN ConfidenceLevel TEXT NULL;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN LogoUrl TEXT NULL;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN Website TEXT NULL;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN NameClean TEXT NULL;"); } catch { /* already exists */ }
+
+        db.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS TransactionEnrichment (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                TransactionId INTEGER NOT NULL UNIQUE REFERENCES Transactions(Id) ON DELETE CASCADE,
+                Notes TEXT NULL,
+                Tags TEXT NULL,
+                BudgetCategory TEXT NULL,
+                IsRecurring INTEGER NOT NULL DEFAULT 0,
+                RecurringFrequency TEXT NULL,
+                IsIgnored INTEGER NOT NULL DEFAULT 0,
+                ExcludeFromBudget INTEGER NOT NULL DEFAULT 0,
+                LinkedGoalId INTEGER NULL,
+                EnrichedAt TEXT NULL,
+                EnrichmentSource TEXT NULL,
+                UserOverride INTEGER NOT NULL DEFAULT 0
+            );
+            """);
+    }
 }

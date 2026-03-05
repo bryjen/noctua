@@ -166,20 +166,35 @@ public sealed class PlaidLinkService(PlaidClient plaidClient, AppDbContext db)
                         ? ToTitleCase(primary.ToString())
                         : null;
 
+                    var detailedCategory = t.PersonalFinanceCategory?.Detailed is { } detailed
+                        ? ToTitleCase(detailed.ToString())
+                        : null;
+#pragma warning restore CS0612
+
                     var rows = await db.Database.ExecuteSqlRawAsync(
                         """
-                        INSERT OR IGNORE INTO Transactions (Filter, Date, Description, SubDescription, Merchant, Category, Type, Amount, Balance)
-                        VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, 0)
+                        INSERT OR IGNORE INTO Transactions (Filter, Date, Description, SubDescription, Merchant, Category, Type, Amount, Balance,
+                            Pending, AuthorizedDate, PaymentChannel, Currency, DetailedCategory, ConfidenceLevel, LogoUrl, Website, NameClean)
+                        VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, 0,
+                            {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}, {16})
                         """,
                         t.TransactionId,
                         dateTime.ToString("o"),
                         t.OriginalDescription ?? t.Name,
-#pragma warning restore CS0612
                         t.AccountId,
                         (object?)t.MerchantName,
                         (object?)category,
                         type,
-                        amount);
+                        amount,
+                        (t.Pending == true) ? 1 : 0,
+                        t.AuthorizedDate.HasValue ? (object?)t.AuthorizedDate.Value.ToString("yyyy-MM-dd") : null,
+                        (object?)t.PaymentChannel?.ToString(),
+                        (object?)t.IsoCurrencyCode,
+                        (object?)detailedCategory,
+                        (object?)t.PersonalFinanceCategory?.ConfidenceLevel?.ToString(),
+                        (object?)t.LogoUrl,
+                        (object?)t.Website,
+                        (object?)t.Name);
 
                     itemAdded += rows;
                     if (rows > 0 && date != DateOnly.MinValue)

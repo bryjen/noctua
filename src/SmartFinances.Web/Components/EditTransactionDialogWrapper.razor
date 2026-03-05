@@ -1,0 +1,42 @@
+@using ShadcnBlazor.Components.Dialog.Declarative
+
+@ChildContent
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter]
+    private DeclarativeDialogContext? DialogContext { get; set; }
+
+    private static EditTransactionDialogWrapper? _instance;
+
+    protected override void OnInitialized()
+    {
+        _instance = this;
+    }
+
+    public static async Task OpenDialogAsync()
+    {
+        if (_instance?.DialogContext != null)
+        {
+            _instance.DialogContext.OpenDialog();
+        }
+    }
+
+    public static async Task CloseDialogAsync()
+    {
+        if (_instance?.DialogContext != null)
+        {
+            await _instance.DialogContext.CloseAsync();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_instance == this)
+        {
+            _instance = null;
+        }
+    }
+}

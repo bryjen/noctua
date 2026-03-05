@@ -6,6 +6,7 @@ namespace SmartFinances.Web.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<Transaction> Transactions => Set<Transaction>();
+    public DbSet<TransactionEnrichment> TransactionEnrichments => Set<TransactionEnrichment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +27,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.Balance).HasColumnType("decimal(18,2)");
 
             entity.HasIndex(e => e.Date);
+        });
+
+        modelBuilder.Entity<TransactionEnrichment>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.TransactionId).IsUnique();
         });
     }
 }

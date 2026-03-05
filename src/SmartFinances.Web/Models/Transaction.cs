@@ -12,4 +12,13 @@ public class Transaction
     public string Type { get; set; } = string.Empty;
     public decimal Amount { get; set; }
     public decimal Balance { get; set; }
+    public bool Pending { get; set; }
+    public DateOnly? AuthorizedDate { get; set; }
+    public string? PaymentChannel { get; set; }
+    public string? Currency { get; set; }
+    public string? DetailedCategory { get; set; }
+    public string? ConfidenceLevel { get; set; }
+    public string? LogoUrl { get; set; }
+    public string? Website { get; set; }
+    public string? NameClean { get; set; }
 }

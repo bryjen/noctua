@@ -1,0 +1,70 @@
+@using SmartFinances.Web.Models
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Input
+@using ShadcnBlazor.Components.Dialog
+@using ShadcnBlazor.Components.Dialog.Models
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<div class="grid gap-4 py-4">
+    @* Date *@
+    <div>
+        <label class="block text-sm font-medium text-foreground mb-1.5">Date</label>
+        <input type="date" @bind="Transaction.Date" class="h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
+    </div>
+    @* Description *@
+    <div>
+        <label class="block text-sm font-medium text-foreground mb-1.5">Description</label>
+        <Input @bind-Value="Transaction.Description" />
+    </div>
+    @* Merchant *@
+    <div>
+        <label class="block text-sm font-medium text-foreground mb-1.5">Merchant</label>
+        <Input @bind-Value="Transaction.Merchant" />
+    </div>
+    @* Category *@
+    <div>
+        <label class="block text-sm font-medium text-foreground mb-1.5">Category</label>
+        <Input @bind-Value="Transaction.Category" />
+    </div>
+    @* Type *@
+    <div>
+        <label class="block text-sm font-medium text-foreground mb-1.5">Type</label>
+        <select @bind="Transaction.Type" class="h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring">
+            <option value="Debit">Debit</option>
+            <option value="Credit">Credit</option>
+        </select>
+    </div>
+    @* Amount + Balance *@
+    <div class="grid grid-cols-2 gap-3">
+        <div>
+            <label class="block text-sm font-medium text-foreground mb-1.5">Amount</label>
+            <input type="number" step="0.01" @bind="Transaction.Amount" class="h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
+        </div>
+        <div>
+            <label class="block text-sm font-medium text-foreground mb-1.5">Balance</label>
+            <input type="number" step="0.01" @bind="Transaction.Balance" class="h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
+        </div>
+    </div>
+</div>
+<div class="flex justify-end gap-2 pt-4">
+    <Button Variant="Variant.Secondary" OnClick="@(_ => OnCancel())">Cancel</Button>
+    <Button Variant="Variant.Default" OnClick="@(_ => OnSave())">Save</Button>
+</div>
+
+@code {
+    [CascadingParameter]
+    public IDialogInstance? DialogInstance { get; set; }
+
+    [Parameter]
+    public Transaction Transaction { get; set; } = null!;
+
+    private void OnCancel()
+    {
+        DialogInstance?.Cancel();
+    }
+
+    private void OnSave()
+    {
+        DialogInstance?.Close(DialogResult.Ok(Transaction));
+    }
+}
