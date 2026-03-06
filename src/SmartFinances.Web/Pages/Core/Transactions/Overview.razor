@@ -109,19 +109,19 @@
                         <div class="flex py-4">
                             <div class="px-6 border-r border-border">
                                 <p class="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Current Balance</p>
-                                <p class="text-2xl font-bold">@(SelectedAccount?.CurrentBalance?.ToString("C") ?? "—")</p>
+                                <p class="text-2xl font-bold tabular-nums font-mono">@(SelectedAccount?.CurrentBalance?.ToString("C") ?? "—")</p>
                             </div>
                             <div class="px-6 border-r border-border">
                                 <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Total Spending</p>
-                                <p class="text-xl font-bold text-red-400">-$@TotalSpending.ToString("N2")</p>
+                                <p class="text-xl font-bold text-expense tabular-nums font-mono">-$@TotalSpending.ToString("N2")</p>
                             </div>
                             <div class="px-6 border-r border-border">
                                 <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Total Income</p>
-                                <p class="text-xl font-bold text-emerald-400">+$@TotalIncome.ToString("N2")</p>
+                                <p class="text-xl font-bold text-income tabular-nums font-mono">+$@TotalIncome.ToString("N2")</p>
                             </div>
                             <div class="px-6 border-r border-border">
                                 <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Net Savings</p>
-                                <p class="text-xl font-bold @(NetSavings >= 0 ? "text-emerald-400" : "text-red-400")">
+                                <p class="text-xl font-bold tabular-nums font-mono @(NetSavings >= 0 ? "text-income" : "text-expense")">
                                     @(NetSavings >= 0 ? "+" : "-")$@Math.Abs(NetSavings).ToString("N2")
                                 </p>
                             </div>
@@ -130,14 +130,14 @@
                         @* controls *@
                         <div class="flex flex-col items-end gap-2 w-[20rem]">
                             @* Preset range buttons *@
-                            <div class="inline-flex rounded-md border border-border overflow-hidden">
+                            <div class="inline-flex rounded-full p-0.5 bg-muted border-0 overflow-hidden">
                                 @foreach (var preset in new[] { "1W", "1M", "3M", "6M", "YTD" })
                                 {
                                     <ToggleButton IsToggled="@(ActivePreset == preset)"
                                                   IsToggledChanged="@(_ => ApplyPreset(preset))"
                                                   VariantUntoggled="Variant.Ghost"
                                                   VariantToggled="Variant.Default"
-                                                  Class="rounded-none text-xs">
+                                                  Class="rounded-full text-xs px-3">
                                         @preset
                                     </ToggleButton>
                                 }
@@ -210,7 +210,7 @@
                         <span class="text-muted-foreground">Pages used</span>
                         <span class="text-foreground font-medium text-right">@LastSyncInfo.PagesFetched</span>
                         <span class="text-muted-foreground">Added</span>
-                        <span class="text-emerald-400 font-medium text-right">+@LastSyncInfo.Added</span>
+                        <span class="text-income font-medium text-right">+@LastSyncInfo.Added</span>
                         <span class="text-muted-foreground">Modified</span>
                         <span class="text-foreground font-medium text-right">@LastSyncInfo.Modified</span>
                         <span class="text-muted-foreground">Removed</span>
@@ -544,7 +544,7 @@
                             @{
                                 var isCredit = t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase);
                             }
-                            <span class="text-sm font-semibold @(isCredit ? "text-emerald-400" : "text-red-400")">
+                            <span class="text-sm font-semibold tabular-nums font-mono @(isCredit ? "text-income" : "text-expense")">
                                 @(isCredit ? "+" : "-")$@t.Amount.ToString("N2")
                             </span>
                         </CellTemplate>
@@ -554,7 +554,7 @@
                 {
                     <DataTableColumn T="Transaction" Title="BALANCE" Field="@(t => t.Balance)" SortKey="Balance" Sortable="true">
                         <CellTemplate Context="t">
-                            <span class="text-sm text-foreground">$@t.Balance.ToString("N2")</span>
+                            <span class="text-sm text-foreground tabular-nums font-mono">$@t.Balance.ToString("N2")</span>
                         </CellTemplate>
                     </DataTableColumn>
                 }
@@ -666,7 +666,7 @@
 
                 <DataTableColumn T="DailyAggregate" Title="NET AMOUNT" Field="@(r => r.NetAmount)">
                     <CellTemplate Context="r">
-                        <span class="text-sm font-semibold @(r.NetAmount >= 0 ? "text-emerald-400" : "text-red-400")">
+                        <span class="text-sm font-semibold tabular-nums font-mono @(r.NetAmount >= 0 ? "text-income" : "text-expense")">
                             @(r.NetAmount >= 0 ? "+" : "")$@Math.Abs(r.NetAmount).ToString("N2")
                         </span>
                     </CellTemplate>
@@ -674,7 +674,7 @@
 
                 <DataTableColumn T="DailyAggregate" Title="END BALANCE" Field="@(r => r.EndBalance)">
                     <CellTemplate Context="r">
-                        <span class="text-sm text-foreground">$@r.EndBalance.ToString("N2")</span>
+                        <span class="text-sm text-foreground tabular-nums font-mono">$@r.EndBalance.ToString("N2")</span>
                     </CellTemplate>
                 </DataTableColumn>
             </Columns>

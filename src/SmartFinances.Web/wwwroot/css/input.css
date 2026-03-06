@@ -50,7 +50,9 @@
     --font-sans: Inter, -apple-system, sans-serif;
     --font-serif: Georgia, serif;
     --font-mono: JetBrains Mono, monospace;
-    --radius: 0.75rem;
+    --radius: 0.5rem;
+    --income: oklch(0.50 0.12 145);
+    --expense: oklch(0.50 0.15 25);
     --shadow-x: 0px;
     --shadow-y: 8px;
     --shadow-blur: 15px;
@@ -70,24 +72,24 @@
 }
 
 .dark {
-    --background: oklch(0.1904 0.0040 106.7692);
+    --background: oklch(0.175 0.004 106.77);
     --foreground: oklch(0.9755 0.0067 97.3510);
-    --card: oklch(0.2343 0.0038 106.6863);
+    --card: oklch(0.220 0.004 106.69);
     --card-foreground: oklch(0.9755 0.0067 97.3510);
-    --popover: oklch(0.2343 0.0038 106.6863);
+    --popover: oklch(0.220 0.004 106.69);
     --popover-foreground: oklch(0.9755 0.0067 97.3510);
     --primary: oklch(0.8039 0.0702 84.7579);
     --primary-foreground: oklch(0.1904 0.0040 106.7692);
     --secondary: oklch(0.2901 0.0061 78.2320);
     --secondary-foreground: oklch(0.9755 0.0067 97.3510);
-    --muted: oklch(0.2596 0.0037 106.6523);
+    --muted: oklch(0.245 0.004 106.65);
     --muted-foreground: oklch(0.7006 0.0154 84.5911);
     --accent: oklch(0.8039 0.0702 84.7579);
     --accent-foreground: oklch(0.1904 0.0040 106.7692);
     --destructive: oklch(0.6368 0.2078 25.3313);
     --destructive-foreground: oklch(0.9755 0.0067 97.3510);
-    --border: oklch(0.2901 0.0061 78.2320);
-    --input: oklch(0.2901 0.0061 78.2320);
+    --border: color-mix(in oklch, white 8%, transparent);
+    --input: color-mix(in oklch, white 8%, transparent);
     --ring: oklch(0.8039 0.0702 84.7579);
     --chart-1: oklch(0.8039 0.0702 84.7579);
     --chart-2: oklch(0.5498 0.0111 252.8780);
@@ -105,7 +107,9 @@
     --font-sans: Inter, -apple-system, sans-serif;
     --font-serif: Georgia, serif;
     --font-mono: JetBrains Mono, monospace;
-    --radius: 0.75rem;
+    --radius: 0.5rem;
+    --income: oklch(0.62 0.075 145);
+    --expense: oklch(0.65 0.12 35);
     --shadow-x: 0px;
     --shadow-y: 10px;
     --shadow-blur: 25px;
@@ -142,6 +146,8 @@
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
+    --color-income: var(--income);
+    --color-expense: var(--expense);
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
     --color-chart-3: var(--chart-3);
@@ -207,4 +213,14 @@
         background: oklch(0.35 0.004 106);
         border-radius: 3px;
     }
+
+    /* Table density — 15% reduction in vertical padding */
+    table tbody tr td {
+        padding-top: 0.45rem;
+        padding-bottom: 0.45rem;
+    }
+
+    /* Chart precision — thin line, minimal fill */
+    .recharts-area-area { fill-opacity: 0.05 !important; }
+    .recharts-line-curve { stroke-width: 2px !important; }
 }
