@@ -201,7 +201,7 @@
     [CascadingParameter]
     public required ISheetInstance SheetInstance { get; set; }
 
-    [CascadingParameter]
+    [Parameter]
     public Transaction? Transaction { get; set; }
 
     private Task Close()
@@ -215,3 +215,5 @@
         // Cleanup if needed
     }
 }
+
+

@@ -6,6 +6,7 @@ using ShadcnBlazor.Components.Dialog.Models;
 using ShadcnBlazor.Components.Dialog.Services;
 using ShadcnBlazor.Components.Sheet;
 using ShadcnBlazor.Components.Sheet.Services;
+using ShadcnBlazor.Components.Sheet.Models;
 using ShadcnBlazor.Components.Select;
 using SmartFinances.Web.Models;
 using SmartFinances.Web.Models.Plaid;
@@ -645,7 +646,19 @@ public partial class Overview : ComponentBase, IAsyncDisposable
     private Task InspectTransactionAsync(Transaction transaction)
     {
         _selectedTransactionForInspection = transaction;
-        SheetService.Show<TransactionInspectorDialog>();
+        
+        var options = new SheetOptions
+        {
+            Side = SheetSide.Left,
+            Size = "35vw"
+        };
+        var parameters = new SheetParameters
+        {
+            { nameof(TransactionInspectorDialog.Transaction), transaction },
+            { nameof(SheetOptions), options }
+        };
+
+        SheetService.Show<TransactionInspectorDialog>(parameters);
         return Task.CompletedTask;
     }
 
@@ -667,6 +680,9 @@ public partial class Overview : ComponentBase, IAsyncDisposable
         }
     }
 }
+
+
+
 
 
 

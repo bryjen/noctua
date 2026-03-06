@@ -1,4 +1,4 @@
-﻿@layout MainLayout
+@layout MainLayout
 @inherits LayoutComponentBase
 @implements IDisposable
 
@@ -12,6 +12,7 @@
             <NavLink href="/debug/dialog"           class="@NavClass("/debug/dialog")">dialog</NavLink>
             <NavLink href="/debug/calendar"         class="@NavClass("/debug/calendar")">calendar</NavLink>
             <NavLink href="/debug/category-tree"    class="@NavClass("/debug/category-tree")">category-tree</NavLink>
+            <NavLink href="/debug/sheet"      class="@NavClass("/debug/sheet")">sheet</NavLink>
         </div>
         
         <div class="flex flex-col gap-0.5">
@@ -43,3 +44,5 @@
             : "block rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors";
     }
 }
+
+

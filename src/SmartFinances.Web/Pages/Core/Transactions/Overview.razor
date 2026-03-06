@@ -10,7 +10,6 @@
 @using ShadcnBlazor.Components.Select
 @using ShadcnBlazor.Components.ToggleButton
 @using ShadcnBlazor.Components.MultiSelect
-@using ShadcnBlazor.Components.DropdownMenu
 @using ShadcnBlazor.Components.Sheet
 @using ShadcnBlazor.Components.Checkbox
 @using ShadcnBlazor.Components.Radio
@@ -474,7 +473,8 @@
                    PageSize="25"
                    PageSizeOptions="@(new[] { 10, 25, 50, 100 })"
                    Label="Transactions table"
-                   Hover="true">
+                   Hover="true"
+                   OnRowClick="InspectTransactionAsync">
 
             <ToolBarContent>
                 <div class="flex items-center justify-between gap-3 mb-3">
@@ -621,35 +621,6 @@
                         </CellTemplate>
                     </DataTableColumn>
                 }
-
-                @* Actions column — MUST ALWAYS BE LAST *@
-                <DataTableColumn T="Transaction" Title="" Class="w-10 sticky right-0 z-10">
-                    <CellTemplate Context="t">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger AsChild="true">
-                                <Button Variant="Variant.Ghost" Size="Size.Sm" Class="h-8 w-8 p-0">
-                                    <LuEllipsis class="size-4"/>
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent>
-                                <DropdownMenuGroup>
-                                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                    <DropdownMenuItem OnClick="@(async _ => await InspectTransactionAsync(t))">
-                                        <LuEye class="size-4 mr-2"/> Inspect
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator/>
-                                    <DropdownMenuItem OnClick="@(async _ => await BeginEdit(t))">
-                                        <LuPencil class="size-4 mr-2"/> Edit
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator/>
-                                    <DropdownMenuItem OnClick="@(_ => DeleteTransactionAsync(t.Id))">
-                                        <LuTrash class="size-4 mr-2"/> Delete
-                                    </DropdownMenuItem>
-                                </DropdownMenuGroup>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </CellTemplate>
-                </DataTableColumn>
             </Columns>
         </DataTable>
     };
@@ -693,6 +664,8 @@
         </DataTable>
     };
 }
+
+
 
 
 
