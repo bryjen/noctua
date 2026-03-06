@@ -4,6 +4,8 @@ using ShadcnBlazor.Components.DataTable;
 using ShadcnBlazor.Components.Dialog;
 using ShadcnBlazor.Components.Dialog.Models;
 using ShadcnBlazor.Components.Dialog.Services;
+using ShadcnBlazor.Components.Sheet;
+using ShadcnBlazor.Components.Sheet.Services;
 using ShadcnBlazor.Components.Select;
 using SmartFinances.Web.Models;
 using SmartFinances.Web.Models.Plaid;
@@ -30,10 +32,12 @@ public partial class Overview : ComponentBase, IAsyncDisposable
     private PlaidAccountService PlaidAccountService { get; set; } = null!;
     [Inject] 
     private PlaidTransactionSyncService PlaidTransactionSyncService { get; set; } = null!;
-    [Inject] 
+    [Inject]
     private ICurrentUserService CurrentUserService { get; set; } = null!;
-    [Inject] 
+    [Inject]
     private IDialogService DialogService { get; set; } = null!;
+    [Inject]
+    private ISheetService SheetService { get; set; } = null!;
     [Inject]
     private IJSRuntime JS { get; set; } = null!;
 
@@ -637,6 +641,15 @@ public partial class Overview : ComponentBase, IAsyncDisposable
             // Keep page functional if JS interop fails.
         }
     }
+
+    private Task InspectTransactionAsync(Transaction transaction)
+    {
+        _selectedTransactionForInspection = transaction;
+        SheetService.Show<TransactionInspectorDialog>();
+        return Task.CompletedTask;
+    }
+
+    private Transaction? _selectedTransactionForInspection;
 
     public async ValueTask DisposeAsync()
     {

@@ -11,6 +11,7 @@
 @using ShadcnBlazor.Components.ToggleButton
 @using ShadcnBlazor.Components.MultiSelect
 @using ShadcnBlazor.Components.DropdownMenu
+@using ShadcnBlazor.Components.Sheet
 @using ShadcnBlazor.Components.Checkbox
 @using ShadcnBlazor.Components.Radio
 @using SmartFinances.Web.Components.Temp.Calendar
@@ -30,7 +31,8 @@
 
     private RenderFragment Render => __builder =>
     {
-        <div class="flex flex-col gap-6 px-6 py-6">
+        <CascadingValue Value="_selectedTransactionForInspection">
+            <div class="flex flex-col gap-6 px-6 py-6">
             @* ── Page header ── *@
             <div class="flex justify-between">
                 <div class="flex-1">
@@ -74,6 +76,7 @@
                 @RenderBottomPanel
             </div>
         </div>
+        </CascadingValue>
     };
 
 }
@@ -631,6 +634,10 @@
                             <DropdownMenuContent>
                                 <DropdownMenuGroup>
                                     <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                    <DropdownMenuItem OnClick="@(async _ => await InspectTransactionAsync(t))">
+                                        <LuEye class="size-4 mr-2"/> Inspect
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator/>
                                     <DropdownMenuItem OnClick="@(async _ => await BeginEdit(t))">
                                         <LuPencil class="size-4 mr-2"/> Edit
                                     </DropdownMenuItem>
