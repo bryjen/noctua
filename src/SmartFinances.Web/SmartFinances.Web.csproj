@@ -51,7 +51,6 @@
     <ItemGroup>
       <Folder Include="Components\Charts\" />
       <Folder Include="Components\Temp\Calendar\" />
-      <Folder Include="Pages\Core\Transactions\Dialogs\" />
       <Folder Include="Services\Orchestrators\" />
     </ItemGroup>
 

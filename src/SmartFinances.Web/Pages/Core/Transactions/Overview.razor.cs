@@ -184,31 +184,18 @@ public partial class Overview : ComponentBase
     }
 
     // ── Add Transaction dialog ───────────────────────────────────────────────
-    protected DateTime NewDate { get; set; } = DateTime.Today;
-    protected string NewDescription { get; set; } = string.Empty;
-    protected string NewMerchant { get; set; } = string.Empty;
-    protected string NewCategory { get; set; } = string.Empty;
-    protected string NewType { get; set; } = "Debit";
-    protected decimal NewAmount { get; set; }
-    protected decimal NewBalance { get; set; }
-
-
-    protected async Task SaveTransaction()
+    protected async Task ShowAddTransactionDialogAsync()
     {
-        await TransactionService.AddAsync(new Transaction
-        {
-            Date = NewDate,
-            Description = NewDescription,
-            Merchant = string.IsNullOrWhiteSpace(NewMerchant) ? null : NewMerchant,
-            Category = string.IsNullOrWhiteSpace(NewCategory) ? null : NewCategory,
-            Type = NewType,
-            Amount = NewAmount,
-            Balance = NewBalance,
-        });
+        var dialogRef = DialogService.Show<AddTransactionDialog>("Add Transaction");
+        var result = await dialogRef.Result;
 
-        await RefreshTotalsAsync();
-        await RefreshAccountViewAsync();
-        await _tableRef.ResetAsync();
+        if (!result.Cancelled && result.Data is Transaction t)
+        {
+            await TransactionService.AddAsync(t);
+            await RefreshTotalsAsync();
+            await RefreshAccountViewAsync();
+            await _tableRef.ResetAsync();
+        }
     }
 
     protected async Task BeginEdit(Transaction t)
@@ -220,21 +207,16 @@ public partial class Overview : ComponentBase
         var dialogRef = DialogService.Show<EditTransactionDialog>("Edit Transaction", parameters);
         var result = await dialogRef.Result;
 
-        if (!result.Cancelled)
+        if (result.Data is Transaction updated)
         {
-            await TransactionService.UpdateAsync(new Transaction
-            {
-                Id             = t.Id,
-                Date           = t.Date,
-                Description    = t.Description,
-                Merchant       = string.IsNullOrWhiteSpace(t.Merchant) ? null : t.Merchant,
-                Category       = string.IsNullOrWhiteSpace(t.Category) ? null : t.Category,
-                Type           = t.Type,
-                Amount         = t.Amount,
-                Balance        = t.Balance,
-                SubDescription = t.SubDescription,
-            });
-
+            t.Date        = updated.Date;
+            t.Description = updated.Description;
+            t.Merchant    = updated.Merchant;
+            t.Category    = updated.Category;
+            t.Type        = updated.Type;
+            t.Amount      = updated.Amount;
+            t.Balance     = updated.Balance;
+            await TransactionService.UpdateAsync(t);
             await RefreshTotalsAsync();
             await RefreshAccountViewAsync();
             await _tableRef.ResetAsync();

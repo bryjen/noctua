@@ -5,7 +5,6 @@
 @using ShadcnBlazor.Components.Button
 @using ShadcnBlazor.Components.Card
 @using ShadcnBlazor.Components.Shared.Models.Enums
-@using ShadcnBlazor.Components.Dialog.Declarative
 @using ShadcnBlazor.Components.Input
 @using ShadcnBlazor.Components.Select
 @using ShadcnBlazor.Components.Tabs
@@ -192,69 +191,9 @@
                                     </div>
 
                                     @* Add Transaction dialog *@
-                                    <DialogRoot>
-                                        <DialogTrigger>
-                                            <Button Variant="Variant.Outline">
-                                                <LuPlus class="size-4 mr-1.5" /> Add Transaction
-                                            </Button>
-                                        </DialogTrigger>
-                                        <DialogContent MaxWidth="480px">
-                                            <DialogHeader>
-                                                <DialogTitle>Add Transaction</DialogTitle>
-                                            </DialogHeader>
-
-                                            <div class="grid gap-4 py-4">
-                                                @* Date *@
-                                                <div>
-                                                    <label class="block text-sm font-medium text-foreground mb-1.5">Date</label>
-                                                    <input type="date" @bind="NewDate" class="@InputClass" />
-                                                </div>
-                                                @* Description *@
-                                                <div>
-                                                    <label class="block text-sm font-medium text-foreground mb-1.5">Description</label>
-                                                    <Input @bind-Value="NewDescription" Placeholder="e.g. PURCHASE - STARBUCKS #4521" />
-                                                </div>
-                                                @* Merchant *@
-                                                <div>
-                                                    <label class="block text-sm font-medium text-foreground mb-1.5">Merchant</label>
-                                                    <Input @bind-Value="NewMerchant" Placeholder="e.g. Starbucks" />
-                                                </div>
-                                                @* Category *@
-                                                <div>
-                                                    <label class="block text-sm font-medium text-foreground mb-1.5">Category</label>
-                                                    <Input @bind-Value="NewCategory" Placeholder="e.g. Food And Drink" />
-                                                </div>
-                                                @* Type *@
-                                                <div>
-                                                    <label class="block text-sm font-medium text-foreground mb-1.5">Type</label>
-                                                    <select @bind="NewType" class="@InputClass">
-                                                        <option value="Debit">Debit</option>
-                                                        <option value="Credit">Credit</option>
-                                                    </select>
-                                                </div>
-                                                @* Amount + Balance *@
-                                                <div class="grid grid-cols-2 gap-3">
-                                                    <div>
-                                                        <label class="block text-sm font-medium text-foreground mb-1.5">Amount</label>
-                                                        <input type="number" step="0.01" @bind="NewAmount" class="@InputClass" />
-                                                    </div>
-                                                    <div>
-                                                        <label class="block text-sm font-medium text-foreground mb-1.5">Balance</label>
-                                                        <input type="number" step="0.01" @bind="NewBalance" class="@InputClass" />
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <DialogFooter>
-                                                <DialogClose>
-                                                    <Button Variant="Variant.Secondary">Cancel</Button>
-                                                </DialogClose>
-                                                <DialogClose>
-                                                    <Button Variant="Variant.Default" OnClick="SaveTransaction">Save</Button>
-                                                </DialogClose>
-                                            </DialogFooter>
-                                        </DialogContent>
-                                    </DialogRoot>
+                                    <Button Variant="Variant.Outline" OnClick="@(async _ => await ShowAddTransactionDialogAsync())">
+                                        <LuPlus class="size-4 mr-1.5" /> Add Transaction
+                                    </Button>
 
                                 </div>
                             </div>
@@ -477,27 +416,6 @@
                     <span>Never synced</span>
                 }
             </p>
-
-            <div class="h-px bg-border" />
-
-            @* ── Fetch range ── *@
-            <div>
-                <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Fetch Range</p>
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-xs text-muted-foreground mb-1">Start Date</label>
-                        <div class="h-9 rounded-md border border-border bg-muted/40 px-3 flex items-center text-sm text-foreground">
-                            @(LastSyncInfo?.FetchRangeStart?.ToString("MM/dd/yyyy") ?? "—")
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs text-muted-foreground mb-1">End Date</label>
-                        <div class="h-9 rounded-md border border-border bg-muted/40 px-3 flex items-center text-sm text-foreground">
-                            @(LastSyncInfo?.FetchRangeEnd?.ToString("MM/dd/yyyy") ?? "—")
-                        </div>
-                    </div>
-                </div>
-            </div>
 
             <div class="h-px bg-border" />
 
