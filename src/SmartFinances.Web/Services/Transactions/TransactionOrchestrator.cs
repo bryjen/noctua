@@ -1,4 +1,4 @@
-namespace SmartFinances.Web.Services;
+namespace SmartFinances.Web.Services.Transactions;
 
 public sealed record DailyPoint(DateOnly Date, string Label, double Balance);
 public sealed record DailyAggregate(DateTime Date, decimal NetAmount, decimal EndBalance, int TxCount);

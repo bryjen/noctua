@@ -1,0 +1,80 @@
+@namespace SmartFinances.Web.Components.Temp.CategoryTree
+
+<div>
+    @* ── Node Row (whole width clickable: expand for parents, select for leaves) ── *@
+    <div class="flex items-center gap-1.5 py-0.5 rounded-md hover:bg-muted/50 px-1 group cursor-pointer select-none"
+         @onclick="() => { if (Node.Children.Count > 0) Tree.ToggleExpand(Node); else Tree.ToggleNode(Node); }">
+
+        @* Expand chevron (only if has children) *@
+        @if (Node.Children.Count > 0)
+        {
+            <div class="flex items-center justify-center w-4 h-4 shrink-0">
+                <svg class="@ChevronClass" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+            </div>
+        }
+        else
+        {
+            <span class="w-4" /> @* spacer for alignment *@
+        }
+
+        @* Checkbox button (stop propagation to prevent row click) *@
+        <button role="checkbox"
+                aria-checked="@AriaChecked"
+                @onclick="() => Tree.ToggleNode(Node)"
+                @onclick:stopPropagation="true"
+                class="@CheckboxClass"
+                type="button"
+                aria-label="@(Node.Title) checkbox">
+            <span class="grid place-content-center size-full text-current">
+                @if (Node.IsChecked == true)
+                {
+                    <svg class="size-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                }
+                else if (Node.IsChecked == null)
+                {
+                    <svg class="size-2.5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M5 13h14v-2H5z" />
+                    </svg>
+                }
+            </span>
+        </button>
+
+        @* Label (flex-1 fills remaining width) *@
+        <span class="@(LabelClass) text-sm flex-1">
+            @Node.Title
+        </span>
+    </div>
+
+    @* ── Children (recursive) ── *@
+    @if (Node.Children.Count > 0)
+    {
+        <div class="category-tree-node__children" data-expanded="@(Node.IsExpanded ? "true" : "false")">
+            @foreach (var child in Node.Children)
+            {
+                <CategoryTreeNode Node="@child" />
+            }
+        </div>
+    }
+</div>
+
+<style>
+    .category-tree-node__children {
+        overflow: hidden;
+        max-height: 0;
+        opacity: 0;
+        pointer-events: none;
+        transition: max-height 300ms ease-in-out, opacity 300ms ease-in-out;
+        padding-left: 1.25rem;
+    }
+
+    .category-tree-node__children[data-expanded="true"] {
+        max-height: 2000px;
+        opacity: 1;
+        pointer-events: auto;
+    }
+</style>

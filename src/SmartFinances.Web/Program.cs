@@ -8,6 +8,7 @@ using SmartFinances.Web.Data.Initialization;
 using SmartFinances.Web.Services;
 using Going.Plaid;
 using SmartFinances.Web.Services.Plaid;
+using SmartFinances.Web.Services.Transactions;
 
 var englishCulture = CultureInfo.GetCultureInfo("en-US");
 CultureInfo.DefaultThreadCurrentCulture = englishCulture;
@@ -33,7 +34,9 @@ builder.Services.AddDbContext<AppDbContext>(opt =>
 
 builder.Services.AddPlaid(builder.Configuration);
 builder.Services.AddScoped<PlaidDebugFlowService>();
-builder.Services.AddScoped<PlaidLinkService>();
+builder.Services.AddScoped<PlaidTransactionMapper>();
+builder.Services.AddScoped<PlaidAccountService>();
+builder.Services.AddScoped<PlaidTransactionSyncService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
 builder.Services.AddScoped<TransactionService>();
@@ -70,3 +73,5 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
+

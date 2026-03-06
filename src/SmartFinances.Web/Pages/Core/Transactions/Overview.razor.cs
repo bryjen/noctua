@@ -1,25 +1,41 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using ShadcnBlazor.Components.DataTable;
 using ShadcnBlazor.Components.Dialog;
 using ShadcnBlazor.Components.Dialog.Models;
 using ShadcnBlazor.Components.Dialog.Services;
 using ShadcnBlazor.Components.Select;
 using SmartFinances.Web.Models;
+using SmartFinances.Web.Models.Plaid;
 using SmartFinances.Web.Services;
 using SmartFinances.Web.Services.Plaid;
 using SmartFinances.Web.Components;
 using SmartFinances.Web.Pages.Core.Transactions.Dialogs;
+using SmartFinances.Web.Services.Transactions;
 
 namespace SmartFinances.Web.Pages.Core.Transactions;
 
-public partial class Overview : ComponentBase
+// ── Filter state ──────────────────────────────────────────────────────
+// All filter state is held in these fields. Changes trigger ReapplyFilter().
+
+public partial class Overview : ComponentBase, IAsyncDisposable
 {
-    [Inject] private TransactionService TransactionService { get; set; } = null!;
-    [Inject] private TransactionOrchestrator TransactionOrchestrator { get; set; } = null!;
-    [Inject] private NavigationManager NavigationManager { get; set; } = null!;
-    [Inject] private PlaidLinkService PlaidLinkService { get; set; } = null!;
-    [Inject] private ICurrentUserService CurrentUserService { get; set; } = null!;
-    [Inject] private IDialogService DialogService { get; set; } = null!;
+    [Inject] 
+    private TransactionService TransactionService { get; set; } = null!;
+    [Inject] 
+    private TransactionOrchestrator TransactionOrchestrator { get; set; } = null!;
+    [Inject] 
+    private NavigationManager NavigationManager { get; set; } = null!;
+    [Inject] 
+    private PlaidAccountService PlaidAccountService { get; set; } = null!;
+    [Inject] 
+    private PlaidTransactionSyncService PlaidTransactionSyncService { get; set; } = null!;
+    [Inject] 
+    private ICurrentUserService CurrentUserService { get; set; } = null!;
+    [Inject] 
+    private IDialogService DialogService { get; set; } = null!;
+    [Inject]
+    private IJSRuntime JS { get; set; } = null!;
 
     protected const string InputClass =
         "h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground " +
@@ -103,6 +119,8 @@ public partial class Overview : ComponentBase
     }
 
     protected string _activeTab = "transactions";
+    
+    // ── Bottom Panel Tab ──────────────────────────────────────────────────────
 
     // ── Column visibility ─────────────────────────────────────────────────────
     private IReadOnlyList<string> _visibleColumns = ["date", "description", "account", "type", "amount", "balance"];
@@ -119,25 +137,84 @@ public partial class Overview : ComponentBase
         new("balance",         "Balance"),
         new("merchant",        "Merchant"),
         new("category",        "Category"),
+        new("subcategory",     "Subcategory"),
         new("payment_channel", "Payment Channel"),
         new("pending",         "Pending"),
     ];
 
-    protected override async Task OnInitializedAsync()
+    protected bool IsInitialLoading { get; private set; } = true;
+    private bool _initialLoadStarted;
+    private bool _searchPanelPinInitialized;
+    private IJSObjectReference? _pinModule;
+    private const string SearchPanelPinKey = "transactions-overview-search-controls";
+
+    // ── Filter state ──────────────────────────────────────────────────────
+    private List<Transaction> _allTransactions = [];
+    private List<Transaction> _filteredTransactions = [];
+
+    private string _searchQuery = "";
+    private DateOnly? _filterDateFromValue;
+    private DateOnly? _filterDateToValue;
+    private string? _filterDatePreset;
+    private List<string> _filterDetailedCategories = [];  // Subcategory (leaf) keys from tree
+    private List<CategoryNode> _categoryTreeNodes = [];    // Hierarchical category tree
+    private decimal? _filterAmountMin;
+    private decimal? _filterAmountMax;
+    private string? _filterType;       // null = all, "Debit", "Credit"
+    private bool? _filterPending;
+    private List<string> _filterChannels = [];
+
+    protected DateOnly? FilterDateFrom
+    {
+        get => _filterDateFromValue;
+        set { _filterDateFromValue = value; OnDateRangeChanged(); }
+    }
+
+    protected DateOnly? FilterDateTo
+    {
+        get => _filterDateToValue;
+        set { _filterDateToValue = value; OnDateRangeChanged(); }
+    }
+
+    private bool HasActiveFilters =>
+        !string.IsNullOrWhiteSpace(_searchQuery)
+        || _filterDateFromValue.HasValue || _filterDateToValue.HasValue
+        || _filterDetailedCategories.Count > 0
+        || _filterAmountMin.HasValue || _filterAmountMax.HasValue
+        || _filterType != null
+        || _filterPending.HasValue
+        || _filterChannels.Count > 0;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_initialLoadStarted)
+        {
+            _initialLoadStarted = true;
+            await InitializePageAsync();
+        }
+
+        if (!_searchPanelPinInitialized)
+        {
+            await EnsureSearchPanelPinAsync();
+        }
+    }
+
+    private async Task InitializePageAsync()
     {
         var userId = await CurrentUserService.GetCurrentUserIdAsync();
-        IsPlaidLinked = await PlaidLinkService.IsLinkedAsync(userId);
+        IsPlaidLinked = await PlaidAccountService.IsLinkedAsync(userId);
         if (IsPlaidLinked)
         {
             await RefreshPlaidAccountsAsync(userId);
-            LastSyncInfo = await PlaidLinkService.GetLastSyncInfoAsync(userId);
+            LastSyncInfo = await PlaidTransactionSyncService.GetLastSyncInfoAsync(userId);
         }
 
         // Select first account by default
         _selectedAccountId = PlaidAccounts.FirstOrDefault()?.PlaidAccountId;
 
-        await RefreshTotalsAsync();
-        await RefreshAccountViewAsync();
+        await RefreshSelectedAccountDataAsync();
+        IsInitialLoading = false;
+        await InvokeAsync(StateHasChanged);
     }
 
     // ── DataProviders ────────────────────────────────────────────────────────
@@ -147,26 +224,17 @@ public partial class Overview : ComponentBase
         return Task.FromResult(new DataTableResult<DailyAggregate>(page, DailyAggregates.Count));
     }
 
-    protected async Task<DataTableResult<Transaction>> FetchTransactionsAsync(DataTableRequest req)
+    protected Task<DataTableResult<Transaction>> FetchTransactionsAsync(DataTableRequest req)
     {
-        var items = await TransactionService.GetPageAsync(
-            skip: req.Page * req.PageSize,
-            take: req.PageSize,
-            searchQuery: SearchQuery.Trim(),
-            sortColumn: req.SortColumn,
-            sortDescending: req.SortDescending,
-            accountId: _selectedAccountId);
-
-        var total = await TransactionService.GetCountAsync(SearchQuery.Trim(), _selectedAccountId);
-
-        return new DataTableResult<Transaction>(items, total);
+        // Page from in-memory filtered list
+        var page = _filteredTransactions.Skip(req.Page * req.PageSize).Take(req.PageSize).ToList();
+        return Task.FromResult(new DataTableResult<Transaction>(page, _filteredTransactions.Count));
     }
 
     // ── Account selection ───────────────────────────────────────────────────
     private async Task OnAccountSelected(string? accountId)
     {
-        await RefreshAccountViewAsync();
-        await RefreshTotalsAsync();
+        await RefreshSelectedAccountDataAsync();
         if (_tableRef is not null)
             await _tableRef.ResetAsync();
         if (_dailyTableRef is not null)
@@ -183,6 +251,22 @@ public partial class Overview : ComponentBase
         return _accountById.TryGetValue(t.SubDescription, out var name) ? name : t.SubDescription;
     }
 
+    protected static string FormatSubcategoryDisplay(Transaction t)
+    {
+        var subcategory = t.DetailedCategory ?? t.RawDetailedCategory;
+        if (string.IsNullOrWhiteSpace(subcategory))
+            return "—";
+
+        var category = t.Category?.Trim();
+        if (string.IsNullOrWhiteSpace(category))
+            return subcategory;
+
+        if (!subcategory.StartsWith(category, StringComparison.OrdinalIgnoreCase))
+            return subcategory;
+
+        var trimmed = subcategory[category.Length..].TrimStart(' ', '-', ':', '/');
+        return string.IsNullOrWhiteSpace(trimmed) ? subcategory : trimmed;
+    }
     // ── Add Transaction dialog ───────────────────────────────────────────────
     protected async Task ShowAddTransactionDialogAsync()
     {
@@ -231,11 +315,137 @@ public partial class Overview : ComponentBase
         await _tableRef.ResetAsync();
     }
 
-    // ── Search ───────────────────────────────────────────────────────────────
-    protected async Task OnSearchInput(ChangeEventArgs e)
+    // ── Search and Filtering ─────────────────────────────────────────────
+    protected void OnSearchInput(ChangeEventArgs e)
     {
-        SearchQuery = e.Value?.ToString() ?? string.Empty;
-        await _tableRef.ResetAsync();
+        _searchQuery = e.Value?.ToString() ?? string.Empty;
+        ReapplyFilter();
+    }
+
+    private void ReapplyFilter()
+    {
+        var options = new TransactionFilterOptions
+        {
+            SearchQuery = _searchQuery,
+            DateFrom = _filterDateFromValue,
+            DateTo = _filterDateToValue,
+            DetailedCategories = _filterDetailedCategories,
+            AmountMin = _filterAmountMin,
+            AmountMax = _filterAmountMax,
+            Type = _filterType,
+            Pending = _filterPending,
+            Channels = _filterChannels
+        };
+
+        _filteredTransactions = TransactionFilterService.Apply(_allTransactions, options)
+            .OrderByDescending(t => t.Date)
+            .ThenByDescending(t => t.Id)
+            .ToList();
+
+        _ = _tableRef?.ResetAsync();
+    }
+
+    private void ResetFilters()
+    {
+        _searchQuery = "";
+        _filterDateFromValue = null;
+        _filterDateToValue = null;
+        _filterDatePreset = null;
+        _filterDetailedCategories = [];
+        _filterAmountMin = null;
+        _filterAmountMax = null;
+        _filterType = null;
+        _filterPending = null;
+        _filterChannels = [];
+        // Reset tree state
+        if (_categoryTreeNodes.Count > 0)
+            ResetTreeSelection(_categoryTreeNodes);
+    }
+
+    protected void ClearFilters()
+    {
+        ResetFilters();
+        ReapplyFilter();
+    }
+
+    protected void ApplyDatePreset(string preset)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        (_filterDateFromValue, _filterDateToValue) = preset switch
+        {
+            "Today" => (today, today),
+            "This Week" => (today.AddDays(-(int)today.DayOfWeek), today),
+            "This Month" => (new DateOnly(today.Year, today.Month, 1), today),
+            "Last 30 Days" => (today.AddDays(-30), today),
+            "Last 3 Months" => (today.AddMonths(-3), today),
+            _ => (_filterDateFromValue, _filterDateToValue)
+        };
+        _filterDatePreset = preset;
+        ReapplyFilter();
+    }
+
+    protected void OnDateRangeChanged()
+    {
+        _filterDatePreset = null; // Clear preset when manually picking dates
+        ReapplyFilter();
+    }
+
+    protected void OnTabChanged(string tabValue)
+    {
+        _activeTab = tabValue;
+    }
+
+    protected string GetTabTriggerClass(string tabValue)
+    {
+        var isActive = _activeTab == tabValue;
+        var baseClasses = "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 duration-150 hover:text-foreground";
+        var activeClasses = isActive ? "bg-background text-foreground shadow-sm" : "";
+        return $"{baseClasses} {activeClasses}".Trim();
+    }
+
+    protected void OnCategorySelectionChanged(List<string> selectedKeys)
+    {
+        _filterDetailedCategories = selectedKeys;
+        ReapplyFilter();
+    }
+
+    protected void OnTypeRadioChanged(string? type)
+    {
+        _filterType = type;
+        ReapplyFilter();
+    }
+
+    protected void OnPendingRadioChanged(string value)
+    {
+        _filterPending = value switch
+        {
+            "" => null,
+            "pending" => true,
+            "settled" => false,
+            _ => null
+        };
+        ReapplyFilter();
+    }
+
+    protected void OnChannelToggle(string channel)
+    {
+        if (_filterChannels.Contains(channel))
+            _filterChannels.Remove(channel);
+        else
+            _filterChannels.Add(channel);
+        ReapplyFilter();
+    }
+
+    protected void OnAmountMinChanged(ChangeEventArgs e)
+    {
+        _filterAmountMin = decimal.TryParse(e.Value?.ToString(), out var val) ? val : null;
+        ReapplyFilter();
+    }
+
+    protected void OnAmountMaxChanged(ChangeEventArgs e)
+    {
+        _filterAmountMax = decimal.TryParse(e.Value?.ToString(), out var val) ? val : null;
+        ReapplyFilter();
     }
 
     // ── Plaid sync ───────────────────────────────────────────────────────────
@@ -246,15 +456,14 @@ public partial class Overview : ComponentBase
         try
         {
             var userId = await CurrentUserService.GetCurrentUserIdAsync();
-            LastSyncInfo = await PlaidLinkService.SyncTransactionsAsync(userId, MaxPages);
+            LastSyncInfo = await PlaidTransactionSyncService.SyncTransactionsAsync(userId, MaxPages);
             await RefreshPlaidAccountsAsync(userId);
 
             // Keep selection valid after sync
             if (_selectedAccountId is null || !PlaidAccounts.Any(a => a.PlaidAccountId == _selectedAccountId))
                 _selectedAccountId = PlaidAccounts.FirstOrDefault()?.PlaidAccountId;
 
-            await RefreshTotalsAsync();
-            await RefreshAccountViewAsync();
+            await RefreshSelectedAccountDataAsync();
             await _tableRef.ResetAsync();
         }
         finally
@@ -266,10 +475,17 @@ public partial class Overview : ComponentBase
     // ── Helpers ──────────────────────────────────────────────────────────────
     private async Task RefreshPlaidAccountsAsync(int userId)
     {
-        PlaidAccounts = await PlaidLinkService.GetLinkedAccountsAsync(userId);
+        PlaidAccounts = await PlaidAccountService.GetLinkedAccountsAsync(userId);
         _accountById = PlaidAccounts.ToDictionary(
             a => a.PlaidAccountId,
             a => a.Mask is not null ? $"{a.Name} ••{a.Mask}" : a.Name);
+    }
+
+    private Task RefreshSelectedAccountDataAsync()
+    {
+        return Task.WhenAll(
+            RefreshTotalsAsync(),
+            RefreshAccountViewAsync());
     }
 
     private async Task RefreshTotalsAsync()
@@ -285,16 +501,160 @@ public partial class Overview : ComponentBase
         StateHasChanged();
     }
 
+    private void BuildCategoryTree()
+    {
+        var tree = new List<CategoryNode>();
+        var detailedCategories = Enum.GetValues(typeof(PlaidDetailedCategory))
+            .Cast<PlaidDetailedCategory>()
+            .Where(c => c != PlaidDetailedCategory.Unknown)
+            .ToList();
+
+        var primaryCategories = Enum.GetValues(typeof(PlaidPrimaryCategory))
+            .Cast<PlaidPrimaryCategory>()
+            .Where(c => c != PlaidPrimaryCategory.Unknown)
+            .ToList();
+
+        foreach (var primary in primaryCategories)
+        {
+            var primaryEnumName = primary.ToString();
+            var primaryPrefix = PascalToScreamingSnake(primaryEnumName);
+
+            var parentNode = new CategoryNode
+            {
+                Key = primaryEnumName.ToLower(),
+                Title = PrettyPrintPrimaryCategory(primaryEnumName),
+                Children = [],
+                IsExpanded = false,
+                IsChecked = false
+            };
+
+            var matchingDetailed = detailedCategories
+                .Where(c => c.ToString().StartsWith(primaryPrefix + "_"))
+                .ToList();
+
+            foreach (var detailed in matchingDetailed)
+            {
+                var detailedName = detailed.ToString();
+                var subcategoryPart = detailedName.Substring(primaryPrefix.Length + 1);
+
+                var childNode = new CategoryNode
+                {
+                    Key = detailedName,
+                    Title = PrettyPrintCategory(subcategoryPart),
+                    Children = [],
+                    IsExpanded = false,
+                    IsChecked = false
+                };
+                parentNode.Children.Add(childNode);
+            }
+
+            tree.Add(parentNode);
+        }
+
+        _categoryTreeNodes = tree;
+    }
+
+    private static string PascalToScreamingSnake(string input)
+    {
+        var result = new System.Text.StringBuilder();
+        foreach (var ch in input)
+        {
+            if (char.IsUpper(ch) && result.Length > 0)
+                result.Append('_');
+            result.Append(char.ToUpper(ch));
+        }
+        return result.ToString();
+    }
+
+    private static string PrettyPrintPrimaryCategory(string enumName)
+    {
+        var parts = System.Text.RegularExpressions.Regex.Split(enumName, @"(?=[A-Z])");
+        return string.Join(" ", parts.Where(p => !string.IsNullOrEmpty(p)).Select(p =>
+            System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(p.ToLower())));
+    }
+
+    private static string PrettyPrintCategory(string categoryString)
+    {
+        var parts = categoryString.Split('_');
+        return string.Join(" ", parts.Select(p =>
+            System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(p.ToLower())));
+    }
+
+    private static void ResetTreeSelection(List<CategoryNode> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            node.IsChecked = false;
+            if (node.Children.Count > 0)
+                ResetTreeSelection(node.Children);
+        }
+    }
+
     private async Task RefreshAccountViewAsync()
     {
         if (_selectedAccountId is null)
         {
             BalanceSeries = [];
             DailyAggregates = [];
+            _allTransactions = [];
+            _filteredTransactions = [];
             return;
         }
 
         BalanceSeries = await TransactionOrchestrator.GetDailySeriesAsync(_selectedAccountId);
         DailyAggregates = await TransactionOrchestrator.GetDailyAggregatesAsync(_selectedAccountId);
+        _allTransactions = await TransactionService.GetForAccountAsync(_selectedAccountId);
+
+        // Build category tree
+        BuildCategoryTree();
+
+        // Clear filter state and reapply (will show all transactions)
+        ResetFilters();
+        ReapplyFilter();
+    }
+
+    private async Task EnsureSearchPanelPinAsync()
+    {
+        const bool pin = false;
+        if (!pin)
+            return;
+        try
+        {
+            _pinModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/containerPin.js");
+
+            var initialized = await _pinModule.InvokeAsync<bool>(
+                "initContainerPin",
+                SearchPanelPinKey,
+                "transactions-bottom-panel",
+                "search-controls-slot",
+                "search-controls-panel",
+                50);
+
+            _searchPanelPinInitialized = initialized;
+        }
+        catch
+        {
+            // Keep page functional if JS interop fails.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_pinModule is not null)
+        {
+            try
+            {
+                await _pinModule.InvokeVoidAsync("destroyContainerPin", SearchPanelPinKey);
+                await _pinModule.DisposeAsync();
+            }
+            catch
+            {
+                // Ignore disposal failures during shutdown/navigation.
+            }
+        }
     }
 }
+
+
+
+

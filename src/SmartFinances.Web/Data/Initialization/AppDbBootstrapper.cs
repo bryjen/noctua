@@ -8,6 +8,8 @@ public static class AppDbBootstrapper
     {
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN Merchant TEXT NULL;"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN Category TEXT NULL;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN PlaidPrimaryCategory TEXT NOT NULL DEFAULT 'Unknown';"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN RawPrimaryCategory TEXT NULL;"); } catch { /* already exists */ }
     }
 
     public static void EnsurePlaidSchema(AppDbContext db)
@@ -81,6 +83,8 @@ public static class AppDbBootstrapper
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN PaymentChannel TEXT NULL;"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN Currency TEXT NULL;"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN DetailedCategory TEXT NULL;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN PlaidDetailedCategory TEXT NOT NULL DEFAULT 'Unknown';"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN RawDetailedCategory TEXT NULL;"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN ConfidenceLevel TEXT NULL;"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN LogoUrl TEXT NULL;"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN Website TEXT NULL;"); } catch { /* already exists */ }

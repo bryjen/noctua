@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using SmartFinances.Web.Services;
+using SmartFinances.Web.Models.Plaid;
 using SmartFinances.Web.Services.Plaid;
 
 namespace SmartFinances.Web.Pages.Settings;
@@ -8,7 +9,7 @@ namespace SmartFinances.Web.Pages.Settings;
 public partial class Integrations : ComponentBase, IAsyncDisposable
 {
     [Inject] private ICurrentUserService CurrentUserService { get; set; } = null!;
-    [Inject] private PlaidLinkService PlaidLinkService { get; set; } = null!;
+    [Inject] private PlaidAccountService PlaidAccountService { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
 
     protected string Provider       { get; set; } = "claude";
@@ -45,11 +46,11 @@ public partial class Integrations : ComponentBase, IAsyncDisposable
     protected override async Task OnInitializedAsync()
     {
         _userId = await CurrentUserService.GetCurrentUserIdAsync();
-        IsLinked = await PlaidLinkService.IsLinkedAsync(_userId);
+        IsLinked = await PlaidAccountService.IsLinkedAsync(_userId);
         if (IsLinked)
         {
             IsPlaidLoading = true;
-            LinkedAccounts = await PlaidLinkService.GetLinkedAccountsAsync(_userId);
+            LinkedAccounts = await PlaidAccountService.GetLinkedAccountsAsync(_userId);
             IsPlaidLoading = false;
         }
     }
@@ -69,7 +70,7 @@ public partial class Integrations : ComponentBase, IAsyncDisposable
         IsConnecting = true;
         try
         {
-            var linkToken = await PlaidLinkService.CreateLinkTokenAsync(_userId);
+            var linkToken = await PlaidAccountService.CreateLinkTokenAsync(_userId);
             await _module.InvokeVoidAsync("openPlaid", linkToken, _dotNetRef);
         }
         catch (Exception ex)
@@ -90,8 +91,8 @@ public partial class Integrations : ComponentBase, IAsyncDisposable
 
         try
         {
-            await PlaidLinkService.LinkAccountAsync(publicToken, _userId, institutionName);
-            LinkedAccounts = await PlaidLinkService.GetLinkedAccountsAsync(_userId);
+            await PlaidAccountService.LinkAccountAsync(publicToken, _userId, institutionName);
+            LinkedAccounts = await PlaidAccountService.GetLinkedAccountsAsync(_userId);
             IsLinked = true;
         }
         catch (Exception ex)
@@ -123,3 +124,5 @@ public partial class Integrations : ComponentBase, IAsyncDisposable
         _dotNetRef?.Dispose();
     }
 }
+
+

@@ -22,9 +22,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.SubDescription).HasMaxLength(512);
             entity.Property(e => e.Merchant).HasMaxLength(256);
             entity.Property(e => e.Category).HasMaxLength(128);
+            entity.Property(e => e.PlaidPrimaryCategory).HasConversion<string>().HasMaxLength(64).IsRequired();
             entity.Property(e => e.Type).IsRequired().HasMaxLength(64);
             entity.Property(e => e.Amount).HasColumnType("decimal(18,2)");
             entity.Property(e => e.Balance).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.DetailedCategory).HasMaxLength(128);
+            entity.Property(e => e.PlaidDetailedCategory).HasConversion<string>().HasMaxLength(128).IsRequired();
+            entity.Property(e => e.RawPrimaryCategory).HasMaxLength(64);
+            entity.Property(e => e.RawDetailedCategory).HasMaxLength(128);
 
             entity.HasIndex(e => e.Date);
         });

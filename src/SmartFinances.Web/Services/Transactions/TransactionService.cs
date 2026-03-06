@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartFinances.Web.Data;
 using SmartFinances.Web.Models;
 
-namespace SmartFinances.Web.Services;
+namespace SmartFinances.Web.Services.Transactions;
 
 public class TransactionService(AppDbContext db)
 {
@@ -135,7 +135,9 @@ public class TransactionService(AppDbContext db)
             EF.Functions.Like(t.Description, pattern) ||
             EF.Functions.Like(t.SubDescription, pattern) ||
             (t.Merchant != null && EF.Functions.Like(t.Merchant, pattern)) ||
-            (t.Category != null && EF.Functions.Like(t.Category, pattern)));
+            (t.Category != null && EF.Functions.Like(t.Category, pattern)) ||
+            (t.DetailedCategory != null && EF.Functions.Like(t.DetailedCategory, pattern)) ||
+            (t.RawDetailedCategory != null && EF.Functions.Like(t.RawDetailedCategory, pattern)));
     }
 
     private static IQueryable<Transaction> ApplySort(IQueryable<Transaction> query, string? sortColumn, bool descending)
@@ -152,7 +154,10 @@ public class TransactionService(AppDbContext db)
                                         : query.OrderBy(t => t.Balance),
             "Account"     => descending ? query.OrderByDescending(t => t.SubDescription)
                                         : query.OrderBy(t => t.SubDescription),
+            "Subcategory" => descending ? query.OrderByDescending(t => t.DetailedCategory ?? t.RawDetailedCategory)
+                                        : query.OrderBy(t => t.DetailedCategory ?? t.RawDetailedCategory),
             _             => query.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id),
         };
     }
 }
+
