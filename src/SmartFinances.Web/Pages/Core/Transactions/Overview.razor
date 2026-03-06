@@ -276,21 +276,24 @@
                             </div>
 
                             @* Tab-like toggles matching Tabs component styling *@
-                            <div class="inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground">
-                                <button type="button"
-                                        role="tab"
-                                        class="@GetTabTriggerClass("transactions")"
-                                        @onclick="@(() => OnTabChanged("transactions"))"
-                                        data-state="@(_activeTab == "transactions" ? "active" : "inactive")">
-                                    Transactions
-                                </button>
-                                <button type="button"
-                                        role="tab"
-                                        class="@GetTabTriggerClass("daily")"
-                                        @onclick="@(() => OnTabChanged("daily"))"
-                                        data-state="@(_activeTab == "daily" ? "active" : "inactive")">
-                                    Daily Summary
-                                </button>
+                            <div class="flex flex-col gap-1.5">
+                                <label class="text-xs text-muted-foreground font-semibold">Table</label>
+                                <div class="inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground">
+                                    <button type="button"
+                                            role="tab"
+                                            class="@GetTabTriggerClass("transactions")"
+                                            @onclick="@(() => OnTabChanged("transactions"))"
+                                            data-state="@(_activeTab == "transactions" ? "active" : "inactive")">
+                                        Transactions
+                                    </button>
+                                    <button type="button"
+                                            role="tab"
+                                            class="@GetTabTriggerClass("daily")"
+                                            @onclick="@(() => OnTabChanged("daily"))"
+                                            data-state="@(_activeTab == "daily" ? "active" : "inactive")">
+                                        Daily Summary
+                                    </button>
+                                </div>
                             </div>
 
                             @* Columns selection *@
@@ -498,7 +501,7 @@
                 {
                     <DataTableColumn T="Transaction" Title="DATE" Field="@(t => t.Date)" SortKey="Date" Sortable="true">
                         <CellTemplate Context="t">
-                            <span class="text-sm text-muted-foreground whitespace-nowrap">@t.Date.ToString("MMM d, yyyy")</span>
+                            <span class="text-xs text-muted-foreground whitespace-nowrap">@t.Date.ToString("MMM d, yyyy")</span>
                         </CellTemplate>
                     </DataTableColumn>
                 }
@@ -506,7 +509,7 @@
                 {
                     <DataTableColumn T="Transaction" Title="DESCRIPTION" Field="@(t => t.Description)" SortKey="Description" Sortable="true">
                         <CellTemplate Context="t">
-                            <span class="text-sm font-medium text-foreground">@t.Description</span>
+                            <span class="text-xs font-medium text-foreground">@t.Description</span>
                         </CellTemplate>
                     </DataTableColumn>
                 }
@@ -514,7 +517,7 @@
                 {
                     <DataTableColumn T="Transaction" Title="ACCOUNT" Field="@(t => t.SubDescription)" SortKey="Account" Sortable="true">
                         <CellTemplate Context="t">
-                            <span class="text-sm text-muted-foreground whitespace-nowrap">@ResolveAccountName(t)</span>
+                            <span class="text-xs text-muted-foreground whitespace-nowrap">@ResolveAccountName(t)</span>
                         </CellTemplate>
                     </DataTableColumn>
                 }
@@ -615,7 +618,9 @@
                         </CellTemplate>
                     </DataTableColumn>
                 }
-                <DataTableColumn T="Transaction" Title="" Class="w-10">
+
+                @* Actions column — MUST ALWAYS BE LAST *@
+                <DataTableColumn T="Transaction" Title="" Class="w-10 sticky right-0 z-10">
                     <CellTemplate Context="t">
                         <DropdownMenu>
                             <DropdownMenuTrigger AsChild="true">
