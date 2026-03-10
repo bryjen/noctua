@@ -1,0 +1,89 @@
+@page "/dashboard/settings/general"
+@inherits GeneralBase
+@layout SettingsLayout
+
+<PageTitle>General – SmartFinances</PageTitle>
+
+<h1 class="text-xl font-semibold text-foreground">General</h1>
+<p class="text-sm text-muted-foreground mt-1 mb-6">Customize display preferences and regional formatting.</p>
+
+<div class="flex flex-col">
+
+    <div class="py-4 border-b border-border">
+        <div class="flex items-start justify-between gap-6">
+            <div>
+                <p class="text-sm font-medium text-foreground">Account & authentication</p>
+                <p class="text-xs text-muted-foreground mt-0.5">Current signed-in account and auth session details.</p>
+            </div>
+
+            <div class="text-right text-sm min-w-[16rem]">
+                <p class="text-foreground font-medium">@AccountEmail</p>
+                <p class="text-xs text-muted-foreground mt-1">User ID: @AccountUserId</p>
+                <p class="text-xs text-muted-foreground">Provider: @AccountProvider</p>
+                <p class="text-xs text-muted-foreground">Session: @AuthMethod</p>
+                <p class="text-xs text-muted-foreground">Mode: @AuthModeLabel</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex items-center justify-between py-4 border-b border-border">
+        <div>
+            <p class="text-sm font-medium text-foreground">Accent color</p>
+            <p class="text-xs text-muted-foreground mt-0.5">Used for highlights and interactive elements.</p>
+        </div>
+        <div class="flex gap-2">
+            @foreach (var (name, hex) in AccentColors)
+            {
+                <button @onclick="() => AccentColor = name"
+                        title="@name"
+                        class="w-6 h-6 rounded-full transition-all @(AccentColor == name ? "ring-2 ring-offset-2 ring-offset-background ring-foreground" : "")"
+                        style="background-color: @hex;">
+                </button>
+            }
+        </div>
+    </div>
+
+    <div class="flex items-center justify-between py-4 border-b border-border">
+        <div>
+            <p class="text-sm font-medium text-foreground">Font size</p>
+            <p class="text-xs text-muted-foreground mt-0.5">Adjust the base text size.</p>
+        </div>
+        <div class="flex rounded-md border border-border overflow-hidden">
+            <button @onclick='() => FontSize = "default"'
+                    class="px-3 py-1.5 text-sm transition-colors @(FontSize == "default" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground")">
+                Default
+            </button>
+            <button @onclick='() => FontSize = "compact"'
+                    class="px-3 py-1.5 text-sm border-l border-border transition-colors @(FontSize == "compact" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground")">
+                Compact
+            </button>
+        </div>
+    </div>
+
+    <div class="flex items-center justify-between py-4 border-b border-border">
+        <div>
+            <p class="text-sm font-medium text-foreground">Currency format</p>
+            <p class="text-xs text-muted-foreground mt-0.5">Default currency for display.</p>
+        </div>
+        <select @bind="Currency"
+                class="text-sm bg-background border border-border rounded-md px-2 py-1.5 text-foreground">
+            <option value="CAD">CAD $</option>
+            <option value="USD">USD $</option>
+            <option value="EUR">EUR €</option>
+        </select>
+    </div>
+
+    <div class="flex items-center justify-between py-4">
+        <div>
+            <p class="text-sm font-medium text-foreground">Date format</p>
+            <p class="text-xs text-muted-foreground mt-0.5">How dates are displayed across the app.</p>
+        </div>
+        <select @bind="DateFormat"
+                class="text-sm bg-background border border-border rounded-md px-2 py-1.5 text-foreground">
+            <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+            <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+            <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+        </select>
+    </div>
+
+</div>

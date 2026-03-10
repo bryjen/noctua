@@ -1,15 +1,22 @@
 <!DOCTYPE html>
-<html lang="en" class="dark bg-card">
+<html lang="en" class="dark bg-background">
 
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <base href="/"/>
-    <title>Smart Finances</title>
+    <title>noctua</title>
     <ResourcePreloader/>
     <link rel="stylesheet" href="@Assets["css/app.css"]"/>
     <link rel="stylesheet" href="@Assets["css/other.css"]"/>
     <link rel="stylesheet" href="@Assets["SmartFinances.Web.styles.css"]"/>
+    
+    @* icon stuff *@
+    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -17,6 +24,7 @@
     
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
     <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
+    <script src="@Assets["Components/Charts/DoughnutChart/DoughnutChart.razor.js"]"></script>
     <ImportMap/>
     <HeadOutlet @rendermode="InteractiveServer"/>
     @* Apply saved theme before first paint to prevent flash *@
@@ -39,3 +47,5 @@
 </body>
 
 </html>
+
+

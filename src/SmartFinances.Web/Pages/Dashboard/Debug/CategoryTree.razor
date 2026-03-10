@@ -1,0 +1,64 @@
+@page "/dashboard/debug/category-tree"
+@layout Layout.SubNavs.DebugPageLayout
+@namespace SmartFinances.Web.Pages.Dashboard.Debug
+
+<div class="flex flex-col gap-6">
+    <div>
+        <h1 class="text-2xl font-bold text-foreground mb-2">Category Tree Filter</h1>
+        <p class="text-sm text-muted-foreground">Interactive recursive tree with three-state checkboxes</p>
+    </div>
+
+    @* ── Two-column layout: Tree on left, selected keys on right ── *@
+    <div class="grid grid-cols-[1fr_250px] gap-6">
+
+        @* ── Left: Tree Component ── *@
+        <div class="bg-card border border-border rounded-lg p-4 max-h-[600px] overflow-y-auto">
+            @if (_treeNodes.Count > 0)
+            {
+                <SmartFinances.Web.Components.Temp.CategoryTree.CategoryTree
+                    Nodes="_treeNodes"
+                    OnSelectionChanged="OnSelectionChanged" />
+            }
+            else
+            {
+                <p class="text-muted-foreground text-sm">Loading...</p>
+            }
+        </div>
+
+        @* ── Right: Selected Keys List ── *@
+        <div class="bg-card border border-border rounded-lg p-4">
+            <div class="flex flex-col gap-3">
+                <h2 class="text-sm font-semibold text-foreground">Selected Keys</h2>
+                <div class="text-xs text-muted-foreground">@_selectedKeys.Count selected</div>
+                <div class="flex flex-col gap-1 max-h-[550px] overflow-y-auto">
+                    @if (_selectedKeys.Count > 0)
+                    {
+                        @foreach (var key in _selectedKeys)
+                        {
+                            <div class="px-2 py-1 rounded bg-muted/30 border border-border/50 text-xs text-foreground truncate" title="@key">
+                                @key
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="text-xs text-muted-foreground italic">No selections</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    @* ── Instructions ── *@
+    <div class="bg-muted/30 border border-border rounded-lg p-4">
+        <h3 class="text-sm font-semibold text-foreground mb-2">How to use:</h3>
+        <ul class="text-xs text-muted-foreground space-y-1">
+            <li>• Click the <strong>chevron</strong> to expand/collapse parent categories</li>
+            <li>• Click the <strong>checkbox</strong> or label to toggle selection</li>
+            <li>• Checking a parent <strong>automatically checks all children</strong> (downward sync)</li>
+            <li>• Unchecking one child of a checked parent shows a <strong>dash</strong> (indeterminate state)</li>
+            <li>• The right panel shows all <strong>checked leaf nodes</strong> only</li>
+        </ul>
+    </div>
+</div>

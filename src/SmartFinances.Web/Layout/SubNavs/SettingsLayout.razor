@@ -9,25 +9,25 @@
 
         <div class="flex flex-col gap-0.5">
             <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">Preferences</p>
-            <NavLink href="/settings/general"      class="@NavClass("/settings/general")">General</NavLink>
-            <NavLink href="/settings/integrations" class="@NavClass("/settings/integrations")">Integrations</NavLink>
+            <NavLink href="@ConstructHref("general")"      class="@NavClass(ConstructHref("general"))">General</NavLink>
+            <NavLink href="@ConstructHref("integrations")" class="@NavClass(ConstructHref("integrations"))">Integrations</NavLink>
         </div>
 
         <div class="flex flex-col gap-0.5">
             <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">Data</p>
-            <NavLink href="/settings/import"     class="@NavClass("/settings/import")">Import</NavLink>
-            <NavLink href="/settings/categories" class="@NavClass("/settings/categories")">Categories</NavLink>
-            <NavLink href="/settings/usage"      class="@NavClass("/settings/usage")">Usage</NavLink>
+            <NavLink href="@ConstructHref("import")"     class="@NavClass(ConstructHref("import"))">Import</NavLink>
+            <NavLink href="@ConstructHref("categories")" class="@NavClass(ConstructHref("categories"))">Categories</NavLink>
+            <NavLink href="@ConstructHref("usage")"      class="@NavClass(ConstructHref("usage"))">Usage</NavLink>
         </div>
 
         <div class="flex flex-col gap-0.5">
             <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">General</p>
-            <NavLink href="/settings/appearance" class="@NavClass("/settings/appearance")">Appearance</NavLink>
+            <NavLink href="@ConstructHref("appearance")" class="@NavClass(ConstructHref("appearance"))">Appearance</NavLink>
         </div>
 
         <div class="flex flex-col gap-0.5">
             <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">Info</p>
-            <NavLink href="/settings/about" class="@NavClass("/settings/about")">About</NavLink>
+            <NavLink href="@ConstructHref("about")" class="@NavClass(ConstructHref("about"))">About</NavLink>
         </div>
 
     </nav>
@@ -45,7 +45,9 @@
     protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
     public void Dispose()                   => Nav.LocationChanged -= OnLocationChanged;
     private void OnLocationChanged(object? _, LocationChangedEventArgs __) => StateHasChanged();
-
+    
+    private string ConstructHref(string path) => $"/dashboard/settings/{path.TrimStart('/').TrimEnd('/')}";
+    
     private string NavClass(string href)
     {
         var active = Nav.Uri.Contains(href, StringComparison.OrdinalIgnoreCase);

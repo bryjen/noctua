@@ -21,7 +21,7 @@ public class Transaction
     public Plaid.PlaidDetailedCategory PlaidDetailedCategory { get; set; } = Plaid.PlaidDetailedCategory.Unknown;
     public string? RawPrimaryCategory { get; set; }
     public string? RawDetailedCategory { get; set; }
-    public string? ConfidenceLevel { get; set; }
+    public ConfidenceLevel? ConfidenceLevel { get; set; }
     public string? LogoUrl { get; set; }
     public string? Website { get; set; }
     public string? NameClean { get; set; }

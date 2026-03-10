@@ -7,16 +7,15 @@
     private RenderFragment Render => __builder =>
     {
         <div class="nav-scroll h-full w-full py-4 px-3 flex flex-col overflow-x-hidden overflow-y-auto @(HideToggleButton ? "pt-6" : "")">
-            <!-- Header: Logo + Toggle Button -->
             @if (!HideToggleButton)
             {
                 <div class="shrink-0 mb-4">
                     <div class="flex items-center @(Collapsed ? "justify-center" : "justify-between")">
                         <div class="flex items-center gap-2 @(Collapsed ? "justify-center w-full" : "")">
-                            <LuWallet class="size-5 shrink-0" />
+                            <img src="/favicon.svg" alt="noctua" class="size-5 shrink-0" />
                             @if (!Collapsed)
                             {
-                                <span class="text-lg font-semibold text-foreground whitespace-nowrap">SmartFinances</span>
+                                <span class="text-lg font-semibold text-foreground whitespace-nowrap">noctua</span>
                             }
                         </div>
                         @if (!Collapsed)
@@ -37,47 +36,55 @@
                 </div>
             }
 
-            <div class="flex-1 flex flex-col gap-2 overflow-hidden pt-2">
-                <NavLink href="/" Match="NavLinkMatch.All" class="@GetNavButtonClass("/")">
+            <div class="flex-1 flex flex-col gap-1 overflow-hidden pt-2">
+                <NavLink href="@ConstructHref("/")" class="@GetNavButtonClass(ConstructHref("/"))">
                     <LuLayoutDashboard class="size-4 shrink-0" />
                     @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Dashboard</span> }
                 </NavLink>
 
-                <NavLink href="/transactions/overview" class="@GetNavButtonClass("/transactions", prefixMatch: true)">
+                <NavLink href="@ConstructHref("accounts")" class="@GetNavButtonClass(ConstructHref("accounts"))">
+                    <LuLandmark class="size-4 shrink-0" />
+                    @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Accounts</span> }
+                </NavLink>
+
+                <NavLink href="@ConstructHref("transactions")" class="@GetNavButtonClass(ConstructHref("transactions"))">
                     <LuArrowLeftRight class="size-4 shrink-0" />
                     @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Transactions</span> }
                 </NavLink>
 
-                <NavLink href="/budgets" class="@GetNavButtonClass("/budgets")">
+                <NavLink href="@ConstructHref("budgets")" class="@GetNavButtonClass(ConstructHref("budgets"))">
                     <LuTarget class="size-4 shrink-0" />
                     @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Budgets</span> }
                 </NavLink>
 
-                <NavLink href="/goals" class="@GetNavButtonClass("/goals")">
-                    <LuChartBar class="size-4 shrink-0" />
-                    @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Goals</span> }
-                </NavLink>
-                
-                <NavLink href="/chat" class="@GetNavButtonClass("/chat")">
+                <NavLink href="@ConstructHref("chat")" class="@GetNavButtonClass(ConstructHref("chat"))">
                     <LuMessageSquareText class="size-4 shrink-0" />
                     @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Chat</span> }
                 </NavLink>
-                
+            </div>
+
+            <div class="shrink-0 flex flex-col gap-2 pt-2">
                 @if (Environment.IsDevelopment())
                 {
-                    <NavLink href="/debug/calendar" class="@GetNavButtonClass("/debug")">
+                    <NavLink href="@(ConstructHref("/debug/calendar"))" class="@GetNavButtonClass(ConstructHref("debug"), prefixMatch: true)">
                         <LuBug class="size-4 shrink-0" />
                         @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Debug</span> }
                     </NavLink>
                 }
-            </div>
 
-            <div class="shrink-0 flex flex-col gap-2 pt-2">
-                <NavLink href="/settings/general" class="@GetNavButtonClass("/settings", prefixMatch: true)">
-                    <LuSettings class="size-4 shrink-0" />
-                    @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Settings</span> }
+                <NavLink href="@(ConstructHref("/settings/general"))" class="@GetNavButtonClass(ConstructHref("settings"), prefixMatch: true)">
+                    <LuSettings class="size-4 shrink-0"/>
+                    @if (!Collapsed)
+                    {
+                        <span class="text-sm whitespace-nowrap">Settings</span>
+                    }
                 </NavLink>
+
+                <UserNavMenu Collapsed="Collapsed" />
             </div>
         </div>
     };
+
+    private string ConstructHref(string path) => $"/dashboard/{path.TrimStart('/').TrimEnd('/')}";
 }
+

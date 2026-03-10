@@ -12,8 +12,11 @@ src/SmartFinances.Web/smartfinances.db
 src/SmartFinances.Web/smartfinances-bkp.db
 src/SmartFinances.Web/smartfinances.db-shm
 src/SmartFinances.Web/smartfinances.db-wal
+!src/SmartFinances.Web/Configuration/App
 
 /.tmp-build
+/artifacts
+/temp
 
 # Local .terraform directories
 **/.terraform/*

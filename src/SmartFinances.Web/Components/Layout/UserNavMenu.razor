@@ -1,0 +1,177 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Web
+@using ShadcnBlazor.Components.Avatar
+@using ShadcnBlazor.Components.DropdownMenu
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<style>
+    .user-nav-menu {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .user-nav-menu .popover-anchor {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0;
+    }
+
+    .user-nav-menu .dropdown-menu-trigger {
+        width: 100% !important;
+        min-width: 0;
+    }
+</style>
+
+<AuthorizeView>
+    <Authorized Context="authState">
+        <div class="user-nav-menu">
+            <DropdownMenu>
+                <DropdownMenuTrigger>
+                    <div class="flex items-center @(Collapsed ? "justify-center" : "") w-full max-w-full min-w-0 overflow-hidden p-2 rounded-lg hover:bg-accent transition-colors text-left group">
+                        <Avatar Size="@Size.Sm" Class="border border-border shrink-0">
+                            @GetInitials(authState)
+                        </Avatar>
+                        @if (!Collapsed)
+                        {
+                            <div class="ml-2 flex-1 min-w-0 overflow-hidden">
+                                <p class="text-xs font-medium text-foreground truncate max-w-full">
+                                    @GetDisplayName(authState)
+                                </p>
+                                <p class="text-[0.7rem] text-muted-foreground truncate max-w-full">
+                                    @GetEmail(authState)
+                                </p>
+                            </div>
+                            <LuChevronsUpDown class="shrink-0 w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+                        }
+                    </div>
+                </DropdownMenuTrigger>
+
+                <DropdownMenuContent Class="mb-2 w-56 p-0">
+                    <DropdownMenuLabel Class="p-0">
+                        <div class="flex items-center gap-2 px-3 py-3">
+                            <Avatar Size="@Size.Sm" Class="border border-border">
+                                @GetInitials(authState)
+                            </Avatar>
+                            <div class="flex flex-col space-y-0.5 min-w-0">
+                                <p class="text-xs font-medium leading-none truncate">@GetDisplayName(authState)</p>
+                                <p class="text-[0.7rem] h-fit leading-none text-muted-foreground truncate">@GetEmail(authState)</p>
+                            </div>
+                        </div>
+                    </DropdownMenuLabel>
+
+                    <DropdownMenuSeparator Class="m-0 -mx-0" />
+
+                    <div class="p-1.5">
+                        <DropdownMenuItem OnClick="HandleAccountClick">
+                            <LuUser class="size-4" />
+                            <span>Account</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem OnClick="HandleAppearanceClick">
+                            <LuPalette class="size-4" />
+                            <span>Appearance</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem OnClick="HandleIntegrationsClick">
+                            <LuPlug class="size-4" />
+                            <span>Integrations</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem OnClick="HandleLogout">
+                            <LuLogOut class="size-4" />
+                            <span>Log out</span>
+                        </DropdownMenuItem>
+                    </div>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    </Authorized>
+
+    <NotAuthorized>
+        @if (!Collapsed)
+        {
+            <div class="flex flex-col gap-2 p-2">
+                <NavLink href="/login" class="w-full px-3 py-2 text-sm text-center bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors">
+                    Login
+                </NavLink>
+                <NavLink href="/register" class="w-full px-3 py-2 text-sm text-center border border-input bg-background text-foreground rounded-md hover:bg-accent transition-colors">
+                    Register
+                </NavLink>
+            </div>
+        }
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    [Parameter]
+    public bool Collapsed { get; set; }
+
+    [Inject]
+    private NavigationManager Navigation { get; set; } = null!;
+
+    private void HandleAccountClick(MouseEventArgs _)
+    {
+        Navigation.NavigateTo("/dashboard/settings/general");
+    }
+
+    private void HandleAppearanceClick(MouseEventArgs _)
+    {
+        Navigation.NavigateTo("/dashboard/settings/appearance");
+    }
+
+    private void HandleIntegrationsClick(MouseEventArgs _)
+    {
+        Navigation.NavigateTo("/dashboard/settings/integrations");
+    }
+
+    private void HandleLogout(MouseEventArgs _)
+    {
+        Navigation.NavigateTo("/auth/logout", forceLoad: true);
+    }
+
+    private static string GetDisplayName(AuthenticationState authState)
+    {
+        var user = authState.User;
+        var fullName = string.Join(' ', new[]
+        {
+            user.FindFirst(ClaimTypes.GivenName)?.Value,
+            user.FindFirst(ClaimTypes.Surname)?.Value
+        }.Where(v => !string.IsNullOrWhiteSpace(v)));
+
+        if (!string.IsNullOrWhiteSpace(fullName))
+        {
+            return fullName;
+        }
+
+        var email = GetEmail(authState);
+        if (!string.IsNullOrWhiteSpace(email) && email.Contains('@'))
+        {
+            return email.Split('@')[0];
+        }
+
+        return user.Identity?.Name ?? "User";
+    }
+
+    private static string GetEmail(AuthenticationState authState)
+    {
+        return authState.User.FindFirst(ClaimTypes.Email)?.Value
+               ?? authState.User.Identity?.Name
+               ?? "";
+    }
+
+    private static string GetInitials(AuthenticationState authState)
+    {
+        var displayName = GetDisplayName(authState);
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            return "U";
+        }
+
+        var parts = displayName
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Take(2)
+            .Select(p => char.ToUpperInvariant(p[0]))
+            .ToArray();
+
+        return parts.Length == 0 ? "U" : new string(parts);
+    }
+}

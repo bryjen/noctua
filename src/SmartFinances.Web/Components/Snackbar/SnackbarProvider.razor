@@ -1,0 +1,146 @@
+@implements IDisposable
+@inject ISnackbar Snackbar
+
+@foreach (var position in Enum.GetValues<SnackbarPosition>())
+{
+    var toasts = ToastsFor(position);
+    if (toasts.Count == 0)
+    {
+        continue;
+    }
+
+    <section class="@ContainerClass(position)" aria-live="polite" aria-label="Notifications" role="status">
+        @foreach (var toast in toasts)
+        {
+            var (title, description) = SplitMessage(toast.Message);
+            <article class="@ToastClass(toast, position)" style="transition-duration: @(TransitionDuration(toast))ms;">
+                <div class="grid gap-1">
+                    <p class="text-sm font-semibold leading-none tracking-tight">@title</p>
+                    @if (!string.IsNullOrWhiteSpace(description))
+                    {
+                        <p class="text-sm opacity-90">@description</p>
+                    }
+                </div>
+
+                <div class="ml-4 flex items-center gap-1">
+                    @if (!string.IsNullOrWhiteSpace(toast.Options.ActionLabel))
+                    {
+                        <button type="button"
+                                class="inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-current/30 px-3 text-sm font-medium transition hover:bg-black/10 dark:hover:bg-white/10"
+                                @onclick="() => OnActionClickedAsync(toast)">
+                            @toast.Options.ActionLabel
+                        </button>
+                    }
+                    @if (toast.Options.ShowCloseIcon)
+                    {
+                        <button type="button"
+                                class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-current/80 transition hover:text-current hover:bg-black/10 dark:hover:bg-white/10"
+                                @onclick="() => Snackbar.Remove(toast.Id)"
+                                aria-label="Dismiss notification">
+                            <span class="text-base leading-none">x</span>
+                        </button>
+                    }
+                </div>
+            </article>
+        }
+    </section>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Snackbar.OnChange += OnSnackbarChanged;
+    }
+
+    private void OnSnackbarChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Snackbar.OnChange -= OnSnackbarChanged;
+    }
+
+    private IReadOnlyList<SnackbarToast> ToastsFor(SnackbarPosition position)
+    {
+        return Snackbar.ShownToasts
+            .Where(item => item.Options.Position == position)
+            .OrderByDescending(item => item.CreatedAt)
+            .ToList();
+    }
+
+    private static string ContainerClass(SnackbarPosition position)
+    {
+        var placement = position switch
+        {
+            SnackbarPosition.TopLeft => "top-0 left-0",
+            SnackbarPosition.TopCenter => "top-0 left-1/2 -translate-x-1/2",
+            SnackbarPosition.TopRight => "top-0 right-0",
+            SnackbarPosition.BottomLeft => "bottom-0 left-0",
+            SnackbarPosition.BottomCenter => "bottom-0 left-1/2 -translate-x-1/2",
+            SnackbarPosition.BottomRight => "bottom-0 right-0",
+            _ => "top-0 left-1/2 -translate-x-1/2"
+        };
+
+        return $"fixed z-[1000] m-0 flex max-h-screen w-full flex-col p-4 sm:max-w-[420px] {placement}";
+    }
+
+    private static string ToastClass(SnackbarToast toast, SnackbarPosition position)
+    {
+        var stateClass = toast.IsVisible
+            ? "opacity-100 translate-y-0 scale-100"
+            : position is SnackbarPosition.TopLeft or SnackbarPosition.TopCenter or SnackbarPosition.TopRight
+                ? "opacity-0 -translate-y-2 scale-95"
+                : "opacity-0 translate-y-2 scale-95";
+
+        const string baseClass = "group pointer-events-auto relative mt-2 flex w-full items-center justify-between space-x-4 overflow-hidden rounded-md border p-4 pr-6 shadow-lg transition-all ease-out";
+
+        var colorClass = toast.Options.SnackbarVariant switch
+        {
+            SnackbarVariant.Outlined => toast.Severity switch
+            {
+                SnackbarSeverity.Success => "bg-card text-foreground border-emerald-500/40",
+                SnackbarSeverity.Info => "bg-card text-foreground border-sky-500/40",
+                SnackbarSeverity.Warning => "bg-card text-foreground border-amber-500/40",
+                SnackbarSeverity.Error => "bg-card text-foreground border-destructive/50",
+                _ => "bg-card text-foreground border-border"
+            },
+            _ => toast.Severity switch
+            {
+                SnackbarSeverity.Success => "bg-emerald-600 text-white border-emerald-500",
+                SnackbarSeverity.Info => "bg-sky-600 text-white border-sky-500",
+                SnackbarSeverity.Warning => "bg-amber-500 text-black border-amber-400",
+                SnackbarSeverity.Error => "bg-destructive text-destructive-foreground border-destructive/80",
+                _ => "bg-background text-foreground border-border"
+            }
+        };
+
+        return $"{baseClass} {stateClass} {colorClass}";
+    }
+
+    private static int TransitionDuration(SnackbarToast toast)
+    {
+        return toast.IsVisible ? toast.Options.ShowTransitionDuration : toast.Options.HideTransitionDuration;
+    }
+
+    private static (string Title, string Description) SplitMessage(string message)
+    {
+        var lines = message.Split('\n', 2, StringSplitOptions.TrimEntries);
+        return lines.Length == 1 ? (lines[0], string.Empty) : (lines[0], lines[1]);
+    }
+
+    private async Task OnActionClickedAsync(SnackbarToast toast)
+    {
+        if (toast.Options.Action is not null)
+        {
+            await toast.Options.Action();
+        }
+
+        if (toast.Options.CloseAfterAction)
+        {
+            Snackbar.Remove(toast.Id);
+        }
+    }
+}
+

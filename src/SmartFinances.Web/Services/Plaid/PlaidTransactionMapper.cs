@@ -1,4 +1,5 @@
 using PlaidTransaction = Going.Plaid.Entity.Transaction;
+using SmartFinances.Web.Models;
 using SmartFinances.Web.Models.Plaid;
 
 namespace SmartFinances.Web.Services.Plaid;
@@ -61,7 +62,7 @@ public sealed class PlaidTransactionMapper
             CategoryUtils.ToPlaidCode(plaidDetailedCategory),
             rawPrimaryCategory,
             rawDetailedCategory,
-            transaction.PersonalFinanceCategory?.ConfidenceLevel?.ToString(),
+            MapConfidenceLevel(transaction.PersonalFinanceCategory?.ConfidenceLevel?.ToString()),
             transaction.LogoUrl,
             transaction.Website,
             transaction.Name);
@@ -70,6 +71,18 @@ public sealed class PlaidTransactionMapper
     private static string ToTitleCase(string value)
     {
         return string.Join(" ", value.Split('_').Select(w => w.Length == 0 ? w : char.ToUpper(w[0]) + w[1..].ToLower()));
+    }
+
+    private static Models.ConfidenceLevel? MapConfidenceLevel(string? plaidConfidence)
+    {
+        return plaidConfidence?.ToLowerInvariant() switch
+        {
+            "low" => Models.ConfidenceLevel.Low,
+            "medium" => Models.ConfidenceLevel.Medium,
+            "high" => Models.ConfidenceLevel.High,
+            "very_high" => Models.ConfidenceLevel.VeryHigh,
+            _ => null
+        };
     }
 }
 
@@ -96,7 +109,7 @@ public sealed record PlaidTransactionWriteModel(
     string PlaidDetailedCategory,
     string? RawPrimaryCategory,
     string? RawDetailedCategory,
-    string? ConfidenceLevel,
+    Models.ConfidenceLevel? ConfidenceLevel,
     string? LogoUrl,
     string? Website,
     string? Name);

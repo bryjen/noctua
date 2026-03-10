@@ -1,0 +1,100 @@
+@page "/login"
+@layout AuthLayout
+@using Microsoft.AspNetCore.Components
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Input
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-1 text-center">
+        <h1 class="text-2xl font-semibold tracking-tight">Sign in to noctua</h1>
+        <p class="text-muted-foreground text-sm">Enter your email to sign in.</p>
+    </div>
+
+    @if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <div class="rounded-lg border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            @ErrorMessage
+        </div>
+    }
+
+    <form method="post" action="/login" class="flex flex-col gap-3">
+        <input type="hidden" name="returnUrl" value="@NormalizedReturnUrl" />
+
+        <Input
+            Size="@Size.Lg"
+            Type="email"
+            Placeholder="name@example.com"
+            name="email"
+            required />
+
+        <div class="relative">
+            <Input
+                Size="@Size.Lg"
+                Type="@(ShowPassword ? "text" : "password")"
+                Placeholder="Password"
+                name="password"
+                required />
+            <button
+                type="button"
+                @onclick="TogglePassword"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                @if (ShowPassword)
+                {
+                    <LuEyeOff class="h-4 w-4" />
+                }
+                else
+                {
+                    <LuEye class="h-4 w-4" />
+                }
+            </button>
+        </div>
+
+        <Button Size="@Size.Lg" Type="@ButtonType.Submit" Class="w-full">
+            Sign in
+        </Button>
+    </form>
+
+    <div class="relative flex items-center gap-3">
+        <div class="flex-1 border-t border-border"></div>
+        <span class="text-muted-foreground text-xs">or continue with</span>
+        <div class="flex-1 border-t border-border"></div>
+    </div>
+
+    <OAuthButtons ReturnUrl="@NormalizedReturnUrl" />
+
+    <p class="text-muted-foreground text-center text-sm">
+        Don't have an account?
+        <a href="/register" class="hover:text-primary underline underline-offset-4">Create an account</a>
+    </p>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    private bool ShowPassword { get; set; }
+
+    private string ErrorMessage
+    {
+        get
+        {
+            return Error switch
+            {
+                "invalid_credentials" => "Unable to sign in",
+                "external_auth_failed" => "External sign-in failed. Please try again.",
+                _ => string.Empty,
+            };
+        }
+    }
+
+    private string NormalizedReturnUrl => string.IsNullOrWhiteSpace(ReturnUrl)
+        ? "/dashboard"
+        : ReturnUrl!;
+
+    private void TogglePassword() => ShowPassword = !ShowPassword;
+}
+

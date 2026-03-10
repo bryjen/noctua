@@ -1,0 +1,75 @@
+@page "/dashboard/settings/integrations"
+@layout SettingsLayout
+
+<PageTitle>Integrations – SmartFinances</PageTitle>
+
+<h1 class="text-xl font-semibold text-foreground">Integrations</h1>
+<p class="text-sm text-muted-foreground mt-1 mb-6">Configure AI provider settings for transaction enrichment.</p>
+
+<div class="flex flex-col">
+
+    <div class="flex items-center justify-between py-4 border-b border-border">
+        <div>
+            <p class="text-sm font-medium text-foreground">LLM provider</p>
+            <p class="text-xs text-muted-foreground mt-0.5">The AI service used for enrichment.</p>
+        </div>
+        <select @bind="Provider"
+                class="text-sm bg-background border border-border rounded-md px-2 py-1.5 text-foreground">
+            <option value="claude">Claude</option>
+            <option value="openai">OpenAI</option>
+            <option value="custom">Custom</option>
+        </select>
+    </div>
+
+    <div class="flex items-center justify-between py-4 border-b border-border">
+        <div>
+            <p class="text-sm font-medium text-foreground">API key</p>
+            <p class="text-xs text-muted-foreground mt-0.5">Stored locally and never transmitted to our servers.</p>
+        </div>
+        <div class="flex gap-2">
+            <input type="@(ShowApiKey ? "text" : "password")"
+                   @bind="ApiKey"
+                   placeholder="sk-…"
+                   class="font-mono text-sm bg-background border border-border rounded-md px-2 py-1.5 text-foreground w-56" />
+            <button @onclick="() => ShowApiKey = !ShowApiKey"
+                    class="text-sm px-2 py-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground transition-colors">
+                @(ShowApiKey ? "Hide" : "Show")
+            </button>
+            <button class="text-sm px-3 py-1.5 rounded-md border border-border text-foreground hover:bg-muted transition-colors">
+                Save
+            </button>
+        </div>
+    </div>
+
+    <div class="flex items-center justify-between py-4 border-b border-border">
+        <div>
+            <p class="text-sm font-medium text-foreground">Model</p>
+            <p class="text-xs text-muted-foreground mt-0.5">Model identifier to use for requests.</p>
+        </div>
+        <input type="text"
+               @bind="Model"
+               placeholder="e.g. claude-sonnet-4-6"
+               class="font-mono text-sm bg-background border border-border rounded-md px-2 py-1.5 text-foreground w-56" />
+    </div>
+
+    <div class="flex items-center justify-between py-4 border-b border-border">
+        <div>
+            <p class="text-sm font-medium text-foreground">Auto-enrichment</p>
+            <p class="text-xs text-muted-foreground mt-0.5">Automatically categorize transactions on import.</p>
+        </div>
+        <input type="checkbox" @bind="AutoEnrichment"
+               class="w-4 h-4 accent-foreground" />
+    </div>
+
+    <div class="flex items-center justify-between py-4">
+        <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full @ConnectionDotClass"></span>
+            <p class="text-sm text-muted-foreground">@ConnectionStatusLabel</p>
+        </div>
+        <button class="text-sm px-3 py-1.5 rounded-md border border-border text-foreground hover:bg-muted transition-colors">
+            Test connection
+        </button>
+    </div>
+
+</div>
+

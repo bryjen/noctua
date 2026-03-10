@@ -1,0 +1,116 @@
+@page "/dashboard/accounts"
+@layout MainLayout
+
+<PageTitle>Accounts – SmartFinances</PageTitle>
+
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 class="text-2xl font-semibold text-foreground">Accounts</h1>
+        <p class="text-sm text-muted-foreground mt-1">Manage your connected bank accounts via Plaid.</p>
+    </div>
+</div>
+
+@if (PlaidErrorMessage is not null)
+{
+    <div class="mb-4 p-4 rounded-md border border-red-500/30 bg-red-500/10 text-sm text-red-400">
+        @PlaidErrorMessage
+    </div>
+}
+
+@if (!IsLinked)
+{
+    <div class="flex flex-col items-center justify-center py-12 px-4 border border-dashed border-border rounded-lg">
+        <LuBanknote class="size-12 text-muted-foreground mb-4" />
+        <h2 class="text-lg font-semibold text-foreground mb-2">No accounts connected</h2>
+        <p class="text-sm text-muted-foreground text-center mb-6 max-w-md">
+            Connect your bank account to automatically sync transactions and view account balances.
+        </p>
+        <button @onclick="ConnectBankAsync"
+                disabled="@(_module is null || IsConnecting)"
+                class="px-4 py-2 rounded-md bg-foreground text-background font-medium text-sm hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed">
+            @(IsConnecting ? "Opening Plaid…" : "Connect Bank Account")
+        </button>
+    </div>
+}
+else if (IsPlaidLoading)
+{
+    <div class="flex items-center justify-center py-12">
+        <p class="text-sm text-muted-foreground">Loading accounts…</p>
+    </div>
+}
+else
+{
+    <div class="mb-6 flex justify-end">
+        <button @onclick="ConnectBankAsync"
+                disabled="@(_module is null || IsConnecting)"
+                class="px-4 py-2 rounded-md border border-border text-foreground text-sm hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            @(IsConnecting ? "Opening Plaid…" : "+ Add Account")
+        </button>
+    </div>
+
+    <div class="border border-border rounded-lg overflow-hidden">
+        <table class="w-full">
+            <thead>
+                <tr class="border-b border-border bg-muted/30">
+                    <th class="text-left px-4 py-3 font-medium text-muted-foreground text-xs uppercase tracking-wider">Account</th>
+                    <th class="text-left px-4 py-3 font-medium text-muted-foreground text-xs uppercase tracking-wider">Account Number</th>
+                    <th class="text-left px-4 py-3 font-medium text-muted-foreground text-xs uppercase tracking-wider">Type</th>
+                    <th class="text-right px-4 py-3 font-medium text-muted-foreground text-xs uppercase tracking-wider">Balance</th>
+                    <th class="text-right px-4 py-3 font-medium text-muted-foreground text-xs uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var account in LinkedAccounts)
+                {
+                    <tr class="border-b border-border last:border-0 hover:bg-muted/50 transition-colors">
+                        <!-- Account name with icon -->
+                        <td class="px-4 py-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-lg">
+                                    @GetAccountIcon(account.Type)
+                                </div>
+                                <div class="flex flex-col">
+                                    <span class="text-sm font-medium text-foreground">@account.Name</span>
+                                    @if (!string.IsNullOrEmpty(account.OfficialName))
+                                    {
+                                        <span class="text-xs text-muted-foreground">@account.OfficialName</span>
+                                    }
+                                </div>
+                            </div>
+                        </td>
+                        <!-- Account number (masked) -->
+                        <td class="px-4 py-4 text-sm font-mono text-muted-foreground">
+                            @(account.Mask is not null ? $"••••••{account.Mask}" : "—")
+                        </td>
+                        <!-- Account type -->
+                        <td class="px-4 py-4 text-sm text-muted-foreground capitalize">
+                            @FormatAccountType(account.Type, account.Subtype)
+                        </td>
+                        <!-- Balance -->
+                        <td class="px-4 py-4 text-sm font-medium text-right">
+                            @if (account.CurrentBalance.HasValue)
+                            {
+                                <span class="text-foreground">@account.CurrentBalance.Value.ToString("C")</span>
+                                @if (!string.IsNullOrEmpty(account.Currency))
+                                {
+                                    <span class="text-muted-foreground ml-1">@account.Currency</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted-foreground">—</span>
+                            }
+                        </td>
+                        <!-- Actions -->
+                        <td class="px-4 py-4 text-right">
+                            <button class="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded hover:bg-muted"
+                                    title="More options">
+                                ⋮
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

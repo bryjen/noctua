@@ -23,6 +23,25 @@ internal static class CalendarStyles
     public static string BuildDayGrid(Func<string[], string> merge) =>
         merge(["grid grid-cols-7"]);
 
+    public static string BuildMonthGrid(Func<string[], string> merge) =>
+        merge(["grid grid-cols-4 gap-2"]);
+
+    public static string BuildMonthButton(
+        Func<string[], string> merge,
+        bool isSelected,
+        bool isDisabled)
+    {
+        var baseClasses = "h-10 px-2 text-sm rounded-md transition-colors border-0 bg-transparent cursor-pointer";
+
+        var stateClasses = isDisabled
+            ? "opacity-30 pointer-events-none cursor-default"
+            : isSelected
+                ? "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
+                : "hover:bg-accent hover:text-accent-foreground";
+
+        return merge([baseClasses, stateClasses]);
+    }
+
     public static string BuildDay(
         Func<string[], string> merge,
         bool isSelected,

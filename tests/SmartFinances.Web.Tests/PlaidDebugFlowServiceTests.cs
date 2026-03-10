@@ -12,6 +12,8 @@ public class PlaidDebugFlowServiceTests
     [Test]
     public async Task ExchangeAndFetchTransactionsAsync_ShouldAggregateAllSyncPages()
     {
+        Console.WriteLine("\n=== ExchangeAndFetchTransactionsAsync_ShouldAggregateAllSyncPages ===");
+
         var responses = new Queue<string>(
         [
             // ItemPublicTokenExchange
@@ -22,10 +24,16 @@ public class PlaidDebugFlowServiceTests
             """{"added":[],"modified":[{"transaction_id":"tx-2","account_id":"acc-2","name":"Salary","amount":1000.0,"pending":false,"date":"2026-03-02","merchant_name":null,"personal_finance_category":null,"datetime":null,"authorized_datetime":null}],"removed":[{"transaction_id":"tx-3"}],"has_more":false,"next_cursor":"cursor-2","request_id":"req-2"}""",
         ]);
 
+        Console.WriteLine($"Input: Public token 'public-token-1'");
+        Console.WriteLine($"Mocked API responses: 2-page sync (page 1: 1 added, page 2: 1 modified + 1 removed)");
+
         var client = CreateClient(responses);
         var service = new PlaidDebugFlowService(client);
 
         var result = await service.ExchangeAndFetchTransactionsAsync("public-token-1");
+
+        Console.WriteLine($"Expected: ItemId='item-123', Token masked as 'access-s***', Cursor='cursor-2', Added=1, Modified=1, Removed=1, Transactions=2, RemovedIds=['tx-3']");
+        Console.WriteLine($"Actual: ItemId='{result.ItemId}', Token masked as '{result.AccessTokenMasked}', Cursor='{result.Cursor}', Added={result.AddedCount}, Modified={result.ModifiedCount}, Removed={result.RemovedCount}, Transactions={result.Transactions.Count}, RemovedIds=[{string.Join(", ", result.RemovedTransactionIds.Select(id => $"'{id}'"))}]");
 
         Assert.That(result.ItemId, Is.EqualTo("item-123"));
         Assert.That(result.AccessTokenMasked, Is.EqualTo("access-s***"));

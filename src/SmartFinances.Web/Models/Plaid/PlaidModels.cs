@@ -1,15 +1,9 @@
 namespace SmartFinances.Web.Models.Plaid;
 
-public sealed class User
-{
-    public int Id { get; set; }
-    public DateTime CreatedAtUtc { get; set; }
-}
-
 public sealed class PlaidItem
 {
     public int Id { get; set; }
-    public int UserId { get; set; }
+    public Guid UserId { get; set; }
     public required string PlaidItemId { get; set; }
     public required string AccessToken { get; set; }
     public string? Cursor { get; set; }
@@ -27,6 +21,8 @@ public class PlaidSyncRecord
     public int Added { get; set; }
     public int Modified { get; set; }
     public int Removed { get; set; }
+    public int TotalFetched { get; set; }
+    public int PagesFetched { get; set; }
 }
 
 public sealed class PlaidAccount

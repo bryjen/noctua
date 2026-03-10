@@ -1,0 +1,64 @@
+@namespace SmartFinances.Web.Components.Temp.Calendar
+@inherits ShadcnBlazor.Components.Shared.ShadcnComponentBase
+@using ShadcnBlazor.Components.Popover
+@using ShadcnBlazor.Components.Popover.Models
+
+<Popover @bind-Open="_open"
+         CloseOnOutsideClick="true"
+         AnchorOrigin="PopoverPlacement.BottomLeft"
+         TransformOrigin="PopoverPlacement.TopLeft"
+         WidthMode="PopoverWidthMode.None"
+         Offset="4">
+    <Anchor>
+        <button type="button" class="@TriggerClass" disabled="@Disabled" @onclick="() => _open = !_open">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+
+            <span class="flex-1 text-left">@TriggerText</span>
+
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground transition-transform duration-200 @(_open ? "rotate-180" : "")"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+    </Anchor>
+
+    <ChildContent>
+        <div class="@ContainerClass">
+            <div class="@HeaderClass">
+                <button class="@NavButtonClass" @onclick="PrevYear" type="button" aria-label="Previous year">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+
+                <span class="@MonthLabelClass">@_viewYear</span>
+
+                <button class="@NavButtonClass" @onclick="NextYear" type="button" aria-label="Next year">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="@MonthGridClass">
+                @for (var i = 1; i <= 12; i++)
+                {
+                    var monthNumber = i;
+                    var isSelected = monthNumber == Month && _viewYear == Year;
+                    var isDisabled = IsMonthDisabled(monthNumber, _viewYear);
+                    var monthButtonClass = CalendarStyles.BuildMonthButton(classes => MergeCssNoUserClass(classes), isSelected, isDisabled);
+
+                    <button type="button"
+                            class="@monthButtonClass"
+                            disabled="@isDisabled"
+                            data-selected="@isSelected"
+                            @onclick="() => SelectMonth(monthNumber)">
+                        @_monthLabels[monthNumber - 1]
+                    </button>
+                }
+            </div>
+        </div>
+    </ChildContent>
+</Popover>

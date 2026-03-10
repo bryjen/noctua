@@ -1,5 +1,5 @@
 using FluentValidation;
-using SmartFinances.Web.Configuration.Models;
+using SmartFinances.Web.Configuration.Options;
 
 namespace SmartFinances.Web.Configuration.Validators;
 

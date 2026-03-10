@@ -1,0 +1,98 @@
+@page "/dashboard/settings/usage"
+@inherits UsageBase
+@layout SettingsLayout
+
+<PageTitle>Usage – SmartFinances</PageTitle>
+
+<h1 class="text-xl font-semibold text-foreground">Usage</h1>
+<p class="text-sm text-muted-foreground mt-1 mb-6">Database statistics and import history.</p>
+
+@* Stats row *@
+<div class="flex gap-8 py-4 border-b border-border mb-6">
+    <div>
+        <p class="text-xs text-muted-foreground uppercase tracking-widest mb-1">Total transactions</p>
+        <p class="font-mono text-sm text-foreground">1,248</p>
+    </div>
+    <div>
+        <p class="text-xs text-muted-foreground uppercase tracking-widest mb-1">Date range</p>
+        <p class="font-mono text-sm text-foreground">2023-01-01 – 2026-02-28</p>
+    </div>
+    <div>
+        <p class="text-xs text-muted-foreground uppercase tracking-widest mb-1">Last import</p>
+        <p class="font-mono text-sm text-foreground">2026-02-15</p>
+    </div>
+    <div>
+        <p class="text-xs text-muted-foreground uppercase tracking-widest mb-1">DB size</p>
+        <p class="font-mono text-sm text-foreground">4.2 MB</p>
+    </div>
+</div>
+
+@* Import history *@
+<h2 class="text-sm font-semibold text-foreground mb-3">Import history</h2>
+<table class="w-full text-sm">
+    <thead>
+        <tr>
+            <th class="text-left text-xs font-semibold uppercase tracking-widest text-muted-foreground pb-2">File</th>
+            <th class="text-left text-xs font-semibold uppercase tracking-widest text-muted-foreground pb-2">Date</th>
+            <th class="text-right text-xs font-semibold uppercase tracking-widest text-muted-foreground pb-2">Rows</th>
+            <th class="text-right text-xs font-semibold uppercase tracking-widest text-muted-foreground pb-2">Inserted</th>
+            <th class="text-right text-xs font-semibold uppercase tracking-widest text-muted-foreground pb-2">Skipped</th>
+            <th class="text-left text-xs font-semibold uppercase tracking-widest text-muted-foreground pb-2 pl-4">Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var r in ImportRecords)
+        {
+            <tr class="border-t border-border">
+                <td class="font-mono text-foreground py-2">@r.Filename</td>
+                <td class="text-muted-foreground py-2">@r.Date</td>
+                <td class="font-mono text-right text-foreground py-2">@r.Rows</td>
+                <td class="font-mono text-right text-foreground py-2">@r.Inserted</td>
+                <td class="font-mono text-right text-foreground py-2">@r.Skipped</td>
+                <td class="py-2 pl-4">
+                    <span class="text-xs px-1.5 py-0.5 rounded font-medium @(r.Status == "ok" ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-600")">
+                        @r.Status
+                    </span>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@* Danger zone *@
+<h2 class="text-sm font-semibold text-destructive mt-8 mb-3">Danger zone</h2>
+<div class="flex flex-col gap-3">
+
+    @if (ConfirmClear)
+    {
+        <div class="flex items-center gap-3">
+            <p class="text-sm text-muted-foreground">This will delete all transactions. Are you sure?</p>
+            <button @onclick="ClearAllTransactions" class="text-sm px-3 py-1.5 rounded-md border border-destructive text-destructive hover:bg-destructive/10 transition-colors">Confirm</button>
+            <button @onclick="() => ConfirmClear = false" class="text-sm px-3 py-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground transition-colors">Cancel</button>
+        </div>
+    }
+    else
+    {
+        <button @onclick="() => ConfirmClear = true"
+                class="self-start text-sm px-3 py-1.5 rounded-md border border-destructive text-destructive hover:bg-destructive/10 transition-colors">
+            Clear all transactions
+        </button>
+    }
+
+    @if (ConfirmReset)
+    {
+        <div class="flex items-center gap-3">
+            <p class="text-sm text-muted-foreground">This will reset the entire database. Are you sure?</p>
+            <button @onclick="ResetDatabase" class="text-sm px-3 py-1.5 rounded-md border border-destructive text-destructive hover:bg-destructive/10 transition-colors">Confirm</button>
+            <button @onclick="() => ConfirmReset = false" class="text-sm px-3 py-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground transition-colors">Cancel</button>
+        </div>
+    }
+    else
+    {
+        <button @onclick="() => ConfirmReset = true"
+                class="self-start text-sm px-3 py-1.5 rounded-md border border-destructive text-destructive hover:bg-destructive/10 transition-colors">
+            Reset database
+        </button>
+    }
+
+</div>

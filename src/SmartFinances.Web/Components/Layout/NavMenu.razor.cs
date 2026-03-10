@@ -29,7 +29,7 @@ public partial class NavMenu : ShadcnComponentBase, IDisposable
     {
         Navigation.LocationChanged -= OnLocationChanged;
     }
-    
+
     private static string NavButtonClass => string.Join(" ", [
         "flex items-center w-full p-2 transition-all duration-200 ease-in-out bg-card cursor-pointer",
         "text-foreground rounded-md gap-2 no-underline",
@@ -50,8 +50,8 @@ public partial class NavMenu : ShadcnComponentBase, IDisposable
             ? "flex items-center justify-center w-full p-2 transition-all duration-200 ease-in-out bg-card cursor-pointer text-foreground rounded-md no-underline"
             : NavButtonClass;
 
-        return isActive 
-            ? MergeCss(baseClass, "bg-primary/50 text-white") 
+        return isActive
+            ? MergeCss(baseClass, "bg-primary/50 text-white")
             : baseClass;
     }
 }

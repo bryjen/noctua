@@ -30,29 +30,30 @@
 
         <!-- validation -->
         <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
+        
+        <!-- DB + EF Core -->
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.*" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.*" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.*" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="9.0.*" />
+        <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="9.0.0" />
 
+        <!-- Auth + Security -->
+        <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.0.0" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" Version="9.0.0" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.MicrosoftAccount" Version="9.0.0" />
+        <PackageReference Include="NetEscapades.AspNetCore.SecurityHeaders" Version="0.21.0" />
+        
         <!-- other -->
         <PackageReference Include="Going.Plaid" Version="6.58.0" />
         <PackageReference Include="EasyAppDev.Blazor.Icons.Lucide" Version="2.0.4" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.*" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.*" />
         <PackageReference Include="TailwindMerge.NET" Version="1.2.0" />
     </ItemGroup>
 
     <ItemGroup>
       <ProjectReference Include="..\ShadcnBlazor\src\ShadcnBlazor\ShadcnBlazor.csproj" />
     </ItemGroup>
-
-    <ItemGroup>
-      <_ContentIncludedByDefault Remove="artifacts\obj\project.assets.json" />
-      <_ContentIncludedByDefault Remove="artifacts\obj\SmartFinances.Web.csproj.nuget.dgspec.json" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="Components\Charts\" />
-      <Folder Include="Components\Temp\Calendar\" />
-      <Folder Include="Services\Ai\" />
-    </ItemGroup>
-
-
 </Project>
+
+

@@ -1,0 +1,31 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<div class="relative container flex-1 shrink-0 items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0 min-h-screen">
+    <div class="relative flex items-center justify-center lg:h-screen lg:p-8">
+
+        <div class="p-2 absolute top-6 left-6 z-20 flex items-center gap-2 text-lg font-bold text-white/90 cursor-pointer select-none transition-all duration-200 ease-in-out hover:bg-card/50 hover:brightness-175 rounded rounded-lg"
+             @onclick="@(() => Navigation.NavigateTo("/"))">
+            <img src="/favicon.svg" alt="noctua" class="size-5 shrink-0" />
+            <span class="text-lg">
+                noctua
+            </span>
+        </div>
+
+        <div class="relative mx-auto flex w-full flex-col justify-center gap-6 sm:w-[350px]">
+            @Body
+        </div>
+    </div>
+
+    <div class="text-primary relative hidden h-full flex-col p-10 lg:flex">
+        <div
+            class="bg-primary/5 absolute inset-0"
+            style="background-image:url(@(Assets["./imgs/auth.png"]));background-size:cover;background-position:center">
+        </div>
+        <div class="relative z-20 mt-auto max-w-3xl text-white/70">
+            <blockquote class="leading-normal text-balance">
+                &ldquo;This library has saved me countless hours of work and helped me deliver stunning ideas faster than ever before.&rdquo;
+            </blockquote>
+        </div>
+    </div>
+</div>

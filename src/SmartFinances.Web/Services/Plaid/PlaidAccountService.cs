@@ -19,12 +19,12 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, AppDbContext db
     /// <summary>
     /// Creates a Plaid Link token for the given SmartFinances user.
     /// </summary>
-    public async Task<string> CreateLinkTokenAsync(int userId, CancellationToken ct = default)
+    public async Task<string> CreateLinkTokenAsync(Guid userId, CancellationToken ct = default)
     {
         var response = await plaidClient.LinkTokenCreateAsync(new LinkTokenCreateRequest
         {
             ClientName = "SmartFinances",
-            User = new LinkTokenCreateRequestUser { ClientUserId = userId.ToString(CultureInfo.InvariantCulture) },
+            User = new LinkTokenCreateRequestUser { ClientUserId = userId.ToString() },
             Products = [Products.Transactions],
             CountryCodes = [CountryCode.Us, CountryCode.Ca],
             Language = Language.English,
@@ -37,7 +37,7 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, AppDbContext db
     /// Exchanges a Plaid public token, creates a persisted Plaid item row,
     /// and stores all linked accounts returned by Plaid.
     /// </summary>
-    public async Task LinkAccountAsync(string publicToken, int userId, string? institutionName = null, CancellationToken ct = default)
+    public async Task LinkAccountAsync(string publicToken, Guid userId, string? institutionName = null, CancellationToken ct = default)
     {
         var exchange = await plaidClient.ItemPublicTokenExchangeAsync(
             new ItemPublicTokenExchangeRequest { PublicToken = publicToken });
@@ -45,63 +45,64 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, AppDbContext db
         var accountsResponse = await plaidClient.AccountsGetAsync(
             new AccountsGetRequest { AccessToken = exchange.AccessToken });
 
-        await db.Database.ExecuteSqlRawAsync(
-            """
-            INSERT INTO PlaidItems (UserId, PlaidItemId, AccessToken, Cursor, CreatedAtUtc, InstitutionName)
-            VALUES ({0}, {1}, {2}, NULL, datetime('now'), {3})
-            """,
-            userId, exchange.ItemId, exchange.AccessToken, (object?)institutionName);
-
-        var itemId = await db.Database.SqlQueryRaw<int>("SELECT last_insert_rowid() AS Value")
-            .FirstAsync(ct);
+        var item = new PlaidItem
+        {
+            UserId = userId,
+            PlaidItemId = exchange.ItemId,
+            AccessToken = exchange.AccessToken,
+            InstitutionName = institutionName,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        db.PlaidItems.Add(item);
+        await db.SaveChangesAsync(ct);
 
         foreach (var account in accountsResponse.Accounts)
         {
-            await db.Database.ExecuteSqlRawAsync(
-                """
-                INSERT INTO PlaidAccounts (PlaidItemFk, PlaidAccountId, Name, OfficialName, Mask, Type, Subtype, CurrentBalance, AvailableBalance, Currency)
-                VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9})
-                """,
-                itemId,
-                account.AccountId,
-                account.Name,
-                account.OfficialName,
-                account.Mask,
-                account.Type.ToString(),
-                account.Subtype?.ToString(),
-                account.Balances.Current.HasValue ? (object)account.Balances.Current.Value : DBNull.Value,
-                account.Balances.Available.HasValue ? (object)account.Balances.Available.Value : DBNull.Value,
-                account.Balances.IsoCurrencyCode);
+            db.PlaidAccounts.Add(new PlaidAccount
+            {
+                PlaidItemFk = item.Id,
+                PlaidAccountId = account.AccountId,
+                Name = account.Name,
+                OfficialName = account.OfficialName,
+                Mask = account.Mask,
+                Type = account.Type.ToString(),
+                Subtype = account.Subtype?.ToString(),
+                CurrentBalance = account.Balances.Current,
+                AvailableBalance = account.Balances.Available,
+                Currency = account.Balances.IsoCurrencyCode
+            });
         }
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>
     /// Returns all linked Plaid accounts for a user.
     /// </summary>
-    public async Task<List<LinkedAccountView>> GetLinkedAccountsAsync(int userId, CancellationToken ct = default)
+    public async Task<List<LinkedAccountView>> GetLinkedAccountsAsync(Guid userId, CancellationToken ct = default)
     {
-        return await db.Database.SqlQueryRaw<LinkedAccountView>(
-            """
-            SELECT pa.Id, pa.PlaidAccountId, pa.Name, pa.OfficialName, pa.Mask,
-                   pa.Type, pa.Subtype, pa.CurrentBalance, pa.AvailableBalance, pa.Currency
-            FROM PlaidAccounts pa
-            INNER JOIN PlaidItems pi ON pa.PlaidItemFk = pi.Id
-            WHERE pi.UserId = {0}
-            """,
-            userId)
+        return await db.PlaidAccounts
+            .Where(a => db.PlaidItems.Any(i => i.Id == a.PlaidItemFk && i.UserId == userId))
+            .Select(a => new LinkedAccountView
+            {
+                Id = a.Id,
+                PlaidAccountId = a.PlaidAccountId,
+                Name = a.Name,
+                OfficialName = a.OfficialName,
+                Mask = a.Mask,
+                Type = a.Type,
+                Subtype = a.Subtype,
+                CurrentBalance = a.CurrentBalance,
+                AvailableBalance = a.AvailableBalance,
+                Currency = a.Currency
+            })
             .ToListAsync(ct);
     }
 
     /// <summary>
     /// Returns whether the user has at least one linked Plaid item.
     /// </summary>
-    public async Task<bool> IsLinkedAsync(int userId, CancellationToken ct = default)
+    public async Task<bool> IsLinkedAsync(Guid userId, CancellationToken ct = default)
     {
-        var count = await db.Database.SqlQueryRaw<int>(
-            "SELECT COUNT(*) AS Value FROM PlaidItems WHERE UserId = {0}",
-            userId)
-            .FirstAsync(ct);
-
-        return count > 0;
+        return await db.PlaidItems.AnyAsync(i => i.UserId == userId, ct);
     }
 }

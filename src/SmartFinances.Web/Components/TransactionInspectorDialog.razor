@@ -5,7 +5,7 @@
 @if (Transaction != null)
 {
     <div class="w-full">
-        <div class="flex flex-col h-[90vh]">
+        <div class="flex flex-col h-[100vh]">
             @* Header *@
             <div class="flex items-center justify-between px-6 py-4 border-b border-border">
                 <div class="flex flex-col gap-1">
@@ -154,7 +154,7 @@
                                     <p class="text-foreground">@(char.ToUpper(Transaction.PaymentChannel[0]) + Transaction.PaymentChannel[1..])</p>
                                 </div>
                             }
-                            @if (!string.IsNullOrEmpty(Transaction.ConfidenceLevel))
+                            @if (Transaction.ConfidenceLevel != null)
                             {
                                 <div>
                                     <span class="text-xs text-muted-foreground">Confidence</span>

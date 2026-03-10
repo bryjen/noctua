@@ -3,6 +3,7 @@ using Going.Plaid.Accounts;
 using Going.Plaid.Transactions;
 using Microsoft.EntityFrameworkCore;
 using SmartFinances.Web.Data;
+using SmartFinances.Web.Models;
 using SmartFinances.Web.Models.Plaid;
 
 namespace SmartFinances.Web.Services.Plaid;
@@ -16,11 +17,10 @@ public sealed class PlaidTransactionSyncService(PlaidClient plaidClient, AppDbCo
     /// <summary>
     /// Syncs transactions for all linked Plaid items for the user.
     /// </summary>
-    public async Task<PlaidSyncInfo> SyncTransactionsAsync(int userId, int maxPages = 5, CancellationToken ct = default)
+    public async Task<PlaidSyncInfo> SyncTransactionsAsync(Guid userId, int maxPages = 5, CancellationToken ct = default)
     {
-        var items = await db.Database.SqlQueryRaw<PlaidItemSyncRow>(
-            "SELECT Id, AccessToken, Cursor, InstitutionName FROM PlaidItems WHERE UserId = {0}",
-            userId)
+        var items = await db.PlaidItems
+            .Where(i => i.UserId == userId)
             .ToListAsync(ct);
 
         var totalAdded = 0;
@@ -49,44 +49,55 @@ public sealed class PlaidTransactionSyncService(PlaidClient plaidClient, AppDbCo
                 itemPagesFetched++;
                 itemTotalFetched += sync.Added.Count + sync.Modified.Count + sync.Removed.Count;
 
-                foreach (var transaction in sync.Added)
+                // Batch insert transactions for this page
+                var incoming = sync.Added.Select(t => mapper.MapAddedTransaction(t)).ToList();
+                if (incoming.Count > 0)
                 {
-                    var writeModel = mapper.MapAddedTransaction(transaction);
+                    var incomingIds = incoming.Select(m => m.TransactionId).ToHashSet();
+                    var existing = await db.Transactions
+                        .Where(t => incomingIds.Contains(t.Filter))
+                        .Select(t => t.Filter)
+                        .ToHashSetAsync(ct);
 
-                    var rows = await db.Database.ExecuteSqlRawAsync(
-                        """
-                        INSERT OR IGNORE INTO Transactions (Filter, Date, Description, SubDescription, Merchant, Category, PlaidPrimaryCategory, Type, Amount, Balance,
-                            Pending, AuthorizedDate, PaymentChannel, Currency, DetailedCategory, PlaidDetailedCategory, RawPrimaryCategory, RawDetailedCategory,
-                            ConfidenceLevel, LogoUrl, Website, NameClean)
-                        VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, 0,
-                            {9}, {10}, {11}, {12}, {13}, {14}, {15}, {16}, {17}, {18}, {19}, {20})
-                        """,
-                        writeModel.TransactionId,
-                        writeModel.DateTime.ToString("o"),
-                        writeModel.Description,
-                        writeModel.AccountId,
-                        (object?)writeModel.Merchant,
-                        (object?)writeModel.Category,
-                        writeModel.PlaidPrimaryCategory,
-                        writeModel.Type,
-                        writeModel.Amount,
-                        writeModel.Pending,
-                        (object?)writeModel.AuthorizedDate,
-                        (object?)writeModel.PaymentChannel,
-                        (object?)writeModel.Currency,
-                        (object?)writeModel.DetailedCategory,
-                        writeModel.PlaidDetailedCategory,
-                        (object?)writeModel.RawPrimaryCategory,
-                        (object?)writeModel.RawDetailedCategory,
-                        (object?)writeModel.ConfidenceLevel,
-                        (object?)writeModel.LogoUrl,
-                        (object?)writeModel.Website,
-                        (object?)writeModel.Name);
+                    var toAdd = incoming
+                        .Where(m => !existing.Contains(m.TransactionId))
+                        .Select(m => new Transaction
+                        {
+                            Filter = m.TransactionId,
+                            Date = m.DateTime,
+                            Description = m.Description,
+                            SubDescription = m.AccountId,
+                            Merchant = m.Merchant,
+                            Category = m.Category,
+                            PlaidPrimaryCategory = Enum.Parse<PlaidPrimaryCategory>(m.PlaidPrimaryCategory, ignoreCase: true),
+                            Type = m.Type,
+                            Amount = m.Amount,
+                            Balance = 0m,
+                            Pending = m.Pending == 1,
+                            AuthorizedDate = m.AuthorizedDate is not null ? DateOnly.Parse(m.AuthorizedDate) : null,
+                            PaymentChannel = m.PaymentChannel,
+                            Currency = m.Currency,
+                            DetailedCategory = m.DetailedCategory,
+                            PlaidDetailedCategory = Enum.Parse<PlaidDetailedCategory>(m.PlaidDetailedCategory, ignoreCase: true),
+                            RawPrimaryCategory = m.RawPrimaryCategory,
+                            RawDetailedCategory = m.RawDetailedCategory,
+                            ConfidenceLevel = m.ConfidenceLevel,
+                            LogoUrl = m.LogoUrl,
+                            Website = m.Website,
+                            NameClean = m.Name
+                        })
+                        .ToList();
 
-                    itemAdded += rows;
-                    if (rows > 0 && writeModel.Date != DateOnly.MinValue)
+                    db.Transactions.AddRange(toAdd);
+                    await db.SaveChangesAsync(ct);
+                    itemAdded += toAdd.Count;
+
+                    foreach (var writeModel in incoming.Where(m => !existing.Contains(m.TransactionId)))
                     {
-                        itemDates.Add(writeModel.Date);
+                        if (writeModel.Date != DateOnly.MinValue)
+                        {
+                            itemDates.Add(writeModel.Date);
+                        }
                     }
                 }
 
@@ -106,22 +117,25 @@ public sealed class PlaidTransactionSyncService(PlaidClient plaidClient, AppDbCo
             var fetchEnd = itemDates.Count > 0 ? itemDates.Max() : (DateOnly?)null;
             var now = DateTimeOffset.UtcNow;
 
-            await db.Database.ExecuteSqlRawAsync(
-                """
-                INSERT INTO PlaidSyncRecords (PlaidItemFk, SyncedAt, FetchRangeStart, FetchRangeEnd, Added, Modified, Removed, TotalFetched, PagesFetched)
-                VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8})
-                """,
-                item.Id,
-                now.ToString("o"),
-                fetchStart.HasValue ? (object?)fetchStart.Value.ToString("yyyy-MM-dd") : null,
-                fetchEnd.HasValue ? (object?)fetchEnd.Value.ToString("yyyy-MM-dd") : null,
-                itemAdded, itemModified, itemRemoved, itemTotalFetched, itemPagesFetched);
+            db.PlaidSyncRecords.Add(new PlaidSyncRecord
+            {
+                PlaidItemFk = item.Id,
+                SyncedAt = now,
+                FetchRangeStart = fetchStart,
+                FetchRangeEnd = fetchEnd,
+                Added = itemAdded,
+                Modified = itemModified,
+                Removed = itemRemoved,
+                TotalFetched = itemTotalFetched,
+                PagesFetched = itemPagesFetched
+            });
+            await db.SaveChangesAsync(ct);
 
             lastSyncInfo = new PlaidSyncInfo(item.InstitutionName, now, fetchStart, fetchEnd, itemAdded, itemModified, itemRemoved, itemTotalFetched, itemPagesFetched);
 
-            await db.Database.ExecuteSqlRawAsync(
-                "UPDATE PlaidItems SET Cursor = {0} WHERE Id = {1}",
-                cursor, item.Id);
+            await db.PlaidItems
+                .Where(i => i.Id == item.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Cursor, cursor), ct);
 
             var freshAccountsResponse = await plaidClient.AccountsGetAsync(
                 new AccountsGetRequest { AccessToken = item.AccessToken });
@@ -129,11 +143,11 @@ public sealed class PlaidTransactionSyncService(PlaidClient plaidClient, AppDbCo
 
             foreach (var account in freshAccounts)
             {
-                await db.Database.ExecuteSqlRawAsync(
-                    "UPDATE PlaidAccounts SET CurrentBalance = {0}, AvailableBalance = {1} WHERE PlaidAccountId = {2}",
-                    account.Balances.Current.HasValue ? (object)account.Balances.Current.Value : DBNull.Value,
-                    account.Balances.Available.HasValue ? (object)account.Balances.Available.Value : DBNull.Value,
-                    account.AccountId);
+                await db.PlaidAccounts
+                    .Where(a => a.PlaidAccountId == account.AccountId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(a => a.CurrentBalance, account.Balances.Current)
+                        .SetProperty(a => a.AvailableBalance, account.Balances.Available), ct);
             }
 
             foreach (var account in freshAccounts)
@@ -143,27 +157,25 @@ public sealed class PlaidTransactionSyncService(PlaidClient plaidClient, AppDbCo
                     continue;
                 }
 
-                var txRows = await db.Database.SqlQueryRaw<AccountTransactionBalanceRow>(
-                    "SELECT Id, Amount, Type FROM Transactions WHERE SubDescription = {0} ORDER BY Date DESC, Id DESC",
-                    account.AccountId)
+                var txRows = await db.Transactions
+                    .Where(t => t.SubDescription == account.AccountId)
+                    .OrderByDescending(t => t.Date).ThenByDescending(t => t.Id)
                     .ToListAsync(ct);
 
                 var runningBalance = account.Balances.Current.Value;
-                foreach (var row in txRows)
+                foreach (var tx in txRows)
                 {
-                    await db.Database.ExecuteSqlRawAsync(
-                        "UPDATE Transactions SET Balance = {0} WHERE Id = {1}",
-                        runningBalance, row.Id);
-
-                    if (row.Type == "Debit")
+                    tx.Balance = runningBalance;
+                    if (tx.Type == "Debit")
                     {
-                        runningBalance += row.Amount;
+                        runningBalance += tx.Amount;
                     }
                     else
                     {
-                        runningBalance -= row.Amount;
+                        runningBalance -= tx.Amount;
                     }
                 }
+                await db.SaveChangesAsync(ct);
             }
         }
 
@@ -175,72 +187,26 @@ public sealed class PlaidTransactionSyncService(PlaidClient plaidClient, AppDbCo
     /// <summary>
     /// Returns the most recent persisted sync summary for a user, if any.
     /// </summary>
-    public async Task<PlaidSyncInfo?> GetLastSyncInfoAsync(int userId, CancellationToken ct = default)
+    public async Task<PlaidSyncInfo?> GetLastSyncInfoAsync(Guid userId, CancellationToken ct = default)
     {
-        var rows = await db.Database.SqlQueryRaw<PlaidSyncHistoryRow>(
-            """
-            SELECT pi.InstitutionName, r.SyncedAt, r.FetchRangeStart, r.FetchRangeEnd, r.Added, r.Modified, r.Removed, r.TotalFetched, r.PagesFetched
-            FROM PlaidSyncRecords r
-            INNER JOIN PlaidItems pi ON r.PlaidItemFk = pi.Id
-            WHERE pi.UserId = {0}
-            ORDER BY r.SyncedAt DESC
-            LIMIT 1
-            """,
-            userId)
-            .ToListAsync(ct);
+        var result = await db.PlaidSyncRecords
+            .Where(r => db.PlaidItems.Any(i => i.Id == r.PlaidItemFk && i.UserId == userId))
+            .OrderByDescending(r => r.SyncedAt)
+            .Join(db.PlaidItems, r => r.PlaidItemFk, i => i.Id,
+                (r, i) => new { r, i.InstitutionName })
+            .Select(x => new PlaidSyncInfo(
+                x.InstitutionName,
+                x.r.SyncedAt,
+                x.r.FetchRangeStart,
+                x.r.FetchRangeEnd,
+                x.r.Added,
+                x.r.Modified,
+                x.r.Removed,
+                x.r.TotalFetched,
+                x.r.PagesFetched))
+            .FirstOrDefaultAsync(ct);
 
-        if (rows.Count == 0)
-        {
-            return null;
-        }
-
-        var row = rows[0];
-        return new PlaidSyncInfo(
-            row.InstitutionName,
-            DateTimeOffset.Parse(row.SyncedAt),
-            row.FetchRangeStart is not null ? DateOnly.Parse(row.FetchRangeStart) : null,
-            row.FetchRangeEnd is not null ? DateOnly.Parse(row.FetchRangeEnd) : null,
-            row.Added,
-            row.Modified,
-            row.Removed,
-            row.TotalFetched,
-            row.PagesFetched);
+        return result;
     }
 
-    /// <summary>
-    /// Local projection for account-specific transaction rows used while reconstructing running balances.
-    /// </summary>
-    private sealed class AccountTransactionBalanceRow
-    {
-        public int Id { get; set; }
-        public decimal Amount { get; set; }
-        public required string Type { get; set; }
-    }
-
-    /// <summary>
-    /// Local projection for persisted Plaid item cursor/access-token state.
-    /// </summary>
-    private sealed class PlaidItemSyncRow
-    {
-        public int Id { get; set; }
-        public required string AccessToken { get; set; }
-        public string? Cursor { get; set; }
-        public string? InstitutionName { get; set; }
-    }
-
-    /// <summary>
-    /// Local projection for the latest persisted Plaid sync history row.
-    /// </summary>
-    private sealed class PlaidSyncHistoryRow
-    {
-        public string? InstitutionName { get; set; }
-        public required string SyncedAt { get; set; }
-        public string? FetchRangeStart { get; set; }
-        public string? FetchRangeEnd { get; set; }
-        public int Added { get; set; }
-        public int Modified { get; set; }
-        public int Removed { get; set; }
-        public int TotalFetched { get; set; }
-        public int PagesFetched { get; set; }
-    }
 }

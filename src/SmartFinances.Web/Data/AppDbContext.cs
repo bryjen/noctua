@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SmartFinances.Web.Models;
+using SmartFinances.Web.Models.Plaid;
+using SmartFinances.Web.Models.User;
 
 namespace SmartFinances.Web.Data;
 
@@ -7,10 +9,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<TransactionEnrichment> TransactionEnrichments => Set<TransactionEnrichment>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
+    public DbSet<PlaidItem> PlaidItems => Set<PlaidItem>();
+    public DbSet<PlaidAccount> PlaidAccounts => Set<PlaidAccount>();
+    public DbSet<PlaidSyncRecord> PlaidSyncRecords => Set<PlaidSyncRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // For PostgreSQL, use the "noctua" schema for all entities
+        modelBuilder.HasDefaultSchema("noctua");
 
         modelBuilder.Entity<Transaction>(entity =>
         {
@@ -38,6 +49,76 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.TransactionId).IsUnique();
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Email).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.Provider).IsRequired();
+            entity.Property(e => e.PasswordHash).HasMaxLength(256);
+            entity.Property(e => e.ProviderUserId).HasMaxLength(256);
+            entity.Property(e => e.FirstName).HasMaxLength(128);
+            entity.Property(e => e.LastName).HasMaxLength(128);
+            entity.Property(e => e.Username).HasMaxLength(128);
+            entity.Property(e => e.PhoneCountryCode).HasMaxLength(5);
+            entity.Property(e => e.PhoneNumber).HasMaxLength(20);
+            entity.Property(e => e.Country).HasMaxLength(128);
+            entity.Property(e => e.Address).HasMaxLength(256);
+            entity.Property(e => e.City).HasMaxLength(128);
+            entity.Property(e => e.PostalCode).HasMaxLength(20);
+            entity.HasIndex(e => e.Email).IsUnique();
+            entity.HasMany(e => e.RefreshTokens).WithOne(rt => rt.User).HasForeignKey(rt => rt.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(e => e.PasswordResetRequests).WithOne(pr => pr.User).HasForeignKey(pr => pr.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Token).IsRequired().HasMaxLength(512);
+            entity.Property(e => e.ReplacedByToken).HasMaxLength(512);
+            entity.Property(e => e.RevocationReason).HasMaxLength(256);
+            entity.HasIndex(e => e.Token).IsUnique();
+            entity.HasIndex(e => e.UserId);
+        });
+
+        modelBuilder.Entity<PasswordResetRequest>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Token).IsRequired().HasMaxLength(512);
+            entity.HasIndex(e => e.Token).IsUnique();
+            entity.HasIndex(e => e.UserId);
+        });
+
+        modelBuilder.Entity<PlaidItem>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PlaidItemId).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.AccessToken).IsRequired().HasMaxLength(512);
+            entity.Property(e => e.InstitutionName).HasMaxLength(256);
+            entity.HasIndex(e => e.UserId);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PlaidAccount>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PlaidAccountId).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.Type).IsRequired().HasMaxLength(64);
+            entity.HasIndex(e => e.PlaidAccountId);
+            entity.HasOne<PlaidItem>().WithMany().HasForeignKey(e => e.PlaidItemFk).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PlaidSyncRecord>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.SyncedAt)
+                .HasConversion(
+                    v => v.Ticks,
+                    v => new DateTimeOffset(v, TimeSpan.Zero));
+            entity.HasIndex(e => e.PlaidItemFk);
+            entity.HasOne<PlaidItem>().WithMany().HasForeignKey(e => e.PlaidItemFk).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

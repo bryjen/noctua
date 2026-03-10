@@ -56,6 +56,24 @@ public class TransactionService(AppDbContext db)
     }
 
     /// <summary>
+    /// Returns transactions for a date range (inclusive), optionally filtered by account.
+    /// Ordered newest-first for budget/reporting views.
+    /// </summary>
+    public Task<List<Transaction>> GetForDateRangeAsync(DateOnly from, DateOnly to, string? accountId = null)
+    {
+        var query = db.Transactions.AsNoTracking()
+            .Where(t => DateOnly.FromDateTime(t.Date) >= from && DateOnly.FromDateTime(t.Date) <= to);
+
+        if (!string.IsNullOrWhiteSpace(accountId))
+            query = query.Where(t => t.SubDescription == accountId);
+
+        return query
+            .OrderByDescending(t => t.Date)
+            .ThenByDescending(t => t.Id)
+            .ToListAsync();
+    }
+
+    /// <summary>
     /// Returns total spending and income for the given account (or all accounts if null).
     /// </summary>
     public async Task<(decimal TotalSpending, decimal TotalIncome)> GetTotalsAsync(
@@ -102,6 +120,8 @@ public class TransactionService(AppDbContext db)
         existing.Description = updated.Description;
         existing.Merchant    = updated.Merchant;
         existing.Category    = updated.Category;
+        existing.DetailedCategory = updated.DetailedCategory;
+        existing.ConfidenceLevel = updated.ConfidenceLevel;
         existing.Type        = updated.Type;
         existing.Amount      = updated.Amount;
         existing.Balance     = updated.Balance;
@@ -156,8 +176,13 @@ public class TransactionService(AppDbContext db)
                                         : query.OrderBy(t => t.SubDescription),
             "Subcategory" => descending ? query.OrderByDescending(t => t.DetailedCategory ?? t.RawDetailedCategory)
                                         : query.OrderBy(t => t.DetailedCategory ?? t.RawDetailedCategory),
+            "Confidence" => descending ? query.OrderByDescending(t => t.ConfidenceLevel)
+                                        : query.OrderBy(t => t.ConfidenceLevel),
             _             => query.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id),
         };
     }
 }
+
+
+
 

@@ -9,16 +9,34 @@
 
         <div class="flex flex-col gap-0.5">
             <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">Components</p>
-            <NavLink href="/debug/dialog"           class="@NavClass("/debug/dialog")">dialog</NavLink>
-            <NavLink href="/debug/calendar"         class="@NavClass("/debug/calendar")">calendar</NavLink>
-            <NavLink href="/debug/category-tree"    class="@NavClass("/debug/category-tree")">category-tree</NavLink>
-            <NavLink href="/debug/sheet"      class="@NavClass("/debug/sheet")">sheet</NavLink>
+            <NavLink href="@(ConstructHref("calendar"))"
+                     class="@NavClass(ConstructHref("calendar"))">
+                calendar
+            </NavLink>
+            <NavLink href="@(ConstructHref("category-tree"))"
+                     class="@NavClass(ConstructHref("category-tree"))">
+                category-tree
+            </NavLink>
+            <NavLink href="@(ConstructHref("sheet"))"
+                     class="@NavClass(ConstructHref("sheet"))">
+                sheet
+            </NavLink>
+            <NavLink href="@(ConstructHref("snackbar"))"
+                     class="@NavClass(ConstructHref("snackbar"))">
+                snackbar
+            </NavLink>
         </div>
         
         <div class="flex flex-col gap-0.5">
             <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">Plaid</p>
-            <NavLink href="/debug/plaid-base"      class="@NavClass("/debug/plaid-base")">plaid-base</NavLink>
-            <NavLink href="/debug/plaid-data"      class="@NavClass("/debug/plaid-data")">plaid-data</NavLink>
+            <NavLink href="@(ConstructHref("plaid-base"))"
+                     class="@NavClass(ConstructHref("plaid-base"))">
+                plaid-base
+            </NavLink>
+            <NavLink href="@(ConstructHref("plaid-data"))" 
+                     class="@NavClass(ConstructHref("plaid-data"))">
+                plaid-data
+            </NavLink>
         </div>
     </nav>
 
@@ -30,11 +48,14 @@
 </div>
 
 @code {
-    [Inject] private NavigationManager Nav { get; set; } = null!;
+    [Inject] 
+    private NavigationManager Nav { get; set; } = null!;
 
     protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
     public void Dispose()                   => Nav.LocationChanged -= OnLocationChanged;
     private void OnLocationChanged(object? _, LocationChangedEventArgs __) => StateHasChanged();
+    
+    private string ConstructHref(string path) => $"/dashboard/debug/{path.TrimStart('/').TrimEnd('/')}";
 
     private string NavClass(string href)
     {
@@ -44,5 +65,4 @@
             : "block rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors";
     }
 }
-
 
