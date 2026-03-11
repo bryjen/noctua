@@ -175,20 +175,37 @@ namespace SmartFinances.Web.Migrations
                     b.Property<int>("Added")
                         .HasColumnType("integer");
 
+                    b.Property<int>("BatchCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Cursor")
+                        .HasColumnType("text");
+
+                    b.Property<long?>("DurationMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text");
+
                     b.Property<DateOnly?>("FetchRangeEnd")
                         .HasColumnType("date");
 
                     b.Property<DateOnly?>("FetchRangeStart")
                         .HasColumnType("date");
 
-                    b.Property<int>("Modified")
-                        .HasColumnType("integer");
+                    b.Property<bool>("HasMore")
+                        .HasColumnType("boolean");
 
-                    b.Property<int>("PagesFetched")
+                    b.Property<int>("Modified")
                         .HasColumnType("integer");
 
                     b.Property<int>("PlaidItemFk")
                         .HasColumnType("integer");
+
+                    b.Property<string>("PlaidItemId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<int>("Removed")
                         .HasColumnType("integer");
@@ -199,9 +216,14 @@ namespace SmartFinances.Web.Migrations
                     b.Property<int>("TotalFetched")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Trigger")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PlaidItemFk");
+
+                    b.HasIndex("PlaidItemId");
 
                     b.ToTable("PlaidSyncRecords", "noctua");
                 });
@@ -520,11 +542,13 @@ namespace SmartFinances.Web.Migrations
 
             modelBuilder.Entity("SmartFinances.Web.Models.Plaid.PlaidSyncRecord", b =>
                 {
-                    b.HasOne("SmartFinances.Web.Models.Plaid.PlaidItem", null)
+                    b.HasOne("SmartFinances.Web.Models.Plaid.PlaidItem", "PlaidItem")
                         .WithMany()
                         .HasForeignKey("PlaidItemFk")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("PlaidItem");
                 });
 
             modelBuilder.Entity("SmartFinances.Web.Models.User.PasswordResetRequest", b =>

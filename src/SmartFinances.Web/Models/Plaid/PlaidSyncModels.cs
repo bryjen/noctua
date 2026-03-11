@@ -12,7 +12,12 @@ public sealed record PlaidSyncInfo(
     int Modified,
     int Removed,
     int TotalFetched,
-    int PagesFetched);
+    int BatchCount,
+    string? Cursor = null,
+    bool HasMore = false,
+    string? Trigger = null,
+    long? DurationMs = null,
+    string? ErrorMessage = null);
 
 /// <summary>
 /// View model representing a linked Plaid account as displayed in UI account lists.

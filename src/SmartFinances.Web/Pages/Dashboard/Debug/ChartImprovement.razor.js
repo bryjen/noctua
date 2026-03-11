@@ -62,25 +62,7 @@ export function init(chartEl, data) {
         },
         series: [
             {
-                name: "Debit",
-                type: "line",
-                smooth: curveSmoothing,
-                symbol: "circle",
-                symbolSize: 8,
-                showSymbol: false,
-                data: debit,
-                lineStyle: { color: "#69926a", width: 2 },
-                itemStyle: { color: "#69926a", borderColor: "#0f1214", borderWidth: 2 },
-                markLine: {
-                    silent: true,
-                    symbol: 'none',
-                    label: { show: true, position: 'start', formatter: p => formatY(p.value), color: "#69926a", fontWeight: 'bold', padding: [0, 0, 0, -90] },
-                    lineStyle: { type: 'dashed', color: 'rgba(127,209,163,0.4)', width: 1 },
-                    data: []
-                }
-            },
-            {
-                name: "Credit",
+                name: "Outflow",
                 type: "line",
                 smooth: curveSmoothing,
                 symbol: "circle",
@@ -94,6 +76,24 @@ export function init(chartEl, data) {
                     symbol: 'none',
                     label: { show: true, position: 'start', formatter: p => formatY(p.value), color: "#cd725c", fontWeight: 'bold', padding: [0, 0, 0, -90] },
                     lineStyle: { type: 'dashed', color: 'rgba(255,92,138,0.4)', width: 1 },
+                    data: []
+                }
+            },
+            {
+                name: "Inflow",
+                type: "line",
+                smooth: curveSmoothing,
+                symbol: "circle",
+                symbolSize: 8,
+                showSymbol: false,
+                data: debit,
+                lineStyle: { color: "#69926a", width: 2 },
+                itemStyle: { color: "#69926a", borderColor: "#0f1214", borderWidth: 2 },
+                markLine: {
+                    silent: true,
+                    symbol: 'none',
+                    label: { show: true, position: 'start', formatter: p => formatY(p.value), color: "#69926a", fontWeight: 'bold', padding: [0, 0, 0, -90] },
+                    lineStyle: { type: 'dashed', color: 'rgba(127,209,163,0.4)', width: 1 },
                     data: []
                 }
             }
@@ -111,8 +111,8 @@ export function init(chartEl, data) {
                 updatePanel(xIndex);
                 chart.setOption({
                     series: [
-                        { name: "Debit",  markLine: { data: [{ yAxis: debit[xIndex]  }], animation: false } },
-                        { name: "Credit", markLine: { data: [{ yAxis: credit[xIndex] }], animation: false } }
+                        { name: "Outflow",  markLine: { data: [{ yAxis: credit[xIndex]  }], animation: false } },
+                        { name: "Inflow", markLine: { data: [{ yAxis: debit[xIndex] }], animation: false } }
                     ]
                 });
             }
@@ -123,8 +123,8 @@ export function init(chartEl, data) {
         updatePanel();
         chart.setOption({
             series: [
-                { name: "Debit",  markLine: { data: [] } },
-                { name: "Credit", markLine: { data: [] } }
+                { name: "Outflow",  markLine: { data: [] } },
+                { name: "Inflow", markLine: { data: [] } }
             ]
         });
     });

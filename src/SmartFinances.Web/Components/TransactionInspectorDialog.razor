@@ -46,13 +46,13 @@
                             </div>
                             <div>
                                 <span class="text-xs text-muted-foreground">Amount</span>
-                                <p class="text-foreground tabular-nums font-mono font-semibold @(Transaction.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase) ? "text-income" : "text-expense")">
-                                    @(Transaction.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase) ? "+" : "-")$@Transaction.Amount.ToString("N2")
+                                <p class="text-foreground tabular-nums font-mono font-semibold @(Transaction.Amount < 0 ? "text-income" : "text-expense")">
+                                    @(Transaction.Amount < 0 ? "+" : "-")$@Math.Abs(Transaction.Amount).ToString("N2")
                                 </p>
                             </div>
                             <div>
                                 <span class="text-xs text-muted-foreground">Type</span>
-                                <p class="text-foreground font-medium">@Transaction.Type</p>
+                                <p class="text-foreground font-medium">@(Transaction.Amount < 0 ? "Inflow" : "Outflow")</p>
                             </div>
                             <div>
                                 <span class="text-xs text-muted-foreground">Date</span>

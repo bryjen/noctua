@@ -86,16 +86,19 @@ html {
     scrollbar-gutter: stable;
 }
 
-/* ── Debug panel size tokens (right side only) ───────────────────────────── */
+/* ── Layout panel size tokens ────────────────────────────────────────────── */
 :root {
+    /* Left: Nav panel */
+    --nav-expanded:        16rem;   /* w-64 equivalent */
+    --nav-collapsed:        4rem;   /* w-16 equivalent */
+    
+    /* Right: Debug panel */
     --debug-expanded:      25rem;   /* debug panel expanded width  */
     --debug-collapsed:      4rem;   /* debug panel collapsed width */
-    --panel-inset:          1rem;   /* right-4 inset               */
-    --panel-gap:           0.25rem; /* breathing room              */
 
     /* derived: header right edge / chat padding-right */
-    --debug-offset-expanded:  calc(var(--debug-expanded)  + var(--panel-inset) + var(--panel-gap));
-    --debug-offset-collapsed: calc(var(--debug-collapsed) + var(--panel-inset) + var(--panel-gap));
+    --debug-offset-expanded:  var(--debug-expanded);
+    --debug-offset-collapsed: var(--debug-collapsed);
 }
 
 /* ── Panel transition (replaces Tailwind transition-[width]) ─────────────── */

@@ -6,25 +6,7 @@
 
 <PageTitle>Chat – SmartFinances</PageTitle>
 
-@* Chat area — pr tracks the debug panel width *@
-<div class="flex h-[calc(100vh-48px)] overflow-hidden"
-     style="padding-right: @(RightCollapsed ? "var(--debug-offset-collapsed)" : "var(--debug-offset-expanded)"); transition: padding-right 300ms ease-in-out">
-    @RenderChatPanel
-</div>
-
-@* Debug panel — collapsible right sidebar *@
-<DebugPanel Collapsed="@RightCollapsed" ActiveTab="@DebugActiveTab" ActiveTabChanged="@(v => { DebugActiveTab = v; StateHasChanged(); })">
-    <InfoContent>@RenderInfoContent</InfoContent>
-    <EventsContent>
-        <p class="text-xs text-muted-foreground italic">No events yet.</p>
-    </EventsContent>
-    <ToolsContent>
-        <p class="text-xs text-muted-foreground italic">No tools registered.</p>
-    </ToolsContent>
-    <TracingContent>
-        <p class="text-xs text-muted-foreground italic">No traces recorded.</p>
-    </TracingContent>
-</DebugPanel>
+@RenderChatPanel
 
 @code {
 

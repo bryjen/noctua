@@ -50,7 +50,9 @@ public static class PlaidEndpointsConfiguration
                 result.Modified,
                 result.Removed,
                 result.TotalFetched,
-                result.PagesFetched
+                result.BatchCount,
+                result.HasMore,
+                result.Trigger
             });
         }).AllowAnonymous();
 

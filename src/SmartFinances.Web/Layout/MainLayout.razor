@@ -4,13 +4,15 @@
 @implements IDisposable
 
 <div class="relative">
-    <nav class="fixed left-0 top-0 h-screen bg-card shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden border-r border-border @(Layout.LeftCollapsed ? "w-16" : "w-64") z-1">
+    <nav class="fixed left-0 top-0 h-screen bg-card shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden border-r border-border z-1"
+         style="width: @(Layout.LeftCollapsed ? "var(--nav-collapsed)" : "var(--nav-expanded)")">
         <NavMenu Collapsed="@Layout.LeftCollapsed" OnToggle="@ToggleNav" HideToggleButton="true" />
     </nav>
 
     <Header Collapsed="@Layout.LeftCollapsed" ToggleNav="@ToggleNav" />
 
-    <main class="z-1 transition-[margin-left] duration-300 ease-in-out pt-12 @(Layout.LeftCollapsed ? "ml-16" : "ml-64")" style="scrollbar-gutter: stable">
+    <main class="z-1 transition-all duration-300 ease-in-out pt-12" 
+          style="scrollbar-gutter: stable; margin-left: @(Layout.LeftCollapsed ? "var(--nav-collapsed)" : "var(--nav-expanded)")">
         @Body
     </main>
 </div>

@@ -37,6 +37,14 @@
                      class="@NavClass(ConstructHref("plaid-data"))">
                 plaid-data
             </NavLink>
+            <NavLink href="@(ConstructHref("plaid-items"))"
+                     class="@NavClass(ConstructHref("plaid-items"))">
+                plaid-items
+            </NavLink>
+            <NavLink href="@(ConstructHref("plaid-sync-history"))"
+                     class="@NavClass(ConstructHref("plaid-sync-history"))">
+                plaid-sync-history
+            </NavLink>
         </div>
 
         <div class="flex flex-col gap-0.5">
@@ -73,4 +81,7 @@
             : "block rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors";
     }
 }
+
+
+
 

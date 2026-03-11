@@ -8,7 +8,7 @@ public record TransactionFilterOptions
     public List<string> DetailedCategories { get; init; } = [];  // Plaid detailed category enum names (e.g., "FOOD_AND_DRINK_GROCERIES")
     public decimal? AmountMin { get; init; }
     public decimal? AmountMax { get; init; }
-    public string? Type { get; init; }       // null = all, "Debit", "Credit"
+    public string? Type { get; init; }       // null = all, "Inflow", "Outflow"
     public bool? Pending { get; init; }      // null = all, true = pending, false = settled
     public List<string> Channels { get; init; } = []; // "online", "in store", "other"
 }

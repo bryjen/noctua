@@ -22,9 +22,9 @@ public sealed class PlaidTransactionSyncService(
 {
     /// <summary>
     /// Syncs transactions for all linked Plaid items for the user.
-    /// maxPages exists for manual throttling; webhook sync should use completion methods.
+    /// Syncs to completion (has_more == false) for each item.
     /// </summary>
-    public async Task<PlaidSyncInfo> SyncTransactionsAsync(Guid userId, int maxPages = 5, CancellationToken ct = default)
+    public async Task<PlaidSyncInfo> SyncTransactionsAsync(Guid userId, string trigger = "Manual", CancellationToken ct = default)
     {
         var items = await db.PlaidItems
             .Where(i => i.UserId == userId)
@@ -39,19 +39,19 @@ public sealed class PlaidTransactionSyncService(
         var totalModified = 0;
         var totalRemoved = 0;
         var totalFetched = 0;
-        var totalPages = 0;
+        var totalBatches = 0;
         var allDates = new List<DateOnly>();
         PlaidSyncInfo? lastSyncInfo = null;
 
         foreach (var item in items)
         {
-            var itemResult = await SyncItemAsync(item, maxPages, ct);
+            var itemResult = await SyncItemAsync(item, trigger, ct);
             lastSyncInfo = itemResult;
             totalAdded += itemResult.Added;
             totalModified += itemResult.Modified;
             totalRemoved += itemResult.Removed;
             totalFetched += itemResult.TotalFetched;
-            totalPages += itemResult.PagesFetched;
+            totalBatches += itemResult.BatchCount;
 
             if (itemResult.FetchRangeStart.HasValue)
             {
@@ -68,8 +68,8 @@ public sealed class PlaidTransactionSyncService(
         var globalEnd = allDates.Count > 0 ? allDates.Max() : (DateOnly?)null;
 
         return lastSyncInfo is null
-            ? new PlaidSyncInfo(null, DateTimeOffset.UtcNow, globalStart, globalEnd, totalAdded, totalModified, totalRemoved, totalFetched, totalPages)
-            : new PlaidSyncInfo(lastSyncInfo.InstitutionName, lastSyncInfo.LastSyncedAt, globalStart, globalEnd, totalAdded, totalModified, totalRemoved, totalFetched, totalPages);
+            ? new PlaidSyncInfo(null, DateTimeOffset.UtcNow, globalStart, globalEnd, totalAdded, totalModified, totalRemoved, totalFetched, totalBatches)
+            : new PlaidSyncInfo(lastSyncInfo.InstitutionName, lastSyncInfo.LastSyncedAt, globalStart, globalEnd, totalAdded, totalModified, totalRemoved, totalFetched, totalBatches);
     }
 
     /// <summary>
@@ -85,7 +85,7 @@ public sealed class PlaidTransactionSyncService(
             return null;
         }
 
-        return await SyncItemAsync(item, maxPages: null, ct);
+        return await SyncItemAsync(item, "Webhook", ct);
     }
 
     /// <summary>
@@ -136,16 +136,49 @@ public sealed class PlaidTransactionSyncService(
                 x.r.Modified,
                 x.r.Removed,
                 x.r.TotalFetched,
-                x.r.PagesFetched))
+                x.r.BatchCount,
+                x.r.Cursor,
+                x.r.HasMore,
+                x.r.Trigger,
+                x.r.DurationMs,
+                x.r.ErrorMessage))
             .FirstOrDefaultAsync(ct);
 
         return result;
     }
 
-    private async Task<PlaidSyncInfo> SyncItemAsync(PlaidItem item, int? maxPages, CancellationToken ct)
+    private async Task<PlaidSyncInfo> SyncItemAsync(PlaidItem item, string trigger, CancellationToken ct)
     {
-        var syncWindow = await FetchSyncWindowAsync(item.AccessToken, item.Cursor, maxPages, ct);
+        var startTime = System.Diagnostics.Stopwatch.GetTimestamp();
+        string? errorMessage = null;
+        SyncWindow syncWindow;
 
+        try
+        {
+            syncWindow = await FetchSyncWindowAsync(item.AccessToken, item.Cursor, ct);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+            var failNow = DateTimeOffset.UtcNow;
+            db.PlaidSyncRecords.Add(new PlaidSyncRecord
+            {
+                PlaidItemFk = item.Id,
+                PlaidItemId = item.PlaidItemId,
+                SyncedAt = failNow,
+                Added = 0,
+                Modified = 0,
+                Removed = 0,
+                TotalFetched = 0,
+                BatchCount = 0,
+                Trigger = trigger,
+                ErrorMessage = errorMessage
+            });
+            await db.SaveChangesAsync(ct);
+            throw;
+        }
+
+        var durationMs = System.Diagnostics.Stopwatch.GetElapsedTime(startTime).TotalMilliseconds;
         var added = await ApplyAddedAsync(syncWindow.Added, ct);
         var modified = await ApplyModifiedAsync(syncWindow.Modified, ct);
         var removed = await ApplyRemovedAsync(syncWindow.RemovedTransactionIds, ct);
@@ -163,6 +196,7 @@ public sealed class PlaidTransactionSyncService(
         db.PlaidSyncRecords.Add(new PlaidSyncRecord
         {
             PlaidItemFk = item.Id,
+            PlaidItemId = item.PlaidItemId,
             SyncedAt = now,
             FetchRangeStart = fetchStart,
             FetchRangeEnd = fetchEnd,
@@ -170,7 +204,12 @@ public sealed class PlaidTransactionSyncService(
             Modified = modified,
             Removed = removed,
             TotalFetched = syncWindow.TotalFetched,
-            PagesFetched = syncWindow.PagesFetched
+            BatchCount = syncWindow.BatchCount,
+            Cursor = syncWindow.NextCursor,
+            HasMore = syncWindow.HasMore,
+            Trigger = trigger,
+            DurationMs = (long)durationMs,
+            ErrorMessage = errorMessage
         });
 
         item.Cursor = syncWindow.NextCursor;
@@ -187,10 +226,15 @@ public sealed class PlaidTransactionSyncService(
             modified,
             removed,
             syncWindow.TotalFetched,
-            syncWindow.PagesFetched);
+            syncWindow.BatchCount,
+            syncWindow.NextCursor,
+            syncWindow.HasMore,
+            trigger,
+            (long)durationMs,
+            errorMessage);
     }
 
-    private async Task<SyncWindow> FetchSyncWindowAsync(string accessToken, string? startingCursor, int? maxPages, CancellationToken ct)
+    private async Task<SyncWindow> FetchSyncWindowAsync(string accessToken, string? startingCursor, CancellationToken ct)
     {
         var originalCursor = startingCursor;
         var retryLimit = Math.Max(0, plaidSyncOptions.Value.MutationRetryLimit);
@@ -199,7 +243,7 @@ public sealed class PlaidTransactionSyncService(
         {
             var cursor = originalCursor;
             var hasMore = true;
-            var pageCount = 0;
+            var batchCount = 0;
             var mutationDuringPagination = false;
             var added = new List<PlaidTransactionWriteModel>();
             var modified = new List<PlaidTransactionWriteModel>();
@@ -209,7 +253,7 @@ public sealed class PlaidTransactionSyncService(
             {
                 ct.ThrowIfCancellationRequested();
 
-                if (maxPages.HasValue && pageCount >= maxPages.Value)
+                if (batchCount >= 100) // Safety break
                 {
                     break;
                 }
@@ -227,7 +271,7 @@ public sealed class PlaidTransactionSyncService(
                 {
                     var isMutationDuringPagination =
                         string.Equals(errorCode, "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION", StringComparison.Ordinal)
-                        && pageCount > 0;
+                        && batchCount > 0;
 
                     if (isMutationDuringPagination)
                     {
@@ -239,7 +283,7 @@ public sealed class PlaidTransactionSyncService(
                     throw new InvalidOperationException($"Plaid transactions/sync failed [{errorCode ?? "unknown_error"}]: {message}");
                 }
 
-                pageCount++;
+                batchCount++;
                 added.AddRange(sync.Added.Select(mapper.MapTransaction));
                 modified.AddRange(sync.Modified.Select(mapper.MapTransaction));
                 removed.AddRange(sync.Removed.Select(r => r.TransactionId));
@@ -260,7 +304,8 @@ public sealed class PlaidTransactionSyncService(
 
             return new SyncWindow(
                 cursor,
-                pageCount,
+                batchCount,
+                hasMore,
                 added,
                 modified,
                 removed);
@@ -393,14 +438,7 @@ public sealed class PlaidTransactionSyncService(
             foreach (var tx in txRows)
             {
                 tx.Balance = runningBalance;
-                if (tx.Type == "Debit")
-                {
-                    runningBalance += tx.Amount;
-                }
-                else
-                {
-                    runningBalance -= tx.Amount;
-                }
+                runningBalance += tx.Amount; // signed amount: positive outflow, negative inflow
             }
 
             await db.SaveChangesAsync(ct);
@@ -459,7 +497,8 @@ public sealed class PlaidTransactionSyncService(
 
     private sealed record SyncWindow(
         string? NextCursor,
-        int PagesFetched,
+        int BatchCount,
+        bool HasMore,
         List<PlaidTransactionWriteModel> Added,
         List<PlaidTransactionWriteModel> Modified,
         List<string> RemovedTransactionIds)

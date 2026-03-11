@@ -37,14 +37,16 @@ public static class TransactionFilterService
 
         // Amount range
         if (options.AmountMin is { } min)
-            q = q.Where(t => t.Amount >= min);
+            q = q.Where(t => Math.Abs(t.Amount) >= min);
 
         if (options.AmountMax is { } max)
-            q = q.Where(t => t.Amount <= max);
+            q = q.Where(t => Math.Abs(t.Amount) <= max);
 
-        // Transaction type (Debit/Credit)
+        // Flow direction (Inflow/Outflow)
         if (options.Type is { } type)
-            q = q.Where(t => t.Type.Equals(type, StringComparison.OrdinalIgnoreCase));
+            q = type.Equals("Inflow", StringComparison.OrdinalIgnoreCase)
+                ? q.Where(t => t.Amount < 0)
+                : q.Where(t => t.Amount > 0);
 
         // Pending status
         if (options.Pending is { } pend)

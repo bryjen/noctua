@@ -1,0 +1,173 @@
+@page "/dashboard/debug/plaid-sync-history"
+@layout DebugPageLayout
+@using Microsoft.EntityFrameworkCore
+@using SmartFinances.Web.Data
+@using ShadcnBlazor.Components.DataTable
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<PageTitle>Plaid Sync History - Debug</PageTitle>
+
+<div class="flex flex-col gap-4">
+    <div class="flex items-start justify-between">
+        <div>
+            <h1 class="text-xl font-bold text-foreground">Plaid Sync History</h1>
+            <p class="text-sm text-muted-foreground mt-0.5">
+                Detailed logs of all transaction sync executions.
+            </p>
+        </div>
+        <Button Variant="Variant.Outline" Size="Size.Md" OnClick="ReloadAsync" Disabled="@_isLoading">
+            @(_isLoading ? "Refreshing..." : "Refresh")
+        </Button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <div class="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+            @_errorMessage
+        </div>
+    }
+
+    <DataTable T="SyncHistoryRow" Items="_items" Hover Striped Label="Plaid sync history">
+        <Columns>
+            <DataTableColumn T="SyncHistoryRow" Title="Institution" Field="x => x.InstitutionName" Sortable>
+                <CellTemplate Context="x">
+                    <span class="text-sm font-medium">@(x.InstitutionName ?? "Unknown")</span>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="SyncHistoryRow" Title="Trigger" Field="x => x.Trigger" Sortable>
+                <CellTemplate Context="x">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold @TriggerClass(x.Trigger)">
+                        @x.Trigger
+                    </span>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="SyncHistoryRow" Title="Synced At" Field="x => x.SyncedAt" Sortable>
+                <CellTemplate Context="x">
+                    <span class="text-xs text-muted-foreground whitespace-nowrap">@x.SyncedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="SyncHistoryRow" Title="Summary" Field="x => x.TotalFetched" Sortable>
+                <CellTemplate Context="x">
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-xs font-semibold">Total: @x.TotalFetched</span>
+                        <div class="flex gap-2 text-[10px] text-muted-foreground">
+                            <span class="text-emerald-500">+@x.Added</span>
+                            <span class="text-blue-500">~@x.Modified</span>
+                            <span class="text-rose-500">-@x.Removed</span>
+                        </div>
+                    </div>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="SyncHistoryRow" Title="Batches" Field="x => x.BatchCount" Sortable>
+                <CellTemplate Context="x">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-sm">@x.BatchCount</span>
+                        @if (x.HasMore)
+                        {
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-500 uppercase">
+                                Interrupted
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-500 uppercase">
+                                Complete
+                            </span>
+                        }
+                    </div>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="SyncHistoryRow" Title="Cursor" Field="x => x.Cursor">
+                <CellTemplate Context="x">
+                    <span class="text-[10px] font-mono text-muted-foreground break-all max-w-[150px] inline-block" title="@x.Cursor">
+                        @FormatCursor(x.Cursor)
+                    </span>
+                </CellTemplate>
+            </DataTableColumn>
+        </Columns>
+    </DataTable>
+</div>
+
+@code {
+    private sealed record SyncHistoryRow(
+        int Id,
+        string? InstitutionName,
+        DateTimeOffset SyncedAt,
+        int Added,
+        int Modified,
+        int Removed,
+        int TotalFetched,
+        int BatchCount,
+        bool HasMore,
+        string? Cursor,
+        string? Trigger);
+
+    [Inject] private AppDbContext Db { get; set; } = null!;
+
+    private readonly List<SyncHistoryRow> _items = [];
+    private bool _isLoading;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            var records = await Db.PlaidSyncRecords
+                .Include(r => r.PlaidItem)
+                .OrderByDescending(r => r.SyncedAt)
+                .Take(100)
+                .ToListAsync();
+
+            _items.Clear();
+            foreach (var r in records)
+            {
+                _items.Add(new SyncHistoryRow(
+                    r.Id,
+                    r.PlaidItem?.InstitutionName,
+                    r.SyncedAt,
+                    r.Added,
+                    r.Modified,
+                    r.Removed,
+                    r.TotalFetched,
+                    r.BatchCount,
+                    r.HasMore,
+                    r.Cursor,
+                    r.Trigger));
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private static string FormatCursor(string? cursor)
+    {
+        if (string.IsNullOrWhiteSpace(cursor)) return "—";
+        return cursor.Length <= 20 ? cursor : $"{cursor[..8]}...{cursor[^8..]}";
+    }
+
+    private static string TriggerClass(string? trigger)
+    {
+        return trigger?.ToLower() switch
+        {
+            "manual" => "bg-blue-500/10 text-blue-400",
+            "webhook" => "bg-purple-500/10 text-purple-400",
+            "background" => "bg-indigo-500/10 text-indigo-400",
+            _ => "bg-zinc-500/10 text-zinc-400"
+        };
+    }
+}

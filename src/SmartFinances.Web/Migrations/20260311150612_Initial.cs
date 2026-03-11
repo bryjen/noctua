@@ -7,13 +7,31 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace SmartFinances.Web.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialCreate : Migration
+    public partial class Initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.EnsureSchema(
                 name: "noctua");
+
+            migrationBuilder.CreateTable(
+                name: "DetachedPlaidItems",
+                schema: "noctua",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
+                    PlaidItemId = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
+                    AccessToken = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: false),
+                    InstitutionName = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                    DetachedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DetachedPlaidItems", x => x.Id);
+                });
 
             migrationBuilder.CreateTable(
                 name: "TransactionEnrichments",
@@ -137,7 +155,10 @@ namespace SmartFinances.Web.Migrations
                     AccessToken = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: false),
                     Cursor = table.Column<string>(type: "text", nullable: true),
                     CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    InstitutionName = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true)
+                    InstitutionName = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                    InitialUpdateComplete = table.Column<bool>(type: "boolean", nullable: false),
+                    HistoricalUpdateComplete = table.Column<bool>(type: "boolean", nullable: false),
+                    LastWebhookReceivedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -215,6 +236,7 @@ namespace SmartFinances.Web.Migrations
                     Id = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     PlaidItemFk = table.Column<int>(type: "integer", nullable: false),
+                    PlaidItemId = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
                     SyncedAt = table.Column<long>(type: "bigint", nullable: false),
                     FetchRangeStart = table.Column<DateOnly>(type: "date", nullable: true),
                     FetchRangeEnd = table.Column<DateOnly>(type: "date", nullable: true),
@@ -222,7 +244,12 @@ namespace SmartFinances.Web.Migrations
                     Modified = table.Column<int>(type: "integer", nullable: false),
                     Removed = table.Column<int>(type: "integer", nullable: false),
                     TotalFetched = table.Column<int>(type: "integer", nullable: false),
-                    PagesFetched = table.Column<int>(type: "integer", nullable: false)
+                    BatchCount = table.Column<int>(type: "integer", nullable: false),
+                    Cursor = table.Column<string>(type: "text", nullable: true),
+                    HasMore = table.Column<bool>(type: "boolean", nullable: false),
+                    Trigger = table.Column<string>(type: "text", nullable: true),
+                    DurationMs = table.Column<long>(type: "bigint", nullable: true),
+                    ErrorMessage = table.Column<string>(type: "text", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -235,6 +262,19 @@ namespace SmartFinances.Web.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DetachedPlaidItems_PlaidItemId",
+                schema: "noctua",
+                table: "DetachedPlaidItems",
+                column: "PlaidItemId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DetachedPlaidItems_UserId",
+                schema: "noctua",
+                table: "DetachedPlaidItems",
+                column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_PasswordResetRequests_Token",
@@ -262,6 +302,13 @@ namespace SmartFinances.Web.Migrations
                 column: "PlaidItemFk");
 
             migrationBuilder.CreateIndex(
+                name: "IX_PlaidItems_PlaidItemId",
+                schema: "noctua",
+                table: "PlaidItems",
+                column: "PlaidItemId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_PlaidItems_UserId",
                 schema: "noctua",
                 table: "PlaidItems",
@@ -272,6 +319,12 @@ namespace SmartFinances.Web.Migrations
                 schema: "noctua",
                 table: "PlaidSyncRecords",
                 column: "PlaidItemFk");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PlaidSyncRecords_PlaidItemId",
+                schema: "noctua",
+                table: "PlaidSyncRecords",
+                column: "PlaidItemId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RefreshTokens_Token",
@@ -300,6 +353,12 @@ namespace SmartFinances.Web.Migrations
                 column: "Date");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Transactions_Filter",
+                schema: "noctua",
+                table: "Transactions",
+                column: "Filter");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Users_Email",
                 schema: "noctua",
                 table: "Users",
@@ -310,6 +369,10 @@ namespace SmartFinances.Web.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropTable(
+                name: "DetachedPlaidItems",
+                schema: "noctua");
+
             migrationBuilder.DropTable(
                 name: "PasswordResetRequests",
                 schema: "noctua");

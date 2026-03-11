@@ -10,6 +10,9 @@ public static class AppDbBootstrapper
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN Category TEXT NULL;"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN PlaidPrimaryCategory TEXT NOT NULL DEFAULT 'Unknown';"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN RawPrimaryCategory TEXT NULL;"); } catch { /* already exists */ }
+
+        try { db.Database.ExecuteSqlRaw("UPDATE Transactions SET Amount = -ABS(Amount), Type = 'Inflow' WHERE Type = 'Credit';"); } catch { /* legacy data already migrated */ }
+        try { db.Database.ExecuteSqlRaw("UPDATE Transactions SET Amount = ABS(Amount), Type = 'Outflow' WHERE Type = 'Debit';"); } catch { /* legacy data already migrated */ }
     }
 
     public static void EnsurePlaidSchema(AppDbContext db)
@@ -73,7 +76,10 @@ public static class AppDbBootstrapper
 
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_PlaidSyncRecords_PlaidItemFk ON PlaidSyncRecords(PlaidItemFk);");
         try { db.Database.ExecuteSqlRaw("ALTER TABLE PlaidSyncRecords ADD COLUMN TotalFetched INTEGER NOT NULL DEFAULT 0;"); } catch { /* already exists */ }
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE PlaidSyncRecords ADD COLUMN PagesFetched INTEGER NOT NULL DEFAULT 0;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE PlaidSyncRecords ADD COLUMN BatchCount INTEGER NOT NULL DEFAULT 0;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE PlaidSyncRecords ADD COLUMN HasMore INTEGER NOT NULL DEFAULT 0;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE PlaidSyncRecords ADD COLUMN Cursor TEXT;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE PlaidSyncRecords ADD COLUMN Trigger TEXT;"); } catch { /* already exists */ }
     }
 
     public static void EnsureEnrichmentSchema(AppDbContext db)

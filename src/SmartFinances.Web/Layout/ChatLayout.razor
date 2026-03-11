@@ -3,26 +3,71 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 
-<div class="relative">
-    <nav class="fixed left-4 top-4 h-[calc(100vh-32px)] bg-card shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden rounded-lg shadow-md border border-border @(Layout.LeftCollapsed ? "w-16" : "w-64") z-1">
+<style>
+    html {
+        scrollbar-gutter: auto !important;
+    }
+</style>
+
+
+<div class="relative scrollbar-hide">
+    <nav class="fixed left-0 top-0 h-screen bg-card shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden border-r border-border z-1"
+         style="width: @(Layout.LeftCollapsed ? "var(--nav-collapsed)" : "var(--nav-expanded)")">
         <NavMenu Collapsed="@Layout.LeftCollapsed" OnToggle="@ToggleNav" HideToggleButton="true" />
     </nav>
 
-    <Header Collapsed="@Layout.LeftCollapsed" ToggleNav="@ToggleNav"
-            RightCollapsed="@Layout.RightCollapsed" OnToggleRight="@ToggleRight" />
+    <div class="fixed right-0 top-0 h-screen bg-card border-l border-border flex flex-col panel-width-transition overflow-hidden z-0"
+         style="width: @(Layout.RightCollapsed ? "var(--debug-collapsed)" : "var(--debug-expanded)")">
+        <DebugPanel Collapsed="@Layout.RightCollapsed"
+                    ActiveTab="@DebugPanel.ActiveTab"
+                    ActiveTabChanged="@OnDebugTabChanged">
+            <InfoContent>@DebugPanel.InfoContent</InfoContent>
+            <EventsContent>@DebugPanel.EventsContent</EventsContent>
+            <ToolsContent>@DebugPanel.ToolsContent</ToolsContent>
+            <TracingContent>@DebugPanel.TracingContent</TracingContent>
+        </DebugPanel>
+    </div>
 
-    <main class="z-1 transition-[margin-left] duration-300 ease-in-out pt-12 overflow-hidden @(Layout.LeftCollapsed ? "ml-24" : "ml-72")">
-        <CascadingValue Name="RightCollapsed" Value="@Layout.RightCollapsed" IsFixed="false">
+    <Header Collapsed="@Layout.LeftCollapsed"
+            ToggleNav="@ToggleNav"
+            RightCollapsed="@Layout.RightCollapsed"
+            OnToggleRight="@ToggleRight"></Header>
+    
+    <CascadingValue Name="DebugPanel" Value="@DebugPanel" IsFixed="true">
+        <main class="z-1 transition-all duration-300 ease-in-out pt-12 h-screen" style="@MainStyle">
             @Body
-        </CascadingValue>
-    </main>
+        </main>
+    </CascadingValue>
 </div>
 
 @code {
     [CascadingParameter] private LayoutState Layout { get; set; } = null!;
+    private DebugPanelContext DebugPanel { get; } = new();
 
-    protected override void OnInitialized() => Layout.OnChange += StateHasChanged;
-    public void Dispose()                   => Layout.OnChange -= StateHasChanged;
+    private string MainStyle =>
+        $"margin-left: {(Layout.LeftCollapsed ? "var(--nav-collapsed)" : "var(--nav-expanded)")}; " +
+        $"margin-right: {(Layout.RightCollapsed ? "var(--debug-offset-collapsed)" : "var(--debug-offset-expanded)")};";
+
+    protected override void OnInitialized()
+    {
+        Layout.OnChange += OnLayoutChange;
+        DebugPanel.Changed += StateHasChanged;
+        
+        // Sync initial state
+        DebugPanel.Collapsed = Layout.RightCollapsed;
+    }
+
+    public void Dispose()
+    {
+        Layout.OnChange -= OnLayoutChange;
+        DebugPanel.Changed -= StateHasChanged;
+    }
+
+    private void OnLayoutChange()
+    {
+        DebugPanel.Collapsed = Layout.RightCollapsed;
+        StateHasChanged();
+    }
 
     private void ToggleNav()
     {
@@ -33,6 +78,15 @@
     private void ToggleRight()
     {
         Layout.RightCollapsed = !Layout.RightCollapsed;
+        DebugPanel.Collapsed = Layout.RightCollapsed;
         Layout.NotifyChanged();
+        DebugPanel.NotifyChanged();
+    }
+
+    private Task OnDebugTabChanged(string v)
+    {
+        DebugPanel.ActiveTab = v;
+        DebugPanel.NotifyChanged();
+        return Task.CompletedTask;
     }
 }

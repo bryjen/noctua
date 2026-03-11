@@ -11,6 +11,7 @@
 @using ShadcnBlazor.Components.MultiSelect
 @using ShadcnBlazor.Components.Checkbox
 @using ShadcnBlazor.Components.Radio
+@using SmartFinances.Web.Components
 @using SmartFinances.Web.Components.Temp.CategoryTree
 @using SmartFinances.Web.Services.Transactions
 
@@ -32,44 +33,32 @@
                 </div>
 
                 <div class="flex justify-end items-stretch h-fit gap-4 w-fit flex-1">
-                    <Button Class="h-auto" OnClick="@(() => NavigationManager.NavigateTo("dashboard/transactions/categorization"))">
+                    @if (IsPlaidLinked && PlaidAccounts.Count > 0)
+                    {
+                        <Button Class="h-auto" OnClick="OpenAppSourceSheetAsync">
+                            <LuCircleDot class="size-4" />
+                            Select Account
+                        </Button>
+                    }
+                    
+                    <Button Variant="Variant.Outline" 
+                            Class="h-auto w-fit hover:text-primary"
+                            OnClick="@(() => NavigationManager.NavigateTo("dashboard/transactions/categorization"))">
                         <LuSquareChartGantt class="size-4" />
                         Manage Transactions
                     </Button>
-
-                    @if (IsPlaidLinked && PlaidAccounts.Count > 0)
-                    {
-                        <style>
-                            .account-select-wrapper > .popover-anchor {
-                                min-width: 20vw;
-                            }
-                        </style>
-                                                
-                        <div class="account-select-wrapper">
-                            <Select T="@string" @bind-Value="SelectedAccountId" Size="Size.Lg">
-                                @foreach (var account in PlaidAccounts)
-                                {
-                                    <SelectItem Value="@account.PlaidAccountId" Text="@($"{account.Name} ({account.Mask})")">
-                                        <div class="w-full text-left flex flex-col gap-1 py-0.5">
-                                            <span class="text-base font-semibold">@account.Name</span>
-                                            <span class="text-xs text-muted-foreground">
-                                                ••••@account.Mask · @account.Type@(account.Subtype != null ? $"/{account.Subtype}" : "")
-                                            </span>
-                                            @if (account.CurrentBalance.HasValue)
-                                            {
-                                                <span class="text-sm font-bold">@account.CurrentBalance.Value.ToString("C")</span>
-                                            }
-                                        </div>
-                                    </SelectItem>
-                                }
-                            </Select>
-                        </div>
-                    }
+                    
+                    <Button Variant="Variant.Outline" 
+                            Class="h-auto w-fit hover:text-primary"
+                            OnClick="@(_ => SyncPlaidTransactionsAsync())"
+                            State="@(IsSyncing ? ButtonState.Loading : null)">
+                        <LuRefreshCw class="size-4 mr-1.5"/> Sync Transactions
+                    </Button>
                 </div>
             </div>
             
             
-            <div class="w-full flex gap-10 flex-col mb-[10vh]">
+            <div class="w-full flex pt-6 gap-16 flex-col mb-[10vh]">
                 @RenderTopPanel
                 @RenderBottomPanel
             </div>
@@ -80,65 +69,96 @@
 }
 
 @* top panel *@
-@* line graph + sync panel *@
 @code {
     private RenderFragment RenderTopPanel => __builder =>
     {
-        <div class="grid grid-cols-[75%_25%] gap-4">
-            @RenderGraphPanel
-            @RenderSyncPanel
-        </div>
-    };
+        <div class="flex h-[475px]">
 
-    private RenderFragment RenderGraphPanel => __builder =>
-    {
-        <Card Class="p-0 w-full">
-            <div class="relative w-full h-full">
-                @* ── Balance chart ── *@
-                @if (IsInitialLoading)
-                {
-                    <p class="text-sm text-muted-foreground p-4">Loading account overview...</p>
-                }
-                else if (BalanceSeries.Count == 0)
-                {
-                    <p class="text-sm text-muted-foreground">No transactions to chart yet.</p>
-                }
-                else
-                {
-                    <div class=" p-4 flex items-cetner justify-between w-full">
-                        @* numeric info *@
-                        <div class="flex py-4">
-                            <div class="px-6 border-r border-border">
-                                <p class="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Current Balance</p>
-                                <p class="text-2xl font-bold tabular-nums font-mono">@(SelectedAccount?.CurrentBalance?.ToString("C") ?? "—")</p>
+            @* ── Side panel ── *@
+            <div class="w-fit flex flex-col justify-between">
+
+                @* Top *@
+                <div class="flex flex-col gap-2">
+                    @* acc info *@
+                    @if (SelectedAccount is not null)
+                    {
+                        var account = SelectedAccount;
+                        var balClass = SelectedAccount?.CurrentBalance >= 0
+                            ? "text-income"
+                            : SelectedAccount?.CurrentBalance < 0
+                                ? "text-expense"
+                                : "text-foreground";
+                            
+                        <div class="">
+                            <div class="flex justify-between">
+                                <span class="text-2xl font-bold">@(account.Name)</span>
+                                <span class="text-base font-bold @(balClass)">
+                                    @(SelectedAccount?.CurrentBalance?.ToString("C") ?? "—")
+                                </span>
                             </div>
-                            <div class="px-6 border-r border-border">
-                                <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Total Spending</p>
-                                <p class="text-xl font-bold text-expense tabular-nums font-mono">-$@TotalSpending.ToString("N2")</p>
-                            </div>
-                            <div class="px-6 border-r border-border">
-                                <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Total Income</p>
-                                <p class="text-xl font-bold text-income tabular-nums font-mono">+$@TotalIncome.ToString("N2")</p>
-                            </div>
-                            <div class="px-6 border-r border-border">
-                                <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Net Savings</p>
-                                <p class="text-xl font-bold tabular-nums font-mono @(NetSavings >= 0 ? "text-income" : "text-expense")">
-                                    @(NetSavings >= 0 ? "+" : "-")$@Math.Abs(NetSavings).ToString("N2")
-                                </p>
+
+                            <div class="flex flex-col">
+                                <span class="text-xs text-muted-foreground">
+                                    ••••@account.Mask
+                                </span>
+                                <span class="text-xs text-muted-foreground">
+                                    @account.Type@(account.Subtype != null ? $"/{account.Subtype}" : "")
+                                </span>
                             </div>
                         </div>
+                        
+                        <span class="text-[0.67rem] text-muted-foreground">
+                            @if (LastSyncInfo?.LastSyncedAt is { } syncedAt)
+                            {
+                                <span>Last synced: @syncedAt.ToLocalTime().ToString("MMM d, yyyy 'at' h:mm tt")</span>
+                            }
+                            else
+                            {
+                                <span>Never synced</span>
+                            }
+                        </span>
+                        
+                        <div class="my-4 h-[1px] w-full bg-border"></div>
+                    }
+                    
+                    @* Net value display — updated by JS on hover *@
+                    <div id="data">
+                        <div id="label" class="text-sm font-bold text-foreground mb-2">Net change</div>
+                        <div id="net-color" class="text-muted-foreground font-mono mb-2">
+                            <span id="value" class="text-3xl font-bold">$0</span>
+                            <span id="cents" class="text-2xl font-semibold align-super">.00</span>
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <div class="flex items-center text-[15px]">
+                                <div class="w-0.5 h-4 mr-2 bg-expense"></div>
+                                <span class="flex-1 text-muted-foreground">Money Out</span>
+                                <span id="out" class="text-expense font-mono">$0</span>
+                            </div>
+                            <div class="flex items-center text-[15px]">
+                                <div class="w-0.5 h-4 mr-2 bg-income"></div>
+                                <span class="flex-1 text-muted-foreground">Money In</span>
+                                <span id="in" class="text-income font-mono">$0</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                </div>
 
-                        @* controls *@
-                        <div class="flex flex-col items-end gap-2 w-[20rem]">
-                            @* Preset range buttons *@
-                            <div class="inline-flex rounded-full p-0.5 bg-muted border-0 overflow-hidden">
-                                @foreach (var preset in new[] { "1W", "1M", "3M", "6M", "YTD" })
+                @* Bottom *@
+                <div class="flex items-center justify-between gap-4">
+                    
+                    @* controls *@
+                    <div class="flex flex-col gap-3"> 
+                        <div class="w-95 flex justify-between gap-4 items-stretch">
+                            <div class="h-full inline-flex p-0.5 bg-muted border-0 overflow-hidden">
+                                @foreach (var preset in new[] { "1M", "3M", "6M", "YTD" })
                                 {
                                     <ToggleButton IsToggled="@(ActivePreset == preset)"
                                                   IsToggledChanged="@(_ => ApplyPreset(preset))"
                                                   VariantUntoggled="Variant.Ghost"
                                                   VariantToggled="Variant.Default"
-                                                  Class="rounded-full text-xs px-3">
+                                                  Size="Size.Sm"
+                                                  Class="h-auto text-xs px-2">
                                         @preset
                                     </ToggleButton>
                                 }
@@ -146,95 +166,35 @@
                             <DateRangePicker @bind-RangeStart="RangeStart"
                                              @bind-RangeEnd="RangeEnd"
                                              Clearable="false"
+                                             Size="DatePickerSize.Sm"
                                              MaxDate="@DateOnly.FromDateTime(DateTime.Today)"
-                                             Class="w-full"/>
+                                             Class="w-full h-auto"/>
                         </div>
                     </div>
-
-                    <div class="h-[450px] w-full">
-                        <LineChart Data="@FilteredBalanceSeries" Height="100%">
-                            <LineGrid Top="@(20)" Right="@(35)" Bottom="@(20)" Left="@(35)" ContainLabel="true"/>
-                            <LineXAxis DataKey="Label"/>
-                            <LineYAxis/>
-                            <LineTooltip/>
-                            <LineSeries DataKey="Balance" Name="Balance" Smooth="true"/>
-                        </LineChart>
-                    </div>
-                }
-            </div>
-        </Card>
-    };
-    
-    private RenderFragment RenderSyncPanel => __builder =>
-    {
-        <Card Class="flex flex-col gap-5 p-5">
-
-            @* ── Bank header ── *@
-            <div class="flex items-start justify-between">
-                <div class="flex items-center gap-3">
-                    <div class="size-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                        <LuLandmark class="size-5 text-primary" />
-                    </div>
-                    <div>
-                        <p class="text-sm font-semibold text-foreground leading-tight">@(LastSyncInfo?.InstitutionName ?? "—")</p>
-                        <p class="text-xs text-muted-foreground">@(SelectedAccount?.Type ?? "—")</p>
-                    </div>
                 </div>
-                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-400">
-                    <span class="size-1.5 rounded-full bg-emerald-400"></span>
-                    Connected
-                </span>
+                
             </div>
 
-            <p class="text-xs text-muted-foreground flex items-center gap-1.5 -mt-3">
-                <LuClock class="size-3.5 shrink-0" />
-                @if (LastSyncInfo?.LastSyncedAt is { } syncedAt)
+            @* ── Chart ── *@
+            <div class="flex w-full">
+                @if (IsInitialLoading)
                 {
-                    <span>Last synced: @syncedAt.ToLocalTime().ToString("MMM d, yyyy 'at' h:mm tt")</span>
+                    <p class="text-sm text-muted-foreground p-4">Loading account overview...</p>
+                }
+                else if (ChartLabels.Count == 0)
+                {
+                    <p class="text-sm text-muted-foreground p-4">No transactions to chart yet.</p>
                 }
                 else
                 {
-                    <span>Never synced</span>
+                    <CreditDebitChart Labels="ChartLabels"
+                                      Debit="ChartDebit"
+                                      Credit="ChartCredit"
+                                      Style="width: 100%; height: 100%;" />
                 }
-            </p>
-
-            <div class="h-px bg-border"></div>
-
-            @* ── Last fetch stats ── *@
-            @if (LastSyncInfo is not null)
-            {
-                <div>
-                    <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Last Fetch</p>
-                    <div class="grid grid-cols-2 gap-y-1.5 text-xs">
-                        <span class="text-muted-foreground">Total fetched</span>
-                        <span class="text-foreground font-medium text-right">@LastSyncInfo.TotalFetched</span>
-                        <span class="text-muted-foreground">Pages used</span>
-                        <span class="text-foreground font-medium text-right">@LastSyncInfo.PagesFetched</span>
-                        <span class="text-muted-foreground">Added</span>
-                        <span class="text-income font-medium text-right">+@LastSyncInfo.Added</span>
-                        <span class="text-muted-foreground">Modified</span>
-                        <span class="text-foreground font-medium text-right">@LastSyncInfo.Modified</span>
-                        <span class="text-muted-foreground">Removed</span>
-                        <span class="text-foreground font-medium text-right">@LastSyncInfo.Removed</span>
-                    </div>
-                </div>
-                <div class="h-px bg-border"></div>
-            }
-
-            <div class="mt-auto flex flex-col gap-3">
-                <div>
-                    <label class="block text-xs text-muted-foreground mb-1">Max Pages</label>
-                    <input type="number" min="1" max="100" @bind="MaxPages"
-                           class="@InputClass" />
-                    <p class="text-xs text-muted-foreground mt-1.5">* Plaid uses cursor-based pagination rather than date ranges — each page returns up to 100 transactions.</p>
-                </div>
-                <Button Variant="Variant.Default" Class="w-full" OnClick="@(_ => SyncPlaidTransactionsAsync())"
-                        State="@(IsSyncing ? (ButtonState?)ButtonState.Loading : null)">
-                    <LuRefreshCw class="size-4 mr-1.5" /> Sync Transactions
-                </Button>
             </div>
 
-        </Card>
+        </div>
     };
 }
 
@@ -413,8 +373,8 @@
                                             <RadioGroup Value="@(_filterType ?? "")" ValueChanged="@((string v) => OnTypeRadioChanged(string.IsNullOrEmpty(v) ? null : v))">
                                                 <div class="flex flex-col gap-2">
                                                     <Radio Value="">All</Radio>
-                                                    <Radio Value="Debit">Debit</Radio>
-                                                    <Radio Value="Credit">Credit</Radio>
+                                                    <Radio Value="Outflow">Money Out</Radio>
+                                                    <Radio Value="Inflow">Money In</Radio>
                                                 </div>
                                             </RadioGroup>
                                         </div>
@@ -526,20 +486,14 @@
                 }
                 @if (ColVisible("type"))
                 {
-                    <DataTableColumn T="Transaction" Title="TYPE" Field="@(t => t.Type)" Sortable="true">
+                    <DataTableColumn T="Transaction" Title="FLOW" Field="@(t => t.Amount)" Sortable="true">
                         <CellTemplate Context="t">
-                            @if (t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase))
-                            {
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400">
-                                    CREDIT
-                                </span>
+                            @{
+                                var isInflow = t.Amount < 0;
                             }
-                            else
-                            {
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-zinc-500/10 text-zinc-400">
-                                    DEBIT
-                                </span>
-                            }
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium @(isInflow ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400")">
+                                @(isInflow ? "INFLOW" : "OUTFLOW")
+                            </span>
                         </CellTemplate>
                     </DataTableColumn>
                 }
@@ -548,10 +502,11 @@
                     <DataTableColumn T="Transaction" Title="AMOUNT" Field="@(t => t.Amount)" SortKey="Amount" Sortable="true">
                         <CellTemplate Context="t">
                             @{
-                                var isCredit = t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase);
+                                var isInflow = t.Amount < 0;
+                                var amount = Math.Abs(t.Amount);
                             }
-                            <span class="text-sm font-semibold tabular-nums font-mono @(isCredit ? "text-income" : "text-expense")">
-                                @(isCredit ? "+" : "-")$@t.Amount.ToString("N2")
+                            <span class="text-sm font-semibold tabular-nums font-mono @(isInflow ? "text-income" : "text-expense")">
+                                @(isInflow ? "+" : "-")$@amount.ToString("N2")
                             </span>
                         </CellTemplate>
                     </DataTableColumn>
@@ -687,6 +642,9 @@
         </DataTable>
     };
 }
+
+
+
 
 
 

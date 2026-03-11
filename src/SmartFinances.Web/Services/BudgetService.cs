@@ -64,10 +64,10 @@ public class BudgetService(TransactionService transactionService)
     }
 
     private static bool IsBudgetDebit(Transaction t)
-        => string.Equals(t.Type, "debit", StringComparison.OrdinalIgnoreCase);
+        => t.Amount > 0;
 
     private static decimal GetSpendAmount(Transaction t)
-        => t.Amount < 0 ? -t.Amount : t.Amount;
+        => Math.Abs(t.Amount);
 
     private static string NormalizeCategory(string? category)
         => string.IsNullOrWhiteSpace(category) ? "Uncategorized" : category.Trim();

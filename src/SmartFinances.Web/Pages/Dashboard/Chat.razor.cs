@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using SmartFinances.Web.Components.Layout;
 
 namespace SmartFinances.Web.Pages.Dashboard;
 
@@ -22,9 +23,7 @@ public partial class Chat : ComponentBase
 
     // ── State ─────────────────────────────────────────────────────────────────
 
-    [CascadingParameter(Name = "RightCollapsed")] protected bool RightCollapsed { get; set; }
-
-    protected string DebugActiveTab { get; set; } = "info";
+    [CascadingParameter(Name = "DebugPanel")] protected DebugPanelContext DebugPanel { get; set; } = null!;
 
     protected List<Conversation> Conversations { get; set; } = [];
     protected string ActiveId { get; set; } = "";
@@ -34,6 +33,21 @@ public partial class Chat : ComponentBase
     protected Conversation? Active => Conversations.FirstOrDefault(c => c.Id == ActiveId);
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    protected override void OnParametersSet()
+    {
+        if (DebugPanel is null) return;
+
+        DebugPanel.InfoContent = RenderInfoContent;
+        DebugPanel.EventsContent = builder =>
+            builder.AddMarkupContent(0, "<p class=\"text-xs text-muted-foreground italic\">No events yet.</p>");
+        DebugPanel.ToolsContent = builder =>
+            builder.AddMarkupContent(0, "<p class=\"text-xs text-muted-foreground italic\">No tools registered.</p>");
+        DebugPanel.TracingContent = builder =>
+            builder.AddMarkupContent(0, "<p class=\"text-xs text-muted-foreground italic\">No traces recorded.</p>");
+
+        DebugPanel.NotifyChanged();
+    }
 
     protected override void OnInitialized()
     {

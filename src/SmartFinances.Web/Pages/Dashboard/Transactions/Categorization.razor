@@ -146,15 +146,15 @@
                                 <Accordion Type="@AccordionType.Single">
                                     @foreach (var tx in _selectedGroupTransactions)
                                     {
-                                        var isCredit = tx.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase);
+                                        var isInflow = tx.Amount < 0;
                                         <AccordionItem Value="@tx.Id.ToString()" Class="border-none border-b border-border last:border-0">
                                             <AccordionTrigger Class="px-3 py-2 text-xs hover:no-underline cursor-pointer" @onclick="@(async () => await InspectTransactionAsync(tx))">
                                                 <div class="text-left flex-1">
                                                     <p class="text-xs font-medium text-foreground">@tx.Date.ToString("MMM dd, yyyy")</p>
                                                     <p class="text-xs text-muted-foreground">@(string.IsNullOrEmpty(tx.Category) ? "no category" : tx.Category)</p>
                                                 </div>
-                                                <span class="text-xs font-semibold @(isCredit ? "text-income" : "text-expense")">
-                                                    @(isCredit ? "+" : "-")$@tx.Amount.ToString("N2")
+                                                <span class="text-xs font-semibold @(isInflow ? "text-income" : "text-expense")">
+                                                    @(isInflow ? "+" : "-")$@Math.Abs(tx.Amount).ToString("N2")
                                                 </span>
                                             </AccordionTrigger>
                                             <AccordionContent>

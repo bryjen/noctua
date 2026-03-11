@@ -28,8 +28,8 @@ function buildSeries(name, data, color, dashedColor) {
 
 function buildOption(state, animate) {
     const series = [];
-    if (state.debit)  series.push(buildSeries("Debit",  state.debit,  "#69926a", "rgba(127,209,163,0.4)"));
-    if (state.credit) series.push(buildSeries("Credit", state.credit, "#cd725c", "rgba(255,92,138,0.4)"));
+    if (state.credit)  series.push(buildSeries("Outflow",  state.credit,  "#cd725c", "rgba(255,92,138,0.4)"));
+    if (state.debit) series.push(buildSeries("Inflow", state.debit, "#69926a", "rgba(127,209,163,0.4)"));
 
     return {
         animation: animate,
@@ -77,9 +77,9 @@ export function init(chartEl, data) {
         const isHover = idx !== undefined;
         if (!isHover) idx = len - 1;
 
-        const debitVal  = state.debit  ? state.debit[idx]  : null;
-        const creditVal = state.credit ? state.credit[idx] : null;
-        const net = (debitVal ?? 0) - (creditVal ?? 0);
+        const inflowVal  = state.debit  ? state.debit[idx]  : null;
+        const outflowVal = state.credit ? state.credit[idx] : null;
+        const net = (inflowVal ?? 0) - (outflowVal ?? 0);
         const formatted = Math.abs(net).toLocaleString("en-US", { minimumFractionDigits: 2 });
         const parts = formatted.split('.');
 
@@ -96,13 +96,13 @@ export function init(chartEl, data) {
         if (centsEl) centsEl.innerText = "." + (parts[1] || "00");
 
         const inEl = document.getElementById("in");
-        if (inEl) inEl.innerText = debitVal != null
-            ? debitVal.toLocaleString("en-US", { style: "currency", currency: "USD" })
+        if (inEl) inEl.innerText = inflowVal != null
+            ? inflowVal.toLocaleString("en-US", { style: "currency", currency: "USD" })
             : "—";
 
         const outEl = document.getElementById("out");
-        if (outEl) outEl.innerText = creditVal != null
-            ? creditVal.toLocaleString("en-US", { style: "currency", currency: "USD" })
+        if (outEl) outEl.innerText = outflowVal != null
+            ? outflowVal.toLocaleString("en-US", { style: "currency", currency: "USD" })
             : "—";
     }
 
@@ -116,8 +116,8 @@ export function init(chartEl, data) {
             if (xIndex >= 0 && xIndex < state.labels.length) {
                 updatePanel(xIndex);
                 const seriesUpdate = [];
-                if (state.debit)  seriesUpdate.push({ name: "Debit",  markLine: { data: [{ yAxis: state.debit[xIndex]  }], animation: false } });
-                if (state.credit) seriesUpdate.push({ name: "Credit", markLine: { data: [{ yAxis: state.credit[xIndex] }], animation: false } });
+                if (state.credit)  seriesUpdate.push({ name: "Outflow",  markLine: { data: [{ yAxis: state.credit[xIndex]  }], animation: false } });
+                if (state.debit) seriesUpdate.push({ name: "Inflow", markLine: { data: [{ yAxis: state.debit[xIndex] }], animation: false } });
                 chart.setOption({ series: seriesUpdate });
             }
         }
@@ -126,8 +126,8 @@ export function init(chartEl, data) {
     chart.getZr().on('globalout', () => {
         updatePanel();
         const seriesClear = [];
-        if (state.debit)  seriesClear.push({ name: "Debit",  markLine: { data: [] } });
-        if (state.credit) seriesClear.push({ name: "Credit", markLine: { data: [] } });
+        if (state.credit)  seriesClear.push({ name: "Outflow",  markLine: { data: [] } });
+        if (state.debit) seriesClear.push({ name: "Inflow", markLine: { data: [] } });
         chart.setOption({ series: seriesClear });
     });
 

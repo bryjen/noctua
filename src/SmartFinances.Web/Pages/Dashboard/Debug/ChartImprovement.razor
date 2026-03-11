@@ -46,14 +46,14 @@
 
                     <div class="flex flex-col gap-2">
                         <div class="flex items-center text-[15px]">
-                            <div class="w-0.5 h-4 mr-2 bg-income"></div>
-                            <span class="flex-1 text-muted-foreground">Debit</span>
-                            <span id="in" class="text-income font-mono">$0</span>
+                            <div class="w-0.5 h-4 mr-2 bg-expense"></div>
+                            <span class="flex-1 text-muted-foreground">Outflow</span>
+                            <span id="out" class="text-expense font-mono">$0</span>
                         </div>
                         <div class="flex items-center text-[15px]">
-                            <div class="w-0.5 h-4 mr-2 bg-expense"></div>
-                            <span class="flex-1 text-muted-foreground">Credit</span>
-                            <span id="out" class="text-expense font-mono">$0</span>
+                            <div class="w-0.5 h-4 mr-2 bg-income"></div>
+                            <span class="flex-1 text-muted-foreground">Inflow</span>
+                            <span id="in" class="text-income font-mono">$0</span>
                         </div>
                     </div>
                 </div>
@@ -96,10 +96,10 @@
 
 <div class="flex flex-col gap-1.5 mt-1">
     <Checkbox Checked="_showDebit" CheckedChanged="@((bool v) => { _showDebit = v; })">
-        <span class="text-xs text-muted-foreground ml-2">Debit</span>
+        <span class="text-xs text-muted-foreground ml-2">Outflow</span>
     </Checkbox>
     <Checkbox Checked="_showCredit" CheckedChanged="@((bool v) => { _showCredit = v; })">
-        <span class="text-xs text-muted-foreground ml-2">Credit</span>
+        <span class="text-xs text-muted-foreground ml-2">Inflow</span>
     </Checkbox>
 </div>
 

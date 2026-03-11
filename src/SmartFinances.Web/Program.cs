@@ -55,7 +55,8 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     if (db.Database.IsNpgsql())
     {
-        db.Database.Migrate();
+        // fuck ai agents bro wtf is this shit
+        // db.Database.Migrate();
     }
     else
     {

@@ -47,6 +47,25 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
 
     protected const string LabelClass = "block text-sm font-medium text-foreground mb-1.5";
 
+    private const string AllAccountsKey = "all";
+    private const string AllOutflowKey = "all-outflow";
+    private const string AllInflowKey = "all-inflow";
+    private const string LegacyAllOutflowKey = "all-debit";
+    private const string LegacyAllInflowKey = "all-credit";
+
+    private enum AccountScopeKind
+    {
+        Account,
+        All,
+        AllOutflow,
+        AllInflow
+    }
+
+    private sealed record AccountScope(AccountScopeKind Kind, string? AccountId = null);
+
+    private AccountScope _scope = new(AccountScopeKind.All);
+
+
     // DataTable ref — used to reset to page 1 after search/sync/add
     private DataTable<Transaction> _tableRef = null!;
     private DataTable<DailyAggregate> _dailyTableRef = null!;
@@ -85,12 +104,34 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
         _ = RefreshRangeTotalsAsync();
     }
 
-    protected List<DailyPoint> BalanceSeries { get; set; } = [];
+    private List<DebitCreditDailyPoint> _debitCreditSeries = [];
 
-    protected List<DailyPoint> FilteredBalanceSeries =>
-        BalanceSeries
+    protected IReadOnlyList<string> ChartLabels { get; private set; } = [];
+    protected IReadOnlyList<double> ChartDebit  { get; private set; } = [];
+    protected IReadOnlyList<double> ChartCredit { get; private set; } = [];
+
+    private void RebuildChartSeries()
+    {
+        var filtered = _debitCreditSeries
             .Where(p => p.Date >= _rangeStart && p.Date <= _rangeEnd)
             .ToList();
+
+        ChartLabels = filtered.Select(p => p.Label).ToList();
+
+        var cumulDebit  = new List<double>(filtered.Count);
+        var cumulCredit = new List<double>(filtered.Count);
+        double runDebit = 0, runCredit = 0;
+        foreach (var p in filtered)
+        {
+            runDebit  += p.Inflow;
+            runCredit += p.Outflow;
+            cumulDebit.Add(runDebit);
+            cumulCredit.Add(runCredit);
+        }
+        ChartDebit  = cumulDebit;
+        ChartCredit = cumulCredit;
+    }
+
     protected List<DailyAggregate> DailyAggregates { get; set; } = [];
 
     protected decimal TotalSpending { get; set; }
@@ -104,7 +145,6 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
     protected bool IsSyncing { get; set; }
     protected List<LinkedAccountView> PlaidAccounts { get; set; } = [];
     protected PlaidSyncInfo? LastSyncInfo { get; set; }
-    protected int MaxPages { get; set; } = 5;
 
     // Account ID → display name lookup, built from PlaidAccounts
     private Dictionary<string, string> _accountById = [];
@@ -117,10 +157,17 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
         {
             if (_selectedAccountId == value) return;
             _selectedAccountId = value;
-            TransactionState.SelectedAccountId = value;
+
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                _scope = new AccountScope(AccountScopeKind.Account, value);
+                TransactionState.SelectedAccountId = ScopeSelectionKey;
+            }
+
             _ = OnAccountSelected(value);
         }
     }
+
 
     protected string ActiveTab
     {
@@ -173,7 +220,7 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
     private List<CategoryNode> _categoryTreeNodes = [];    // Hierarchical category tree
     private decimal? _filterAmountMin;
     private decimal? _filterAmountMax;
-    private string? _filterType;       // null = all, "Debit", "Credit"
+    private string? _filterType;       // null = all, "Outflow", "Inflow"
     private bool? _filterPending;
     private List<string> _filterChannels = [];
 
@@ -197,6 +244,88 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
         || _filterType != null
         || _filterPending.HasValue
         || _filterChannels.Count > 0;
+
+    private static AccountScope ParseScope(string? selectionKey)
+    {
+        if (string.IsNullOrWhiteSpace(selectionKey) || selectionKey == AllAccountsKey)
+            return new AccountScope(AccountScopeKind.All);
+        if (selectionKey == AllOutflowKey || selectionKey == LegacyAllOutflowKey)
+            return new AccountScope(AccountScopeKind.AllOutflow);
+        if (selectionKey == AllInflowKey || selectionKey == LegacyAllInflowKey)
+            return new AccountScope(AccountScopeKind.AllInflow);
+        return new AccountScope(AccountScopeKind.Account, selectionKey);
+    }
+
+
+    private static string ToSelectionKey(AccountScope scope)
+        => scope.Kind switch
+        {
+            AccountScopeKind.Account => scope.AccountId ?? AllAccountsKey,
+            AccountScopeKind.AllOutflow => AllOutflowKey,
+            AccountScopeKind.AllInflow => AllInflowKey,
+            _ => AllAccountsKey
+        };
+
+    private string ScopeSelectionKey => ToSelectionKey(_scope);
+
+    private string? ScopedAccountId => _scope.Kind == AccountScopeKind.Account ? _scope.AccountId : null;
+
+    private string? ScopedTypeFilter => _scope.Kind switch
+    {
+        AccountScopeKind.AllOutflow => "Outflow",
+        AccountScopeKind.AllInflow => "Inflow",
+        _ => null
+    };
+
+    private static bool IsInflow(Transaction transaction)
+        => transaction.Amount < 0;
+
+    private static bool IsOutflow(Transaction transaction)
+        => transaction.Amount > 0;
+
+    private IEnumerable<Transaction> ApplyScopeTypeFilter(IEnumerable<Transaction> transactions)
+    {
+        var typeFilter = ScopedTypeFilter;
+        if (typeFilter is null)
+            return transactions;
+
+        return typeFilter == "Inflow"
+            ? transactions.Where(IsInflow)
+            : transactions.Where(IsOutflow);
+    }
+
+    private static List<DebitCreditDailyPoint> BuildDebitCreditSeries(IEnumerable<Transaction> transactions)
+    {
+        return transactions
+            .GroupBy(t => t.Date.Date)
+            .OrderBy(g => g.Key)
+            .Select(g =>
+            {
+                var outflow = (double)g.Where(IsOutflow).Sum(t => t.Amount);
+                var inflow = (double)g.Where(IsInflow).Sum(t => -t.Amount);
+                return new DebitCreditDailyPoint(
+                    DateOnly.FromDateTime(g.Key),
+                    g.Key.ToString("MMM d"),
+                    outflow,
+                    inflow);
+            })
+            .ToList();
+    }
+
+    private static List<DailyAggregate> BuildDailyAggregates(IEnumerable<Transaction> transactions)
+    {
+        return transactions
+            .GroupBy(t => t.Date.Date)
+            .OrderByDescending(g => g.Key)
+            .Select(g =>
+            {
+                var inflows = g.Where(IsInflow).Sum(t => -t.Amount);
+                var outflows = g.Where(IsOutflow).Sum(t => t.Amount);
+                var net     = inflows - outflows;
+                return new DailyAggregate(g.Key, net, g.Last().Balance, g.Count());
+            })
+            .ToList();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -224,13 +353,28 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
             LastSyncInfo = await PlaidTransactionSyncService.GetLastSyncInfoAsync(userId);
         }
 
-        // Restore previous account selection when possible; fallback to first account.
-        var persistedAccountId = TransactionState.SelectedAccountId;
-        _selectedAccountId = !string.IsNullOrWhiteSpace(persistedAccountId)
-                             && PlaidAccounts.Any(a => a.PlaidAccountId == persistedAccountId)
-            ? persistedAccountId
-            : PlaidAccounts.FirstOrDefault()?.PlaidAccountId;
-        TransactionState.SelectedAccountId = _selectedAccountId;
+        // Restore previous selection when possible; fallback to first account.
+        var persistedSelection = TransactionState.SelectedAccountId;
+        _scope = ParseScope(persistedSelection);
+
+        if (string.IsNullOrWhiteSpace(persistedSelection))
+        {
+            var fallbackId = PlaidAccounts.FirstOrDefault()?.PlaidAccountId;
+            if (fallbackId is not null)
+                _scope = new AccountScope(AccountScopeKind.Account, fallbackId);
+        }
+        else if (_scope.Kind == AccountScopeKind.Account
+                 && !PlaidAccounts.Any(a => a.PlaidAccountId == _scope.AccountId))
+        {
+            var fallbackId = PlaidAccounts.FirstOrDefault()?.PlaidAccountId;
+            _scope = fallbackId is null
+                ? new AccountScope(AccountScopeKind.All)
+                : new AccountScope(AccountScopeKind.Account, fallbackId);
+        }
+
+        _selectedAccountId = _scope.Kind == AccountScopeKind.Account ? _scope.AccountId : null;
+        TransactionState.SelectedAccountId = ScopeSelectionKey;
+
 
         await RefreshSelectedAccountDataAsync();
         IsInitialLoading = false;
@@ -263,6 +407,15 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
     }
 
     // ── Account display ─────────────────────────────────────────────────────
+    private async Task OnAccountSelectedFromSheet(string? selectionKey)
+    {
+        _scope = ParseScope(selectionKey);
+        _selectedAccountId = _scope.Kind == AccountScopeKind.Account ? _scope.AccountId : null;
+        TransactionState.SelectedAccountId = ScopeSelectionKey;
+        await OnAccountSelected(_selectedAccountId);
+    }
+
+
     protected string ResolveAccountName(Transaction t)
     {
         if (string.IsNullOrEmpty(t.SubDescription))
@@ -355,7 +508,7 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
             DetailedCategories = _filterDetailedCategories,
             AmountMin = _filterAmountMin,
             AmountMax = _filterAmountMax,
-            Type = _filterType,
+            Type = ScopedTypeFilter ?? _filterType,
             Pending = _filterPending,
             Channels = _filterChannels
         };
@@ -480,13 +633,22 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
         try
         {
             var userId = await UserContext.GetCurrentUserIdAsync();
-            LastSyncInfo = await PlaidTransactionSyncService.SyncTransactionsAsync(userId, MaxPages);
+            LastSyncInfo = await PlaidTransactionSyncService.SyncTransactionsAsync(userId, trigger: "Manual");
             await RefreshPlaidAccountsAsync(userId);
 
             // Keep selection valid after sync
-            if (_selectedAccountId is null || !PlaidAccounts.Any(a => a.PlaidAccountId == _selectedAccountId))
-                _selectedAccountId = PlaidAccounts.FirstOrDefault()?.PlaidAccountId;
-            TransactionState.SelectedAccountId = _selectedAccountId;
+            if (_scope.Kind == AccountScopeKind.Account
+                && (string.IsNullOrWhiteSpace(_scope.AccountId)
+                    || !PlaidAccounts.Any(a => a.PlaidAccountId == _scope.AccountId)))
+            {
+                var fallbackId = PlaidAccounts.FirstOrDefault()?.PlaidAccountId;
+                _scope = fallbackId is null
+                    ? new AccountScope(AccountScopeKind.All)
+                    : new AccountScope(AccountScopeKind.Account, fallbackId);
+            }
+
+            _selectedAccountId = _scope.Kind == AccountScopeKind.Account ? _scope.AccountId : null;
+            TransactionState.SelectedAccountId = ScopeSelectionKey;
 
             await RefreshSelectedAccountDataAsync();
             await _tableRef.ResetAsync();
@@ -520,9 +682,16 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
 
     private async Task RefreshRangeTotalsAsync()
     {
-        var totals = await TransactionService.GetTotalsAsync(_selectedAccountId, _rangeStart, _rangeEnd);
+        var totals = await TransactionService.GetTotalsAsync(ScopedAccountId, _rangeStart, _rangeEnd);
         TotalSpending = totals.TotalSpending;
         TotalIncome = totals.TotalIncome;
+
+        if (ScopedTypeFilter == "Outflow")
+            TotalIncome = 0m;
+        else if (ScopedTypeFilter == "Inflow")
+            TotalSpending = 0m;
+
+        RebuildChartSeries();
         StateHasChanged();
     }
 
@@ -617,18 +786,39 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
 
     private async Task RefreshAccountViewAsync()
     {
-        if (_selectedAccountId is null)
+        if (_scope.Kind == AccountScopeKind.Account && string.IsNullOrWhiteSpace(_scope.AccountId))
         {
-            BalanceSeries = [];
+            _debitCreditSeries = [];
+            ChartLabels = [];
+            ChartDebit  = [];
+            ChartCredit = [];
             DailyAggregates = [];
             _allTransactions = [];
             _filteredTransactions = [];
             return;
         }
 
-        BalanceSeries = await TransactionOrchestrator.GetDailySeriesAsync(_selectedAccountId);
-        DailyAggregates = await TransactionOrchestrator.GetDailyAggregatesAsync(_selectedAccountId);
-        _allTransactions = await TransactionService.GetForAccountAsync(_selectedAccountId);
+        if (_scope.Kind == AccountScopeKind.Account)
+        {
+            var accountId = _scope.AccountId!;
+            _debitCreditSeries = await TransactionOrchestrator.GetDebitCreditSeriesAsync(accountId);
+            RebuildChartSeries();
+            DailyAggregates = await TransactionOrchestrator.GetDailyAggregatesAsync(accountId);
+            _allTransactions = await TransactionService.GetForAccountAsync(accountId);
+        }
+        else
+        {
+            var allTransactions = await TransactionService.GetAllOrderedAsync();
+            var scopedTransactions = ApplyScopeTypeFilter(allTransactions)
+                .OrderBy(t => t.Date)
+                .ThenBy(t => t.Id)
+                .ToList();
+
+            _debitCreditSeries = BuildDebitCreditSeries(scopedTransactions);
+            RebuildChartSeries();
+            DailyAggregates = BuildDailyAggregates(scopedTransactions);
+            _allTransactions = scopedTransactions;
+        }
 
         // Build category tree
         BuildCategoryTree();
@@ -678,6 +868,25 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
         };
 
         SheetService.Show<TransactionInspectorDialog>(parameters);
+        return Task.CompletedTask;
+    }
+
+    private Task OpenAppSourceSheetAsync()
+    {
+        var options = new SheetOptions
+        {
+            Side = SheetSide.Left,
+            Size = "36rem"
+        };
+        var parameters = new SheetParameters
+        {
+            { nameof(AppSourceSheet.Accounts), PlaidAccounts },
+            { nameof(AppSourceSheet.SelectedAccountId), ScopeSelectionKey },
+            { nameof(AppSourceSheet.SelectedAccountIdChanged), EventCallback.Factory.Create<string?>(this, OnAccountSelectedFromSheet) },
+            { nameof(SheetOptions), options }
+        };
+
+        SheetService.Show<AppSourceSheet>(parameters);
         return Task.CompletedTask;
     }
 

@@ -369,7 +369,7 @@ public partial class Budget : ComponentBase, IAsyncDisposable
     }
 
     private static bool IsBudgetDebit(Transaction t) =>
-        string.Equals(t.Type, "debit", StringComparison.OrdinalIgnoreCase);
+        t.Amount > 0;
 
     private static string NormalizeCategory(string? category) =>
         string.IsNullOrWhiteSpace(category) ? "Uncategorized" : category.Trim();

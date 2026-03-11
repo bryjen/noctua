@@ -117,12 +117,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<PlaidSyncRecord>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.PlaidItemId).IsRequired().HasMaxLength(256);
             entity.Property(e => e.SyncedAt)
                 .HasConversion(
                     v => v.Ticks,
                     v => new DateTimeOffset(v, TimeSpan.Zero));
             entity.HasIndex(e => e.PlaidItemFk);
-            entity.HasOne<PlaidItem>().WithMany().HasForeignKey(e => e.PlaidItemFk).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.PlaidItemId);
+            entity.HasOne(e => e.PlaidItem).WithMany().HasForeignKey(e => e.PlaidItemFk).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<DetachedPlaidItem>(entity =>

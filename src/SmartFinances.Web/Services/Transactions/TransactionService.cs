@@ -90,12 +90,12 @@ public class TransactionService(AppDbContext db)
             baseQuery = baseQuery.Where(t => DateOnly.FromDateTime(t.Date) <= to);
 
         var spending = await baseQuery
-            .Where(t => t.Type == "Debit" || t.Type == "debit")
-            .SumAsync(t => (decimal?)(t.Amount < 0 ? -t.Amount : t.Amount)) ?? 0m;
+            .Where(t => t.Amount > 0)
+            .SumAsync(t => (decimal?)t.Amount) ?? 0m;
 
         var income = await baseQuery
-            .Where(t => t.Type == "Credit" || t.Type == "credit")
-            .SumAsync(t => (decimal?)t.Amount) ?? 0m;
+            .Where(t => t.Amount < 0)
+            .SumAsync(t => (decimal?)-t.Amount) ?? 0m;
 
         return (spending, income);
     }

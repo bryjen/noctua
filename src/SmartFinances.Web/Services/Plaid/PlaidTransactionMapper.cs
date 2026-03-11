@@ -16,8 +16,7 @@ public sealed class PlaidTransactionMapper
     public PlaidTransactionWriteModel MapTransaction(PlaidTransaction transaction)
     {
         var amount = transaction.Amount ?? 0m;
-        var type = amount >= 0 ? "Debit" : "Credit";
-        amount = Math.Abs(amount);
+        var type = amount < 0 ? "Inflow" : "Outflow";
 
         var date = transaction.Date ?? DateOnly.MinValue;
         var dateTime = date.ToDateTime(TimeOnly.MinValue);

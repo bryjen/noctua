@@ -91,24 +91,21 @@
 
             <DataTableColumn T="Transaction" Title="AMOUNT" Field="@(t => t.Amount)">
                 <CellTemplate Context="t">
-                    @{
-                        var isCredit = t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase);
-                    }
-                    <span class="text-sm font-semibold @(isCredit ? "text-emerald-400" : "text-red-400")">
-                        @(isCredit ? "+" : "-")@t.Amount.ToString("C")
+                    <span class="text-sm font-semibold @(t.Amount < 0 ? "text-emerald-400" : "text-red-400")">
+                        @(t.Amount < 0 ? "+" : "-")@Math.Abs(t.Amount).ToString("C")
                     </span>
                 </CellTemplate>
             </DataTableColumn>
 
-            <DataTableColumn T="Transaction" Title="TYPE" Field="@(t => t.Type)">
+            <DataTableColumn T="Transaction" Title="FLOW" Field="@(t => t.Amount)">
                 <CellTemplate Context="t">
-                    @if (t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase))
+                    @if (t.Amount < 0)
                     {
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400">CREDIT</span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400">INFLOW</span>
                     }
                     else
                     {
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-zinc-500/10 text-zinc-400">DEBIT</span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-zinc-500/10 text-zinc-400">OUTFLOW</span>
                     }
                 </CellTemplate>
             </DataTableColumn>

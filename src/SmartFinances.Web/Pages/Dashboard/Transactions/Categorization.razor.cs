@@ -174,7 +174,7 @@ public partial class Categorization : ComponentBase
                 Description = g.Key.Description,
                 Merchant = g.Key.Merchant,
                 Count = g.Count(),
-                TotalAmount = g.Sum(t => t.Type.Equals("Credit", StringComparison.OrdinalIgnoreCase) ? t.Amount : -t.Amount),
+                TotalAmount = g.Sum(t => t.Amount),
                 Transactions = g.ToList()
             })
             .OrderByDescending(g => g.Count)
