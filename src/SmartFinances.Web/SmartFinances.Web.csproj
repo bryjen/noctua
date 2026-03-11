@@ -54,6 +54,10 @@
     <ItemGroup>
       <ProjectReference Include="..\ShadcnBlazor\src\ShadcnBlazor\ShadcnBlazor.csproj" />
     </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="Components\Charts\CreditDebitChart\" />
+    </ItemGroup>
 </Project>
 
 
