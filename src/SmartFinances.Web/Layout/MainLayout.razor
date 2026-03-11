@@ -12,9 +12,11 @@
     <Header Collapsed="@Layout.LeftCollapsed" ToggleNav="@ToggleNav" />
 
     <main class="z-1 transition-all duration-300 ease-in-out pt-12" 
-          style="scrollbar-gutter: stable; margin-left: @(Layout.LeftCollapsed ? "var(--nav-collapsed)" : "var(--nav-expanded)")">
+          style="margin-left: @(Layout.LeftCollapsed ? "var(--nav-collapsed)" : "var(--nav-expanded)")">
         @Body
     </main>
+
+    <AiChatWidget />
 </div>
 
 @code {

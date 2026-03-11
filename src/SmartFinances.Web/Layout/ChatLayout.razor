@@ -2,12 +2,7 @@
 @using SmartFinances.Web.Models.State
 @inherits LayoutComponentBase
 @implements IDisposable
-
-<style>
-    html {
-        scrollbar-gutter: auto !important;
-    }
-</style>
+@inject IJSRuntime JS
 
 
 <div class="relative scrollbar-hide">
@@ -21,7 +16,7 @@
         <DebugPanel Collapsed="@Layout.RightCollapsed"
                     ActiveTab="@DebugPanel.ActiveTab"
                     ActiveTabChanged="@OnDebugTabChanged">
-            <InfoContent>@DebugPanel.InfoContent</InfoContent>
+            <ChatsContent>@DebugPanel.ChatsContent</ChatsContent>
             <EventsContent>@DebugPanel.EventsContent</EventsContent>
             <ToolsContent>@DebugPanel.ToolsContent</ToolsContent>
             <TracingContent>@DebugPanel.TracingContent</TracingContent>
@@ -48,6 +43,12 @@
         $"margin-left: {(Layout.LeftCollapsed ? "var(--nav-collapsed)" : "var(--nav-expanded)")}; " +
         $"margin-right: {(Layout.RightCollapsed ? "var(--debug-offset-collapsed)" : "var(--debug-offset-expanded)")};";
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await JS.InvokeVoidAsync("document.documentElement.classList.add", "no-scrollbar-gutter");
+    }
+
     protected override void OnInitialized()
     {
         Layout.OnChange += OnLayoutChange;
@@ -61,6 +62,7 @@
     {
         Layout.OnChange -= OnLayoutChange;
         DebugPanel.Changed -= StateHasChanged;
+        JS.InvokeVoidAsync("document.documentElement.classList.remove", "no-scrollbar-gutter");
     }
 
     private void OnLayoutChange()

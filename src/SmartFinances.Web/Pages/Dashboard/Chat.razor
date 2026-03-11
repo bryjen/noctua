@@ -1,203 +1,65 @@
 @page "/dashboard/chat"
+@page "/dashboard/chat/{SessionId}"
 @layout ChatLayout
 @using SmartFinances.Web.Components.Layout
 @using ShadcnBlazor.Components.Button
 @using ShadcnBlazor.Components.Shared.Models.Enums
+@using SmartFinances.Web.Components.Ai
+@using SmartFinances.Web.Models.EfCore.Ai
 
 <PageTitle>Chat – SmartFinances</PageTitle>
 
-@RenderChatPanel
+<div class="flex-1 flex flex-col min-w-0 bg-background h-full">
+    <div class="flex items-center gap-3 px-6 py-3 border-b border-border shrink-0">
+        <div class="flex items-center justify-center size-8 rounded-full bg-primary text-primary-foreground shrink-0">
+            <LineChartIcon Size="16" />
+        </div>
+        <div>
+            <p class="text-sm font-semibold text-foreground">@(string.IsNullOrEmpty(SessionId) ? "New Conversation" : $"Chat {Truncate(SessionId, 8)}")</p>
+            <p class="text-xs text-muted-foreground">SmartFinances AI</p>
+        </div>
+    </div>
+    <AiChatView Class="flex-1" SessionId="@SessionId" />
+</div>
 
 @code {
 
-    // ── Chat panel ────────────────────────────────────────────────────────────
+    // ── Debug panel — chats tab content ───────────────────────────────────────
 
-    private RenderFragment RenderChatPanel => __builder =>
+    private RenderFragment RenderChatsContent => __builder =>
     {
-        <div class="flex-1 flex flex-col min-w-0 bg-background">
-            @RenderChatHeader
-            @RenderMessages
-            @RenderInput
-        </div>
-    };
-
-    // ── Chat header ───────────────────────────────────────────────────────────
-
-    private RenderFragment RenderChatHeader => __builder =>
-    {
-        <div class="flex items-center gap-3 px-6 py-3 border-b border-border shrink-0">
-            <div class="flex items-center justify-center size-8 rounded-full bg-primary/10">
-                <LuBot class="size-4 text-primary" />
+        <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between pb-2 mb-2 border-b border-border">
+                <span class="text-sm font-semibold text-foreground">Active Sessions</span>
+                <Button Variant="Variant.Outline" Size="Size.Sm" Class="h-7 text-xs px-2" OnClick="@StartNewConversation">
+                    <LuPlus class="size-3 mr-1" /> New
+                </Button>
             </div>
-            <div>
-                <p class="text-sm font-semibold text-foreground">@(Active?.Title ?? "New Conversation")</p>
-                <p class="text-xs text-muted-foreground">SmartFinances AI</p>
-            </div>
-        </div>
-    };
 
-    // ── Messages ──────────────────────────────────────────────────────────────
-
-    private RenderFragment RenderMessages => __builder =>
-    {
-        <div id="chat-messages" class="flex-1 overflow-y-auto px-6 py-4 flex flex-col gap-4">
-            @if (Active is null || !Active.Messages.Any())
+            @if (!Sessions.Any())
             {
-                <div class="flex-1 flex flex-col items-center justify-center text-muted-foreground gap-3">
-                    <LuBot class="size-10 opacity-30" />
-                    <p class="text-sm">Ask me anything about your finances.</p>
-                </div>
+                <p class="text-xs text-muted-foreground italic text-center py-4">No recent chats found.</p>
             }
             else
             {
-                @foreach (var msg in Active.Messages)
-                {
-                    var m = msg;
-                    <div class="flex @(m.IsUser ? "justify-end" : "justify-start")">
-                        @if (!m.IsUser)
-                        {
-                            <div class="flex items-end gap-2 max-w-[70%]">
-                                <div class="flex items-center justify-center size-7 rounded-full bg-primary/10 shrink-0 mb-0.5">
-                                    <LuBot class="size-3.5 text-primary" />
-                                </div>
-                                <div>
-                                    <div class="bg-card border border-border rounded-2xl rounded-bl-sm px-4 py-2.5 text-sm text-foreground leading-relaxed">
-                                        @m.Content
-                                    </div>
-                                    <p class="text-[0.65rem] text-muted-foreground mt-1 ml-1">@m.Timestamp.ToString("h:mm tt")</p>
-                                </div>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="flex items-end gap-2 max-w-[70%]">
-                                <div>
-                                    <div class="bg-primary text-primary-foreground rounded-2xl rounded-br-sm px-4 py-2.5 text-sm leading-relaxed">
-                                        @m.Content
-                                    </div>
-                                    <p class="text-[0.65rem] text-muted-foreground mt-1 text-right mr-1">@m.Timestamp.ToString("h:mm tt")</p>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-
-                @if (IsTyping)
-                {
-                    <div class="flex justify-start">
-                        <div class="flex items-end gap-2">
-                            <div class="flex items-center justify-center size-7 rounded-full bg-primary/10 shrink-0">
-                                <LuBot class="size-3.5 text-primary" />
-                            </div>
-                            <div class="bg-card border border-border rounded-2xl rounded-bl-sm px-4 py-3">
-                                <div class="flex items-center gap-1">
-                                    <span class="size-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:0ms]"></span>
-                                    <span class="size-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:150ms]"></span>
-                                    <span class="size-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:300ms]"></span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                }
-            }
-        </div>
-    };
-
-    // ── Input bar ─────────────────────────────────────────────────────────────
-
-    private RenderFragment RenderInput => __builder =>
-    {
-        <div class="px-6 py-4 border-t border-border shrink-0">
-            <div class="flex items-end gap-3 bg-card border border-border rounded-xl px-4 py-3">
-                <textarea
-                    class="flex-1 resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none min-h-[24px] max-h-32"
-                    placeholder="Ask about your finances…"
-                    rows="1"
-                    value="@InputText"
-                    @oninput="e => InputText = e.Value?.ToString() ?? string.Empty"
-                    @onkeydown="HandleKeyDown" />
-                <Button Variant="Variant.Default" Size="Size.Sm" Class="size-8 p-0 shrink-0"
-                        @onclick="SendMessage"
-                        disabled="@(string.IsNullOrWhiteSpace(InputText) || IsTyping)">
-                    <LuSendHorizontal class="size-4" />
-                </Button>
-            </div>
-            <p class="text-[0.65rem] text-muted-foreground text-center mt-2">Enter to send · Shift+Enter for new line</p>
-        </div>
-    };
-
-    // ── Debug panel — info tab content ───────────────────────────────────────
-
-    private RenderFragment RenderInfoContent => __builder =>
-    {
-        <div class="flex flex-col gap-4">
-
-            @* ── Conversation ── *@
-            <div class="flex flex-col gap-1.5">
-                <p class="text-[0.6rem] font-semibold text-muted-foreground uppercase tracking-widest">Conversation</p>
-                @RenderDebugRow("Title",    Active?.Title ?? "—")
-                @RenderDebugRow("ID",       Active is null ? "—" : Truncate(Active.Id, 16))
-                @RenderDebugRow("Messages", Active?.Messages.Count.ToString() ?? "0")
-            </div>
-
-            <div class="h-px bg-border" />
-
-            @* ── Runtime state ── *@
-            <div class="flex flex-col gap-1.5">
-                <p class="text-[0.6rem] font-semibold text-muted-foreground uppercase tracking-widest">State</p>
-                @RenderDebugBool("Is Typing",     IsTyping)
-                @RenderDebugRow("Input Length",   InputText.Length.ToString())
-                @RenderDebugRow("Response Index", _responseIndex.ToString())
-                @RenderDebugRow("Conversations",  Conversations.Count.ToString())
-            </div>
-
-            <div class="h-px bg-border" />
-
-            @* ── Recent messages ── *@
-            <div class="flex flex-col gap-2">
-                <p class="text-[0.6rem] font-semibold text-muted-foreground uppercase tracking-widest">Recent Messages</p>
-                @if (Active is null || !Active.Messages.Any())
-                {
-                    <p class="text-xs text-muted-foreground italic">No messages</p>
-                }
-                else
-                {
-                    @foreach (var m in Active.Messages.TakeLast(4).Reverse())
+                <div class="flex flex-col gap-2 overflow-y-auto">
+                    @foreach (var session in Sessions)
                     {
-                        var msg = m;
-                        <div class="rounded-md bg-muted/50 px-2 py-1.5">
-                            <div class="flex items-center gap-1.5 mb-0.5">
-                                <span class="text-[0.6rem] font-medium @(msg.IsUser ? "text-primary" : "text-emerald-400")">
-                                    @(msg.IsUser ? "USER" : "AI")
+                        var isActive = session.Id == SessionId;
+                        <div class="group relative flex flex-col gap-1 p-3 rounded-md cursor-pointer transition-colors border @(isActive ? "bg-primary/5 border-primary" : "bg-card border-border hover:bg-muted/50")"
+                             @onclick="() => NavigateToSession(session.Id)">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-foreground">
+                                    Chat @Truncate(session.Id, 8)
                                 </span>
-                                <span class="text-[0.6rem] text-muted-foreground">@msg.Timestamp.ToString("h:mm tt")</span>
+                                <span class="text-[0.65rem] text-muted-foreground">
+                                    @session.UpdatedAt.ToString("MMM d, h:mm tt")
+                                </span>
                             </div>
-                            <p class="text-[0.65rem] text-foreground leading-snug">@Truncate(msg.Content, 52)</p>
                         </div>
                     }
-                }
-            </div>
-
-        </div>
-    };
-
-    // ── Debug row helpers ─────────────────────────────────────────────────────
-
-    private static RenderFragment RenderDebugRow(string label, string value) => __builder =>
-    {
-        <div class="flex items-start justify-between gap-2">
-            <span class="text-xs text-muted-foreground shrink-0">@label</span>
-            <span class="text-xs text-foreground text-right font-mono break-all">@value</span>
-        </div>
-    };
-
-    private static RenderFragment RenderDebugBool(string label, bool value) => __builder =>
-    {
-        <div class="flex items-center justify-between gap-2">
-            <span class="text-xs text-muted-foreground">@label</span>
-            <span class="text-xs font-mono font-medium @(value ? "text-emerald-400" : "text-muted-foreground")">
-                @value.ToString().ToLower()
-            </span>
+                </div>
+            }
         </div>
     };
 }

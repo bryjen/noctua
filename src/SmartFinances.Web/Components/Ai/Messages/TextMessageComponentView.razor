@@ -1,0 +1,28 @@
+@using Markdig
+@using SmartFinances.Web.Models.Ai
+@inject IJSRuntime JSRuntime
+
+<div class="markdown-content text-xs">
+    @((MarkupString)_html)
+</div>
+
+@code {
+    [Parameter] public required TextMessageComponent Component { get; set; }
+
+    private string _html = string.Empty;
+    private string _lastContent = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        _html = Markdown.ToHtml(Component.Content ?? string.Empty);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Component.Content == _lastContent)
+            return;
+
+        _lastContent = Component.Content ?? string.Empty;
+        await JSRuntime.InvokeVoidAsync("shadcnMarkdownHighlight.highlightAll");
+    }
+}

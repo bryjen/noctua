@@ -5,9 +5,9 @@ namespace SmartFinances.Web.Components.Layout;
 public sealed class DebugPanelContext
 {
     public bool Collapsed { get; set; } = true;
-    public string ActiveTab { get; set; } = "info";
+    public string ActiveTab { get; set; } = "chats";
 
-    public RenderFragment? InfoContent { get; set; }
+    public RenderFragment? ChatsContent { get; set; }
     public RenderFragment? EventsContent { get; set; }
     public RenderFragment? ToolsContent { get; set; }
     public RenderFragment? TracingContent { get; set; }

@@ -30,6 +30,7 @@ builder.Services.Configure<AuthModeOptions>(builder.Configuration.GetSection(Aut
 builder.Services.Configure<PlaidSyncOptions>(builder.Configuration.GetSection(PlaidSyncOptions.SectionName));
 builder.Services.ConfigureDatabase(builder.Configuration);
 builder.Services.ConfigureCookieAuthentication(builder.Configuration, builder.Environment);
+builder.Services.ConfigureCoreAiAgents(builder.Configuration);
 builder.Services.ConfigureRequestLocalization(englishCulture);
 
 builder.Services.AddPlaid(builder.Configuration);

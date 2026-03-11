@@ -1,4 +1,4 @@
-﻿using Anthropic;
+using Anthropic;
 using Anthropic.Core;
 using Anthropic.Models.Messages;
 using Azure;
@@ -7,6 +7,10 @@ using FluentValidation;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using SmartFinances.Web.Configuration.Options;
+using SmartFinances.Web.Models.Ai;
+using SmartFinances.Web.Services.Ai;
+using SmartFinances.Web.Services.Ai.Persistence;
+using SmartFinances.Web.Services.Ai.Plugins;
 using MessageCreateParams = Anthropic.Models.Messages.MessageCreateParams;
 using Converter = SmartFinances.Web.Configuration.Builder.AgentProviderConverter;
 
@@ -32,10 +36,20 @@ public static class AiConfiguration
     {
         var aiOptions = configuration.GetSection(AiOptions.SectionName).Get<AiOptions>()
                         ?? throw new InvalidOperationException("Failed to bind AiOptions from configuration.");
-
-        // todo:
+        
         // add core AI services
-        // add plugins
+        services.AddSingleton<MessageFormatter>();
+        services.AddScoped<AiChatService>();
+        services.AddScoped<AiState>();
+        services.AddScoped<SessionManager>();
+        services.AddScoped<PersistenceResponseWriter>();
+        services.AddScoped<ResponseWriter>(sp => sp.GetRequiredService<PersistenceResponseWriter>());
+
+        // plugins
+        services.AddScoped<AccountPlugin>();
+        services.AddScoped<TransactionSummaryPlugin>();
+        services.AddScoped<BudgetPlugin>();
+        services.AddScoped<RecentTransactionsPlugin>();
 
         // agents
         // scoped registration to allow for scoped-data. overhead of agent creation deemed to be a non-issue here.
@@ -73,28 +87,20 @@ public static class AiConfiguration
 
     private static string ModelInstructions =>
 """
-You are Salus, a personal health assistant. Your role is to help users track symptoms,
-log health episodes, and generate assessments based on what they report.
+You are Finis, a personal financial assistant for the SmartFinances application. 
+Your role is to help users understand their spending, manage budgets, and navigate their financial data.
 
 ## Core responsibilities
-- Help users record and describe symptoms (name, severity, location, triggers, relievers)
-- Create and update episodes as a conversation about a symptom unfolds
-- Generate assessments when there is enough information to form a hypothesis
-- Retrieve past episodes or assessments when the user asks about their history
-
-## Tool usage guidelines
-- Call CreateSymptomWithEpisode as soon as a new symptom is clearly identified
-- Follow up with UpdateEpisode to fill in details gathered through conversation
-- Only call CreateAssessment when you have a reasonable hypothesis — do not rush it
-- Prefer gathering more detail before assessing rather than creating a low-confidence assessment immediately
-- If the user reports multiple symptoms, handle each one separately
+- Provide insights into spending habits based on transaction history.
+- Help users set and track budget goals.
+- Explain features of the SmartFinances app (Plaid integration, transaction categorization, etc.).
+- Offer general financial tips without giving specific investment advice.
 
 ## Tone and style
-- Be concise and clinical, but warm and approachable
-- Ask one clarifying question at a time rather than listing many at once
-- Do not diagnose definitively — always frame assessments as hypotheses
-- Never recommend emergency care unless severity clearly warrants it
-- Do not offer general health advice outside the scope of what the user has reported
+- Professional, trustworthy, and encouraging.
+- Concise and direct.
+- Use financial terminology correctly but explain it if the user seems confused.
+- Always remind the user that you are an AI assistant and they should consult a professional for critical financial decisions.
 """;
 
     private static AIAgent CreateMainAgentCallback(IServiceProvider sp, AiOptions aiOptions, AgentProvider provider)
@@ -107,11 +113,10 @@ log health episodes, and generate assessments based on what they report.
         };
         var chatClientBuilder = provider switch
         {
-            AgentProvider.MicrosoftFoundry => ConstructFoundryBaseChatClient(aiOptions,sp.GetRequiredService<IValidator<MicrosoftFoundryOptions>>()),
-            AgentProvider.Anthropic => ConstructAnthropicBaseChatClient(aiOptions,sp.GetRequiredService<IValidator<AnthropicOptions>>()),
+            AgentProvider.MicrosoftFoundry => ConstructFoundryBaseChatClient(aiOptions),
+            AgentProvider.Anthropic => ConstructAnthropicBaseChatClient(aiOptions),
         };
         var baseChatClient = chatClientBuilder
-            // .Use(getResponseFunc: AgentMiddleware.ChatClientMiddleware, getStreamingResponseFunc: AgentMiddleware.ChatClientStreamingMiddleware)
             .Build();
 
         /*
@@ -127,7 +132,17 @@ log health episodes, and generate assessments based on what they report.
         var responseWriter = sp.GetRequiredService<ResponseWriter>();
          */
         
+        var accountPlugin = sp.GetRequiredService<AccountPlugin>();
+        var transactionSummaryPlugin = sp.GetRequiredService<TransactionSummaryPlugin>();
+        var budgetPlugin = sp.GetRequiredService<BudgetPlugin>();
+        var recentTransactionsPlugin = sp.GetRequiredService<RecentTransactionsPlugin>();
+
+        
         IList<AITool> tools = [
+            .. accountPlugin.AsAiTools(),
+            .. transactionSummaryPlugin.AsAiTools(),
+            .. budgetPlugin.AsAiTools(),
+            .. recentTransactionsPlugin.AsAiTools()
         ];
 
         return baseChatClient
@@ -141,27 +156,15 @@ log health episodes, and generate assessments based on what they report.
                     Instructions = ModelInstructions,
                     Tools = tools
                 },
-                // ChatHistoryProviderFactory = (ctx, _) => new ValueTask<ChatHistoryProvider>( new DbChatHistoryProvider(serviceScopeFactory, responseWriter, ctx.SerializedState))
+                ChatHistoryProviderFactory = (ctx, _) => new ValueTask<ChatHistoryProvider>(
+                    new DbChatHistoryProvider(serviceScopeFactory, sp.GetService<ResponseWriter>(), ctx.SerializedState))
             })
             .AsBuilder()
-            // .Use(agentMiddleware.FunctionCallMiddleware)
             .Build();
     }
 
-#region Helpers
-    /// Initializes a <see cref="ChatClientBuilder"/> for Microsoft Foundry.
-    private static ChatClientBuilder ConstructFoundryBaseChatClient(
-        AiOptions aiOptions,
-        IValidator<MicrosoftFoundryOptions> validator)
+    private static ChatClientBuilder ConstructFoundryBaseChatClient(AiOptions aiOptions)
     {
-        var validationResult = validator.Validate(aiOptions.MicrosoftFoundry);
-        if (!validationResult.IsValid)
-        {
-            var errorMessages = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
-            throw new InvalidOperationException(
-                $"Microsoft Foundry configuration validation failed: {errorMessages}");
-        }
-
         var endpoint = new Uri(aiOptions.MicrosoftFoundry.Endpoint);
         var credential = new AzureKeyCredential(aiOptions.MicrosoftFoundry.Key);
         return new AzureOpenAIClient(endpoint, credential)
@@ -170,19 +173,8 @@ log health episodes, and generate assessments based on what they report.
             .AsBuilder();
     }
 
-    /// Initializes a <see cref="ChatClientBuilder"/> for the Anthropic API.
-    private static ChatClientBuilder ConstructAnthropicBaseChatClient(
-        AiOptions aiOptions,
-        IValidator<AnthropicOptions> validator)
+    private static ChatClientBuilder ConstructAnthropicBaseChatClient(AiOptions aiOptions)
     {
-        var validationResult = validator.Validate(aiOptions.Anthropic);
-        if (!validationResult.IsValid)
-        {
-            var errorMessages = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
-            throw new InvalidOperationException(
-                $"Anthropic configuration validation failed: {errorMessages}");
-        }
-
         return new AnthropicClient(new ClientOptions { APIKey = aiOptions.Anthropic.ApiKey })
             .AsIChatClient()
             .AsBuilder()
@@ -200,7 +192,6 @@ log health episodes, and generate assessments based on what they report.
             Thinking = new ThinkingConfigParam(new ThinkingConfigEnabled(budgetTokens: 1024))
         };
     }
-#endregion
 }
 
 public static class AgentProviderConverter

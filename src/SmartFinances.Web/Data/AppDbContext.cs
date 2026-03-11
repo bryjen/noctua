@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using SmartFinances.Web.Models;
 using SmartFinances.Web.Models.Plaid;
 using SmartFinances.Web.Models.User;
+using SmartFinances.Web.Models.EfCore.Ai;
 
 namespace SmartFinances.Web.Data;
 
@@ -17,6 +18,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PlaidAccount> PlaidAccounts => Set<PlaidAccount>();
     public DbSet<PlaidSyncRecord> PlaidSyncRecords => Set<PlaidSyncRecord>();
     public DbSet<DetachedPlaidItem> DetachedPlaidItems => Set<DetachedPlaidItem>();
+    
+    // AI Persistence
+    public DbSet<SessionEntity> Sessions => Set<SessionEntity>();
+    public DbSet<ChatMessageEntity> ChatMessages => Set<ChatMessageEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -135,6 +140,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.InstitutionName).HasMaxLength(256);
             entity.HasIndex(e => e.UserId);
             entity.HasIndex(e => e.PlaidItemId).IsUnique();
+        });
+
+        // AI Persistence Mappings
+        modelBuilder.Entity<SessionEntity>(entity =>
+        {
+            entity.ToTable("Sessions");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasMaxLength(64);
+            entity.Property(e => e.SerializedState).IsRequired();
+            entity.HasIndex(e => e.UserId);
+        });
+
+        modelBuilder.Entity<ChatMessageEntity>(entity =>
+        {
+            entity.ToTable("ChatMessages");
+            entity.HasKey(e => e.Key);
+            entity.Property(e => e.Key).HasMaxLength(256);
+            entity.Property(e => e.SessionId).HasMaxLength(256);
+            entity.HasIndex(e => e.SessionId);
         });
 
         // Npgsql requires DateTime values to have an explicit Kind. Treat all
