@@ -11,9 +11,9 @@ namespace SmartFinances.Web.Services.Plaid;
 public sealed class PlaidTransactionMapper
 {
     /// <summary>
-    /// Converts a Plaid "added" transaction event into a write-ready model for INSERT OR IGNORE.
+    /// Converts a Plaid transaction payload into a write-ready model for insert/update.
     /// </summary>
-    public PlaidTransactionWriteModel MapAddedTransaction(PlaidTransaction transaction)
+    public PlaidTransactionWriteModel MapTransaction(PlaidTransaction transaction)
     {
         var amount = transaction.Amount ?? 0m;
         var type = amount >= 0 ? "Debit" : "Credit";
@@ -67,6 +67,11 @@ public sealed class PlaidTransactionMapper
             transaction.Website,
             transaction.Name);
     }
+
+    /// <summary>
+    /// Backward-compatible alias for transaction mapping.
+    /// </summary>
+    public PlaidTransactionWriteModel MapAddedTransaction(PlaidTransaction transaction) => MapTransaction(transaction);
 
     private static string ToTitleCase(string value)
     {

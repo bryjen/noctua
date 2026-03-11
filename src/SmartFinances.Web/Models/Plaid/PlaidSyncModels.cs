@@ -20,12 +20,17 @@ public sealed record PlaidSyncInfo(
 public sealed class LinkedAccountView
 {
     public int Id { get; set; }
+    public int PlaidItemFk { get; set; }
+    public string? InstitutionName { get; set; }
     public required string PlaidAccountId { get; set; }
     public required string Name { get; set; }
     public string? OfficialName { get; set; }
     public string? Mask { get; set; }
     public required string Type { get; set; }
     public string? Subtype { get; set; }
+    public AccountType AccountType { get; set; }
+    public AccountSubtype AccountSubtype { get; set; }
+    public NetClassification Classification { get; set; }
     public decimal? CurrentBalance { get; set; }
     public decimal? AvailableBalance { get; set; }
     public string? Currency { get; set; }

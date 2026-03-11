@@ -1,5 +1,9 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using ShadcnBlazor.Components.Sheet.Models;
+using ShadcnBlazor.Components.Sheet.Services;
+using SmartFinances.Web.Components;
+using SmartFinances.Web.Models;
 using SmartFinances.Web.Models.Plaid;
 using SmartFinances.Web.Services.User.Context;
 using SmartFinances.Web.Services.Plaid;
@@ -11,6 +15,8 @@ public partial class Accounts : ComponentBase, IAsyncDisposable
     [Inject] private IUserContext UserContext { get; set; } = null!;
     [Inject] private PlaidAccountService PlaidAccountService { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
+    [Inject] private NavigationManager NavigationManager { get; set; } = null!;
+    [Inject] private ISheetService SheetService { get; set; } = null!;
 
     private IJSObjectReference? _module;
     private DotNetObjectReference<Accounts>? _dotNetRef;
@@ -19,8 +25,20 @@ public partial class Accounts : ComponentBase, IAsyncDisposable
     protected bool IsLinked { get; set; }
     protected bool IsConnecting { get; set; }
     protected bool IsPlaidLoading { get; set; }
+    protected bool IsDisconnecting { get; set; }
     protected string? PlaidErrorMessage { get; set; }
     protected List<LinkedAccountView> LinkedAccounts { get; set; } = [];
+    protected int? ConfirmingDisconnectItemFk { get; set; }
+    private string _searchQuery = string.Empty;
+    private readonly HashSet<AccountSubtype> _filterSubtypes = new();
+    private readonly HashSet<NetClassification> _filterClassifications = new();
+
+    private readonly List<CategoryNode> _accountTreeNodes = [];
+
+    private bool HasActiveFilters =>
+        !string.IsNullOrWhiteSpace(_searchQuery) ||
+        _filterSubtypes.Count > 0 ||
+        _filterClassifications.Count > 0;
 
     protected override async Task OnInitializedAsync()
     {
@@ -30,6 +48,7 @@ public partial class Accounts : ComponentBase, IAsyncDisposable
         {
             IsPlaidLoading = true;
             LinkedAccounts = await PlaidAccountService.GetLinkedAccountsAsync(_userId);
+            RebuildAccountTree();
             IsPlaidLoading = false;
         }
     }
@@ -72,6 +91,7 @@ public partial class Accounts : ComponentBase, IAsyncDisposable
         {
             await PlaidAccountService.LinkAccountAsync(publicToken, _userId, institutionName);
             LinkedAccounts = await PlaidAccountService.GetLinkedAccountsAsync(_userId);
+            RebuildAccountTree();
             IsLinked = true;
         }
         catch (Exception ex)
@@ -96,28 +116,229 @@ public partial class Accounts : ComponentBase, IAsyncDisposable
         return Task.CompletedTask;
     }
 
+    protected void RequestDisconnect(int plaidItemFk)
+    {
+        ConfirmingDisconnectItemFk = plaidItemFk;
+        PlaidErrorMessage = null;
+    }
+
+    protected void CancelDisconnect()
+    {
+        ConfirmingDisconnectItemFk = null;
+    }
+
+    protected async Task ConfirmDisconnectAsync()
+    {
+        if (ConfirmingDisconnectItemFk is null) return;
+
+        IsDisconnecting = true;
+        PlaidErrorMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            await PlaidAccountService.DetachItemAsync(ConfirmingDisconnectItemFk.Value, _userId);
+            LinkedAccounts = await PlaidAccountService.GetLinkedAccountsAsync(_userId);
+            RebuildAccountTree();
+            IsLinked = LinkedAccounts.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            PlaidErrorMessage = ex.Message;
+        }
+        finally
+        {
+            ConfirmingDisconnectItemFk = null;
+            IsDisconnecting = false;
+        }
+
+        StateHasChanged();
+    }
+
+
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _searchQuery = e.Value?.ToString() ?? string.Empty;
+    }
+
+    private void ClearFilters()
+    {
+        _searchQuery = string.Empty;
+        _filterSubtypes.Clear();
+        _filterClassifications.Clear();
+        ClearAccountTreeSelection(_accountTreeNodes);
+    }
+
+    private Task OnAccountTreeSelectionChanged(List<string> selectedKeys)
+    {
+        _filterSubtypes.Clear();
+        foreach (var key in selectedKeys)
+        {
+            if (Enum.TryParse<AccountSubtype>(key, out var subtype))
+            {
+                _filterSubtypes.Add(subtype);
+            }
+        }
+
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private void RebuildAccountTree()
+    {
+        _accountTreeNodes.Clear();
+
+        foreach (var group in LinkedAccounts
+                     .GroupBy(a => a.AccountType)
+                     .OrderBy(g => g.Key.ToDisplayString()))
+        {
+            if (group.Key == AccountType.Unknown)
+                continue;
+
+            var subtypeNodes = group
+                .Select(a => a.AccountSubtype)
+                .Distinct()
+                .OrderBy(s => s.ToDisplayString())
+                .Select(s => new CategoryNode
+                {
+                    Key = s.ToString(),
+                    Title = s == AccountSubtype.Unknown ? "(Unknown)" : s.ToDisplayString(),
+                    IsExpanded = false,
+                    IsChecked = false
+                })
+                .ToList();
+
+            _accountTreeNodes.Add(new CategoryNode
+            {
+                Key = group.Key.ToString(),
+                Title = group.Key.ToDisplayString(),
+                Children = subtypeNodes,
+                IsExpanded = false,
+                IsChecked = false
+            });
+        }
+
+        SyncAccountTreeSelection();
+    }
+
+    private void SyncAccountTreeSelection()
+    {
+        var selected = _filterSubtypes.Select(s => s.ToString()).ToHashSet(StringComparer.Ordinal);
+        foreach (var root in _accountTreeNodes)
+        {
+            SyncNode(root, selected);
+        }
+    }
+
+    private static void SyncNode(CategoryNode node, HashSet<string> selectedLeafKeys)
+    {
+        if (node.Children.Count == 0)
+        {
+            node.IsChecked = selectedLeafKeys.Contains(node.Key);
+            return;
+        }
+
+        foreach (var child in node.Children)
+        {
+            SyncNode(child, selectedLeafKeys);
+        }
+
+        var childChecked = node.Children.Select(c => c.IsChecked == true).ToList();
+        node.IsChecked = childChecked.All(x => x) ? true
+                       : childChecked.Any(x => x) ? null
+                       : false;
+    }
+
+    private static void ClearAccountTreeSelection(IEnumerable<CategoryNode> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            node.IsChecked = false;
+            if (node.Children.Count > 0)
+            {
+                ClearAccountTreeSelection(node.Children);
+            }
+        }
+    }
+
+    private IReadOnlyList<LinkedAccountView> GetFilteredAccounts()
+    {
+        IEnumerable<LinkedAccountView> source = LinkedAccounts;
+
+        var q = _searchQuery.Trim();
+        if (!string.IsNullOrEmpty(q))
+        {
+            source = source.Where(a =>
+                ContainsIgnoreCase(a.Name, q) ||
+                ContainsIgnoreCase(a.OfficialName, q) ||
+                ContainsIgnoreCase(a.InstitutionName, q) ||
+                ContainsIgnoreCase(a.Mask, q));
+        }
+
+        if (_filterSubtypes.Count > 0)
+            source = source.Where(a => _filterSubtypes.Contains(a.AccountSubtype));
+
+        if (_filterClassifications.Count > 0)
+            source = source.Where(a => _filterClassifications.Contains(a.Classification));
+
+        return source.ToList();
+    }
+
+    private static bool ContainsIgnoreCase(string? haystack, string needle) =>
+        !string.IsNullOrEmpty(haystack) && haystack.Contains(needle, StringComparison.OrdinalIgnoreCase);
+
+    private void OnClassificationFilterChanged(NetClassification classification, bool isChecked)
+    {
+        if (isChecked) _filterClassifications.Add(classification);
+        else _filterClassifications.Remove(classification);
+    }
+    private LinkedAccountView? _selectedAccountForInspection;
+
+    private Task InspectAccountAsync(LinkedAccountView account)
+    {
+        _selectedAccountForInspection = account;
+
+        var options = new SheetOptions
+        {
+            Side = SheetSide.Left,
+            Size = "35vw"
+        };
+        var parameters = new SheetParameters
+        {
+            { nameof(AccountInspectorDialog.Account), account },
+            { nameof(SheetOptions), options }
+        };
+
+        SheetService.Show<AccountInspectorDialog>(parameters);
+        return Task.CompletedTask;
+    }
     public async ValueTask DisposeAsync()
     {
         if (_module is not null)
-            await _module.DisposeAsync();
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Ignore disposal during circuit disconnect.
+            }
+        }
+
         _dotNetRef?.Dispose();
     }
 
     /// <summary>
     /// Returns an icon emoji for the given account type
     /// </summary>
-    private string GetAccountIcon(string? accountType) => accountType?.ToLowerInvariant() switch
+    private static string GetAccountIconKey(string? type, string? subtype)
     {
-        "checking" => "🏦",
-        "savings" => "🏦",
-        "credit" => "💳",
-        "credit_card" => "💳",
-        "investment" => "📈",
-        "loan" => "📊",
-        "mortgage" => "🏠",
-        "money_market" => "💰",
-        _ => "💼"
-    };
+        var raw = (subtype ?? type ?? string.Empty).Trim().ToLowerInvariant();
+        raw = raw.Replace(" ", "_").Replace("-", "_");
+        return raw;
+    }
 
     /// <summary>
     /// Formats account type and subtype for display
@@ -130,5 +351,3 @@ public partial class Accounts : ComponentBase, IAsyncDisposable
         return formatted;
     }
 }
-
-

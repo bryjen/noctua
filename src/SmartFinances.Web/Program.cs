@@ -1,5 +1,6 @@
 using System.Globalization;
 using Going.Plaid;
+using Going.Plaid.Entity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using SmartFinances.Web;
@@ -26,6 +27,7 @@ builder.Services.AddRazorPages();
 
 builder.Services.ConfigureFrontend();
 builder.Services.Configure<AuthModeOptions>(builder.Configuration.GetSection(AuthModeOptions.SectionName));
+builder.Services.Configure<PlaidSyncOptions>(builder.Configuration.GetSection(PlaidSyncOptions.SectionName));
 builder.Services.ConfigureDatabase(builder.Configuration);
 builder.Services.ConfigureCookieAuthentication(builder.Configuration, builder.Environment);
 builder.Services.ConfigureRequestLocalization(englishCulture);
@@ -44,13 +46,21 @@ builder.Services.AddScoped<TransactionOrchestrator>();
 builder.Services.AddScoped<ISnackbar, SnackbarService>();
 
 builder.Services.ConfigureUserAuthServices();
+builder.Services.AddSingleton<AppStartupInfo>();
 
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();
+    if (db.Database.IsNpgsql())
+    {
+        db.Database.Migrate();
+    }
+    else
+    {
+        db.Database.EnsureCreated();
+    }
 }
 
 if (!app.Environment.IsDevelopment())
@@ -68,6 +78,7 @@ app.UseAuthorization();
 app.UseAntiforgery();
 
 _ = app.ConfigureAuthEndpoints();
+_ = app.ConfigurePlaidEndpoints();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

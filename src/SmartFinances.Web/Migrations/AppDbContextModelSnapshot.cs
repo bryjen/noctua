@@ -18,10 +18,48 @@ namespace SmartFinances.Web.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("noctua")
-                .HasAnnotation("ProductVersion", "9.0.13")
+                .HasAnnotation("ProductVersion", "9.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("SmartFinances.Web.Models.Plaid.DetachedPlaidItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccessToken")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<DateTime>("DetachedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("InstitutionName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("PlaidItemId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlaidItemId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("DetachedPlaidItems", "noctua");
+                });
 
             modelBuilder.Entity("SmartFinances.Web.Models.Plaid.PlaidAccount", b =>
                 {
@@ -95,9 +133,18 @@ namespace SmartFinances.Web.Migrations
                     b.Property<string>("Cursor")
                         .HasColumnType("text");
 
+                    b.Property<bool>("HistoricalUpdateComplete")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("InitialUpdateComplete")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("InstitutionName")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<DateTimeOffset?>("LastWebhookReceivedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PlaidItemId")
                         .IsRequired()
@@ -108,6 +155,9 @@ namespace SmartFinances.Web.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PlaidItemId")
+                        .IsUnique();
 
                     b.HasIndex("UserId");
 
@@ -249,6 +299,8 @@ namespace SmartFinances.Web.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Date");
+
+                    b.HasIndex("Filter");
 
                     b.ToTable("Transactions", "noctua");
                 });

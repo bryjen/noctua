@@ -161,6 +161,7 @@ public static class AuthEndpointsConfiguration
             new("app_user_id", user.Id.ToString()),
             new(ClaimTypes.Email, user.Email),
             new(ClaimTypes.Name, user.Email),
+            new("validated_at", DateTime.UtcNow.Ticks.ToString()),
         };
 
         return new ClaimsPrincipal(new ClaimsIdentity(claims, AuthConstants.CookieScheme, ClaimTypes.Name, ClaimTypes.Role));

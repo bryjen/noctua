@@ -72,14 +72,6 @@
                     </NavLink>
                 }
 
-                <NavLink href="@(ConstructHref("/settings/general"))" class="@GetNavButtonClass(ConstructHref("settings"), prefixMatch: true)">
-                    <LuSettings class="size-4 shrink-0"/>
-                    @if (!Collapsed)
-                    {
-                        <span class="text-sm whitespace-nowrap">Settings</span>
-                    }
-                </NavLink>
-
                 <UserNavMenu Collapsed="Collapsed" />
             </div>
         </div>

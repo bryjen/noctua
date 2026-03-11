@@ -1,5 +1,15 @@
 namespace SmartFinances.Web.Models.Plaid;
 
+public sealed class DetachedPlaidItem
+{
+    public int Id { get; set; }
+    public Guid UserId { get; set; }
+    public required string PlaidItemId { get; set; }
+    public required string AccessToken { get; set; }
+    public string? InstitutionName { get; set; }
+    public DateTime DetachedAtUtc { get; set; }
+}
+
 public sealed class PlaidItem
 {
     public int Id { get; set; }
@@ -9,6 +19,9 @@ public sealed class PlaidItem
     public string? Cursor { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public string? InstitutionName { get; set; }
+    public bool InitialUpdateComplete { get; set; }
+    public bool HistoricalUpdateComplete { get; set; }
+    public DateTimeOffset? LastWebhookReceivedAt { get; set; }
 }
 
 public class PlaidSyncRecord

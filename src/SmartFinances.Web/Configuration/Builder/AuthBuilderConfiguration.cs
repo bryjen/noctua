@@ -1,8 +1,14 @@
 using System.Globalization;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using SmartFinances.Web.Configuration.App;
 using SmartFinances.Web.Configuration.Options;
+using SmartFinances.Web.Data;
 using SmartFinances.Web.Services.User.Auth;
 using SmartFinances.Web.Services.User.Context;
 
@@ -33,6 +39,44 @@ public static class AuthBuilderConfiguration
                     options.Cookie.SameSite = SameSiteMode.Lax;
                     options.ExpireTimeSpan = TimeSpan.FromDays(30);
                     options.SlidingExpiration = true;
+
+                    options.Events = new CookieAuthenticationEvents
+                    {
+                        OnValidatePrincipal = async context =>
+                        {
+                            var validatedAtStr = context.Principal?.FindFirst("validated_at")?.Value;
+                            if (validatedAtStr is null || !long.TryParse(validatedAtStr, out var ticks))
+                            {
+                                context.RejectPrincipal();
+                                await context.HttpContext.SignOutAsync(AuthConstants.CookieScheme);
+                                return;
+                            }
+
+                            var startupInfo = context.HttpContext.RequestServices.GetRequiredService<AppStartupInfo>();
+                            var validatedAt = new DateTime(ticks, DateTimeKind.Utc);
+                            if (validatedAt >= startupInfo.StartedAtUtc)
+                                return;
+
+                            var userIdStr = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                            if (userIdStr is null || !Guid.TryParse(userIdStr, out var userId))
+                            {
+                                context.RejectPrincipal();
+                                await context.HttpContext.SignOutAsync(AuthConstants.CookieScheme);
+                                return;
+                            }
+
+                            var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                            if (!await db.Users.AnyAsync(u => u.Id == userId))
+                            {
+                                context.RejectPrincipal();
+                                await context.HttpContext.SignOutAsync(AuthConstants.CookieScheme);
+                                return;
+                            }
+
+                            context.ReplacePrincipal(context.Principal!);
+                            context.ShouldRenew = true;
+                        }
+                    };
 
                     if (!environment.IsDevelopment())
                     {

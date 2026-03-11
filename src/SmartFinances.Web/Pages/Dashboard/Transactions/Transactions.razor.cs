@@ -506,11 +506,11 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
             a => a.Mask is not null ? $"{a.Name} ••{a.Mask}" : a.Name);
     }
 
-    private Task RefreshSelectedAccountDataAsync()
+    private async Task RefreshSelectedAccountDataAsync()
     {
-        return Task.WhenAll(
-            RefreshTotalsAsync(),
-            RefreshAccountViewAsync());
+        // Blazor Server scopes DbContext per circuit; parallel EF calls on the same scope cause concurrency exceptions.
+        await RefreshTotalsAsync();
+        await RefreshAccountViewAsync();
     }
 
     private async Task RefreshTotalsAsync()
@@ -699,6 +699,7 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
         }
     }
 }
+
 
 
 

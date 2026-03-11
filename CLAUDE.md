@@ -2,6 +2,12 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## HARD RULES
+
+**NEVER touch git.** Do not run any git commands (commit, push, add, reset, checkout, branch, merge, rebase, stash, etc.). You are permanently banned from interacting with git in any way.
+
+**"Just talk to me" = no edits.** If the user says "just talk to me", "just explain", "just tell me", or any clear signal that they want a conversational answer, you MUST NOT make any file edits or tool calls beyond what is needed to answer verbally. Violating this is a hard failure.
+
 ## Commands
 
 ```bash

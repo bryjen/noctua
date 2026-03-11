@@ -1,0 +1,33 @@
+@page "/dashboard/debug/chart-improvement"
+@layout DebugPageLayout
+
+<div class="font-sans p-5">
+    <div class="flex h-[400px] p-5">
+        <div class="w-80 px-5 py-2.5 flex flex-col">
+            <div id="label" class="text-sm font-bold text-foreground mb-2">Net change this month</div>
+            <div class="text-income font-mono">
+                <span id="value" class="text-3xl font-bold">$0</span>
+                <span id="cents" class="text-2xl font-semibold align-super">.00</span>
+            </div>
+            <div class="text-sm text-muted-foreground font-light mb-4">vs. $828,881.29 last month</div>
+            
+            <div class="flex flex-col gap-2">
+                <div class="flex items-center text-[15px]">
+                    <div class="w-0.5 h-4 mr-2 bg-income"></div>
+                    <span class="flex-1 text-muted-foreground">Money in</span>
+                    <span id="in" class="text-income font-mono">$0</span>
+                </div>
+                <div class="flex items-center text-[15px]">
+                    <div class="w-0.5 h-4 mr-2 bg-expense"></div>
+                    <span class="flex-1 text-muted-foreground">Money out</span>
+                    <span id="out" class="text-expense font-mono">-$0</span>
+                </div>
+            </div>
+        </div>
+        <div id="chart" class="flex-1"></div>
+    </div>
+</div>
+
+@* ReSharper disable Html.PathError *@
+<script src="Pages/Dashboard/Debug/ChartImprovement.razor.js"></script>
+@* ReSharper restore Html.PathError *@

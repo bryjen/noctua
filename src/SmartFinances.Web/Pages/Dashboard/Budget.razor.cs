@@ -128,13 +128,12 @@ public partial class Budget : ComponentBase, IAsyncDisposable
             MonthRange = BudgetService.GetMonthRange(Month, Year);
 
             var categories = await BudgetService.GetCategorySpendAsync(Month, Year);
-            var sectionTasks = categories.Select(async category =>
+            CategorySections = [];
+            foreach (var category in categories)
             {
                 var subcategories = await BudgetService.GetSubcategorySpendAsync(Month, Year, category.Category);
-                return new CategorySection(category, subcategories);
-            });
-
-            CategorySections = (await Task.WhenAll(sectionTasks)).ToList();
+                CategorySections.Add(new CategorySection(category, subcategories));
+            }
 
             // Restore previously selected category if it still exists in this month's data
             if (SelectedCategory is not null)

@@ -3,21 +3,42 @@ using Going.Plaid.Entity;
 using Going.Plaid.Item;
 using Going.Plaid.Link;
 using Going.Plaid.Transactions;
+using Microsoft.Extensions.Options;
+using SmartFinances.Web.Configuration.Options;
 
 namespace SmartFinances.Web.Services.Plaid;
 
-public sealed class PlaidDebugFlowService(PlaidClient plaidClient)
+public sealed class PlaidDebugFlowService
 {
+    private readonly PlaidClient _plaidClient;
+    private readonly PlaidSyncOptions _plaidSyncOptions;
+
+    public PlaidDebugFlowService(PlaidClient plaidClient, IOptions<PlaidSyncOptions>? plaidSyncOptions = null)
+    {
+        _plaidClient = plaidClient;
+        _plaidSyncOptions = plaidSyncOptions?.Value ?? new PlaidSyncOptions();
+    }
+
     public async Task<string> CreateLinkTokenForDebugAsync(CancellationToken cancellationToken = default)
     {
         var userId = $"debug-{Guid.NewGuid():N}";
-        var response = await plaidClient.LinkTokenCreateAsync(new LinkTokenCreateRequest
+        var daysRequested = Math.Clamp(_plaidSyncOptions.TransactionsDaysRequested, 1, 730);
+        var webhookUrl = string.IsNullOrWhiteSpace(_plaidSyncOptions.WebhookUrl)
+            ? null
+            : _plaidSyncOptions.WebhookUrl;
+
+        var response = await _plaidClient.LinkTokenCreateAsync(new LinkTokenCreateRequest
         {
             ClientName = "SmartFinances Debug",
             User = new LinkTokenCreateRequestUser { ClientUserId = userId },
             Products = [Products.Transactions],
             CountryCodes = [CountryCode.Us, CountryCode.Ca],
             Language = Language.English,
+            Webhook = webhookUrl,
+            Transactions = new LinkTokenTransactions
+            {
+                DaysRequested = daysRequested
+            }
         });
 
         return response.LinkToken;
@@ -27,7 +48,7 @@ public sealed class PlaidDebugFlowService(PlaidClient plaidClient)
         string publicToken,
         CancellationToken cancellationToken = default)
     {
-        var exchange = await plaidClient.ItemPublicTokenExchangeAsync(
+        var exchange = await _plaidClient.ItemPublicTokenExchangeAsync(
             new ItemPublicTokenExchangeRequest { PublicToken = publicToken });
 
         return await ResyncTransactionsAsync(exchange.AccessToken, exchange.ItemId, cursor: null, cancellationToken);
@@ -47,8 +68,15 @@ public sealed class PlaidDebugFlowService(PlaidClient plaidClient)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var sync = await plaidClient.TransactionsSyncAsync(
+            var sync = await _plaidClient.TransactionsSyncAsync(
                 new TransactionsSyncRequest { AccessToken = accessToken, Cursor = cursor, Count = 100 });
+
+            if (!sync.IsSuccessStatusCode || sync.Error is not null)
+            {
+                var code = sync.Error?.ErrorCode ?? "unknown_error";
+                var message = sync.Error?.ErrorMessage ?? "Unknown Plaid sync error.";
+                throw new InvalidOperationException($"Plaid transactions/sync failed [{code}]: {message}");
+            }
 
             added.AddRange(sync.Added.Select(t => MapRow("added", t)));
             modified.AddRange(sync.Modified.Select(t => MapRow("modified", t)));

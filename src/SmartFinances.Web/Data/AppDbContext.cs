@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using SmartFinances.Web.Models;
 using SmartFinances.Web.Models.Plaid;
 using SmartFinances.Web.Models.User;
@@ -15,13 +16,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PlaidItem> PlaidItems => Set<PlaidItem>();
     public DbSet<PlaidAccount> PlaidAccounts => Set<PlaidAccount>();
     public DbSet<PlaidSyncRecord> PlaidSyncRecords => Set<PlaidSyncRecord>();
+    public DbSet<DetachedPlaidItem> DetachedPlaidItems => Set<DetachedPlaidItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-
-        // For PostgreSQL, use the "noctua" schema for all entities
-        modelBuilder.HasDefaultSchema("noctua");
+        
+        if (Database.IsNpgsql())
+            modelBuilder.HasDefaultSchema("noctua");
 
         modelBuilder.Entity<Transaction>(entity =>
         {
@@ -43,6 +45,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.RawDetailedCategory).HasMaxLength(128);
 
             entity.HasIndex(e => e.Date);
+            entity.HasIndex(e => e.Filter);
         });
 
         modelBuilder.Entity<TransactionEnrichment>(entity =>
@@ -97,6 +100,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.AccessToken).IsRequired().HasMaxLength(512);
             entity.Property(e => e.InstitutionName).HasMaxLength(256);
             entity.HasIndex(e => e.UserId);
+            entity.HasIndex(e => e.PlaidItemId).IsUnique();
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -120,5 +124,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(e => e.PlaidItemFk);
             entity.HasOne<PlaidItem>().WithMany().HasForeignKey(e => e.PlaidItemFk).OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<DetachedPlaidItem>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PlaidItemId).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.AccessToken).IsRequired().HasMaxLength(512);
+            entity.Property(e => e.InstitutionName).HasMaxLength(256);
+            entity.HasIndex(e => e.UserId);
+            entity.HasIndex(e => e.PlaidItemId).IsUnique();
+        });
+
+        // Npgsql requires DateTime values to have an explicit Kind. Treat all
+        // DateTime/DateTime? properties with Kind=Unspecified as UTC.
+        var utcConverter = new ValueConverter<DateTime, DateTime>(
+            v => v.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : v,
+            v => v);
+        var utcConverterNullable = new ValueConverter<DateTime?, DateTime?>(
+            v => v.HasValue && v.Value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v,
+            v => v);
+
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        foreach (var property in entityType.GetProperties())
+        {
+            if (property.ClrType == typeof(DateTime))
+                property.SetValueConverter(utcConverter);
+            else if (property.ClrType == typeof(DateTime?))
+                property.SetValueConverter(utcConverterNullable);
+        }
     }
 }
