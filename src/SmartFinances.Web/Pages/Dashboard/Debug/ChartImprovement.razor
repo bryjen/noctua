@@ -1,33 +1,139 @@
 @page "/dashboard/debug/chart-improvement"
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using ShadcnBlazor.Components.ToggleButton
+@using ShadcnBlazor.Components.Button
 @layout DebugPageLayout
 
-<div class="font-sans p-5">
+<div class="p-5">
     <div class="flex h-[400px] p-5">
-        <div class="w-80 px-5 py-2.5 flex flex-col">
-            <div id="label" class="text-sm font-bold text-foreground mb-2">Net change this month</div>
-            <div class="text-income font-mono">
-                <span id="value" class="text-3xl font-bold">$0</span>
-                <span id="cents" class="text-2xl font-semibold align-super">.00</span>
-            </div>
-            <div class="text-sm text-muted-foreground font-light mb-4">vs. $828,881.29 last month</div>
+        
+        <div id="graph-side-panel" class="w-fit flex flex-col justify-between">
             
-            <div class="flex flex-col gap-2">
-                <div class="flex items-center text-[15px]">
-                    <div class="w-0.5 h-4 mr-2 bg-income"></div>
-                    <span class="flex-1 text-muted-foreground">Money in</span>
-                    <span id="in" class="text-income font-mono">$0</span>
+            <div id="graph-side-panel-top" class="flex flex-col gap-6">
+                <div id="presets" class="w-95 flex gap-4 items-stretch justify-between">
+                    <div class="h-full inline-flex p-0.5 bg-muted border-0 overflow-hidden">
+                        @foreach (var preset in new[] { "1M", "3M", "6M", "YTD" })
+                        {
+                            <ToggleButton IsToggled="@(ActivePreset == preset)"
+                                          IsToggledChanged="@(_ => ApplyPreset(preset))"
+                                          VariantUntoggled="Variant.Ghost"
+                                          VariantToggled="Variant.Default"
+                                          Size="Size.Sm"
+                                          Class="h-auto text-xs px-2">
+                                @preset
+                            </ToggleButton>
+                        }
+                    </div>
+
+                    <DateRangePicker @bind-RangeStart="RangeStart"
+                                     @bind-RangeEnd="RangeEnd"
+                                     Clearable="false"
+                                     Size="DatePickerSize.Sm"
+                                     MaxDate="@DateOnly.FromDateTime(DateTime.Today)"
+                                     Class="w-full h-auto"/>
                 </div>
-                <div class="flex items-center text-[15px]">
-                    <div class="w-0.5 h-4 mr-2 bg-expense"></div>
-                    <span class="flex-1 text-muted-foreground">Money out</span>
-                    <span id="out" class="text-expense font-mono">-$0</span>
+                
+                <div id="data">
+                    <div id="label" class="text-sm font-bold text-foreground mb-2">Net change — February</div>
+                    <div id="net-color" class="text-muted-foreground font-mono">
+                        <span id="value" class="text-3xl font-bold">$0</span>
+                        <span id="cents" class="text-2xl font-semibold align-super">.00</span>
+                    </div>
+                    <div class="text-sm text-muted-foreground font-light mb-4">vs. $2,918.44 last month</div>
+
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center text-[15px]">
+                            <div class="w-0.5 h-4 mr-2 bg-income"></div>
+                            <span class="flex-1 text-muted-foreground">Debit</span>
+                            <span id="in" class="text-income font-mono">$0</span>
+                        </div>
+                        <div class="flex items-center text-[15px]">
+                            <div class="w-0.5 h-4 mr-2 bg-expense"></div>
+                            <span class="flex-1 text-muted-foreground">Credit</span>
+                            <span id="out" class="text-expense font-mono">$0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="graph-side-panel-bottom" class="flex items-center justify-between gap-4">
+                <div class="flex flex-col w-fit">
+                    <Button Variant="Variant.Outline" Class="w-fit hover:text-primary">
+                        <LuRefreshCw class="size-4 mr-1.5"/>
+                        Refresh
+                    </Button>
+
+                    <span class="text-[0.67rem] text-muted-foreground">
+                        Last synced: @(DateTime.Now.ToLocalTime().ToString("MMM d, yyyy 'at' h:mm tt"))
+                    </span>
+                </div>
+                
+                <div class="flex flex-col w-fit items-end">
+                    <div class="flex items-center gap-3">
+                        <div class="text-end">
+                            <p class="text-sm font-semibold text-foreground leading-tight">Scotiabank</p>
+                            <p class="text-xs text-muted-foreground">Investment</p>
+                        </div>
+                        <div class="size-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                            <LuLandmark class="size-5 text-primary" />
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-        <div id="chart" class="flex-1"></div>
+        
+        <div class="flex w-full">
+            <div id="chart" style="width: 100%;"></div>
+        </div>
     </div>
 </div>
 
 @* ReSharper disable Html.PathError *@
 <script src="Pages/Dashboard/Debug/ChartImprovement.razor.js"></script>
 @* ReSharper restore Html.PathError *@
+
+@code {
+    protected string? ActivePreset { get; private set; } = "1M";
+    
+    protected void ApplyPreset(string preset)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        _rangeStart = preset switch
+        {
+            "1W"  => today.AddDays(-7),
+            "1M"  => today.AddMonths(-1),
+            "3M"  => today.AddMonths(-3),
+            "6M"  => today.AddMonths(-6),
+            "YTD" => new DateOnly(today.Year, 1, 1),
+            _     => today.AddMonths(-1),
+        };
+        _rangeEnd = today;
+        ActivePreset = preset;
+        // _ = RefreshRangeTotalsAsync();
+    }
+    
+    private DateOnly _rangeStart = DateOnly.FromDateTime(DateTime.Today.AddMonths(-1));
+    private DateOnly _rangeEnd   = DateOnly.FromDateTime(DateTime.Today);
+    
+    protected DateOnly? RangeStart
+    {
+        get => _rangeStart;
+        set 
+        { 
+            _rangeStart = value ?? DateOnly.FromDateTime(DateTime.Today.AddMonths(-1)); 
+            ActivePreset = null; 
+            // _ = RefreshRangeTotalsAsync(); 
+        }
+    }
+
+    protected DateOnly? RangeEnd
+    {
+        get => _rangeEnd;
+        set
+        {
+            _rangeEnd = value ?? DateOnly.FromDateTime(DateTime.Today); 
+            ActivePreset = null; 
+            // _ = RefreshRangeTotalsAsync();
+        }
+    }
+}

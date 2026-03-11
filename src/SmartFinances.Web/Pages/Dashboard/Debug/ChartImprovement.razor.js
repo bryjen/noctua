@@ -7,22 +7,46 @@
     }
 
     function updatePanel(idx) {
-        if (idx === undefined) idx = moneyIn.length - 1;
-        const inVal = moneyIn[idx];
-        const outVal = moneyOut[idx];
-        const net = inVal - outVal;
-        const formatted = net.toLocaleString("en-US", {minimumFractionDigits: 2});
+        const isHover = idx !== undefined;
+        if (!isHover) idx = debit.length - 1;
+        const debitVal = debit[idx];
+        const creditVal = credit[idx];
+        const net = debitVal - creditVal;
+        const formatted = Math.abs(net).toLocaleString("en-US", {minimumFractionDigits: 2});
         const parts = formatted.split('.');
 
-        document.getElementById("value").innerText = "$" + (parts[0] || "0");
+        const netColor = document.getElementById("net-color");
+        netColor.className = "font-mono " + (net > 0 ? "text-income" : net < 0 ? "text-expense" : "text-muted-foreground");
+
+        document.getElementById("label").innerText = isHover ? labels[idx] : "Net change — February";
+        document.getElementById("value").innerText = (net < 0 ? "-$" : "$") + (parts[0] || "0");
         document.getElementById("cents").innerText = "." + (parts[1] || "00");
-        document.getElementById("in").innerText = inVal.toLocaleString("en-US", {style:"currency", currency:"USD"});
-        document.getElementById("out").innerText = "-" + outVal.toLocaleString("en-US", {style:"currency", currency:"USD"});
+        document.getElementById("in").innerText = debitVal.toLocaleString("en-US", {style:"currency", currency:"USD"});
+        document.getElementById("out").innerText = creditVal.toLocaleString("en-US", {style:"currency", currency:"USD"});
     }
 
-    const labels = ["Mar 1","Mar 2","Mar 3","Mar 4","Mar 5","Mar 6","Mar 7","Mar 8","Mar 9"];
-    const moneyIn = [0, 2500000, 2520000, 2550000, 2580000, 2600000, 2650000, 2750000, 2866969.87];
-    const moneyOut = [140000, 145000, 150000, 160000, 250000, 320000, 380000, 410000, 449655.52];
+    // February 2025 — young professional, bi-weekly pay ($2,800 net on Feb 14 & Feb 28)
+    // Both arrays are cumulative running totals over the month.
+    const labels = [
+        "Feb 1","Feb 2","Feb 3","Feb 4","Feb 5","Feb 6","Feb 7",
+        "Feb 8","Feb 9","Feb 10","Feb 11","Feb 12","Feb 13","Feb 14",
+        "Feb 15","Feb 16","Feb 17","Feb 18","Feb 19","Feb 20","Feb 21",
+        "Feb 22","Feb 23","Feb 24","Feb 25","Feb 26","Feb 27","Feb 28"
+    ];
+    // Cumulative debits (spending): rent on day 1 is the big hit, then daily life
+    const debit = [
+        1285, 1285, 1363, 1382, 1409, 1417, 1469,
+        1505, 1519, 1605, 1627, 1669, 1687, 1735,
+        1829, 1829, 1853, 1915, 1923, 1974, 1996,
+        2075, 2075, 2097, 2179, 2203, 2271, 2363
+    ];
+    // Cumulative credits (income): two paychecks — Feb 14 and Feb 28
+    const credit = [
+           0,    0,    0,    0,    0,    0,    0,
+           0,    0,    0,    0,    0,    0, 2800,
+        2800, 2800, 2800, 2800, 2800, 2800, 2800,
+        2800, 2800, 2800, 2800, 2800, 2800, 5600
+    ];
     
     const curveSmoothing = 0.15;
     
@@ -30,6 +54,7 @@
     const existing = echarts.getInstanceByDom(chartEl);
     if (existing) existing.dispose();
     const chart = echarts.init(chartEl);
+    requestAnimationFrame(() => chart.resize());
     const option = {
         grid: { left: 100, right: 20, top: 40, bottom: 40 },
         tooltip: { trigger: "axis", showContent: false },
@@ -54,13 +79,13 @@
         },
         series: [
             {
-                name: "Money In",
+                name: "Debit",
                 type: "line",
                 smooth: curveSmoothing,
                 symbol: "circle",
                 symbolSize: 8,
                 showSymbol: false,
-                data: moneyIn,
+                data: debit,
                 lineStyle: { color: "#69926a", width: 2 },
                 itemStyle: { color: "#69926a", borderColor: "#0f1214", borderWidth: 2 },
                 markLine: {
@@ -79,13 +104,13 @@
                 }
             },
             {
-                name: "Money Out",
+                name: "Credit",
                 type: "line",
                 smooth: curveSmoothing,
                 symbol: "circle",
                 symbolSize: 8,
                 showSymbol: false,
-                data: moneyOut,
+                data: credit,
                 lineStyle: { color: "#cd725c", width: 2 },
                 itemStyle: { color: "#cd725c", borderColor: "#0f1214", borderWidth: 2 },
                 markLine: {
@@ -116,8 +141,8 @@
                 updatePanel(xIndex);
                 chart.setOption({
                     series: [
-                        { name: "Money In", markLine: { data: [{ yAxis: moneyIn[xIndex] }], animation: false } },
-                        { name: "Money Out", markLine: { data: [{ yAxis: moneyOut[xIndex] }], animation: false } }
+                        { name: "Debit",  markLine: { data: [{ yAxis: debit[xIndex]  }], animation: false } },
+                        { name: "Credit", markLine: { data: [{ yAxis: credit[xIndex] }], animation: false } }
                     ]
                 });
             }
@@ -128,12 +153,13 @@
         updatePanel();
         chart.setOption({
             series: [
-                { name: "Money In", markLine: { data: [] } },
-                { name: "Money Out", markLine: { data: [] } }
+                { name: "Debit",  markLine: { data: [] } },
+                { name: "Credit", markLine: { data: [] } }
             ]
         });
     });
 
     updatePanel();
-    window.addEventListener("resize", () => chart.resize());
+    const ro = new ResizeObserver(() => chart.resize());
+    ro.observe(chartEl);
 })();
