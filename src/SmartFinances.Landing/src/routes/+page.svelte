@@ -13,18 +13,19 @@
         chars: "$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ".split(""),
         symbols: [
             { text: "$", scale: 0.725 },
+            { text: "noc", scale: 0.4 },
+            { text: "tua", scale: 0.4 },
             { text: "£", scale: 0.725 },
-            { text: "NO", scale: 0.35 },
-            { text: "€", scale: 0.6 },
-            { text: "TUA", scale: 0.3 }
         ],
         fontSize: 7,
         particleCount: 5000,
         minSpeed: 0.02,
         maxSpeed: 0.07, // original was random * 0.05 + 0.02
         transitionFrames: 175,
-        spotlightRadius: 300,
-        spotlightIntensity: 1.5
+        spotlightRadius: 450,
+        spotlightIntensity: 1.15,
+        parallaxMultiplier: 0.3, // Controls how intensely the symbol "leans" with the mouse
+        gridParallaxMultiplier: -0.02 // Controls how the physical terminal grid shifts (null space and background)
     };
     // --------------------------------
     
@@ -58,6 +59,8 @@
             particles.push({
                 x: Math.random() * cols,
                 y: Math.random() * rows,
+                baseDestX: Math.random() * cols,
+                baseDestY: Math.random() * rows,
                 destX: Math.random() * cols,
                 destY: Math.random() * rows,
                 active: false,
@@ -94,19 +97,33 @@
             
             particles.forEach((p, i) => {
                 if (i < points.length) {
-                    p.destX = points[i].x;
-                    p.destY = points[i].y;
+                    p.baseDestX = points[i].x;
+                    p.baseDestY = points[i].y;
                     p.active = true;
                 } else {
-                    p.destX = Math.random() * cols;
-                    p.destY = Math.random() * rows;
+                    p.baseDestX = Math.random() * cols;
+                    p.baseDestY = Math.random() * rows;
                     p.active = false;
                 }
             });
             currentSymbolIndex = (currentSymbolIndex + 1) % CONFIG.symbols.length;
         }
 
+        let offsetX = 0;
+        let offsetY = 0;
+        
+        if (mouse.x > -1000) {
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+            
+            offsetX = ((mouse.x - centerX) / CONFIG.fontSize) * CONFIG.parallaxMultiplier;
+            offsetY = ((mouse.y - centerY) / CONFIG.fontSize) * CONFIG.parallaxMultiplier;
+        }
+
         particles.forEach(p => {
+            p.destX = p.baseDestX + offsetX;
+            p.destY = p.baseDestY + offsetY;
+            
             p.x += (p.destX - p.x) * p.v;
             p.y += (p.destY - p.y) * p.v;
         });
@@ -128,29 +145,68 @@
             }
         });
 
+        let gridOffsetX = 0;
+        let gridOffsetY = 0;
+        
+        if (mouse.x > -1000) {
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+            gridOffsetX = (mouse.x - centerX) * CONFIG.gridParallaxMultiplier;
+            gridOffsetY = (mouse.y - centerY) * CONFIG.gridParallaxMultiplier;
+        }
+
+        // Color batching dictionary to minimize expensive ctx.fillStyle changes
+        const batches: Record<string, Array<{char: string, x: number, y: number}>> = {};
+        
+        function addDrawCall(color: string, char: string, x: number, y: number) {
+            if (!batches[color]) batches[color] = [];
+            batches[color].push({char, x, y});
+        }
+
+        const maxSpotlightDist = CONFIG.spotlightRadius * CONFIG.spotlightIntensity; // Bounding box trick
+
+        // Calculate all positions and group them
         for (let y = 0; y < rows; y++) {
             for (let x = 0; x < cols; x++) {
                 const r = densityMap[y * cols + x];
-                const dist = Math.hypot(x * CONFIG.fontSize - mouse.x, y * CONFIG.fontSize - mouse.y);
-                const spotlight = Math.max(0, CONFIG.spotlightIntensity - dist / CONFIG.spotlightRadius);
+                
+                const drawX = x * CONFIG.fontSize + gridOffsetX;
+                const drawY = y * CONFIG.fontSize + gridOffsetY;
+                
+                let spotlight = 0;
+                // Fast bounding box check to skip heavy Math.hypot() if way outside mouse zone
+                if (Math.abs(drawX - mouse.x) < maxSpotlightDist && Math.abs(drawY - mouse.y) < maxSpotlightDist) {
+                    const dist = Math.hypot(drawX - mouse.x, drawY - mouse.y);
+                    spotlight = Math.max(0, CONFIG.spotlightIntensity - dist / CONFIG.spotlightRadius);
+                }
 
                 if (r > 0 || spotlight > 0.1) {
                     let charIdx = Math.floor((Math.min(r, 255) / 255) * (CONFIG.chars.length - 1));
                     if (r === 0) charIdx = CONFIG.chars.length - 2;
 
                     const char = CONFIG.chars[charIdx];
-                    ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, (r/255) + spotlight)})`;
+                    
+                    // Quantize the alpha to 2 decimals so we can cleanly group similar colored pixels
+                    const alphaValue = Math.min(1, (r/255) + spotlight).toFixed(2);
+                    const baseColor = `rgba(255, 255, 255, ${alphaValue})`;
                     
                     if (r > 100) {
-                        ctx.fillStyle = 'rgba(255, 50, 50, 0.3)';
-                        ctx.fillText(char, x * CONFIG.fontSize - 1, y * CONFIG.fontSize);
-                        ctx.fillStyle = 'rgba(50, 50, 255, 0.3)';
-                        ctx.fillText(char, x * CONFIG.fontSize + 1, y * CONFIG.fontSize);
-                        ctx.fillStyle = `rgba(255, 255, 255, ${r/255})`;
+                        // Chromatic aberration batching
+                        addDrawCall('rgba(255, 50, 50, 0.3)', char, drawX - 1, drawY);
+                        addDrawCall('rgba(50, 50, 255, 0.3)', char, drawX + 1, drawY);
                     }
                     
-                    ctx.fillText(char, x * CONFIG.fontSize, y * CONFIG.fontSize);
+                    addDrawCall(baseColor, char, drawX, drawY);
                 }
+            }
+        }
+
+        // Execute all draw calls efficiently directly on the canvas
+        for (const color in batches) {
+            ctx.fillStyle = color;
+            const batch = batches[color];
+            for (let i = 0; i < batch.length; i++) {
+                ctx.fillText(batch[i].char, batch[i].x, batch[i].y);
             }
         }
     }
