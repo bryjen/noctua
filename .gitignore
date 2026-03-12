@@ -1,3 +1,4 @@
+# @* C#/ASP.NET *@
 bin/
 obj/
 app/
@@ -7,6 +8,7 @@ riderModule.iml
 .idea/
 SmartFinances.sln.DotSettings.user
 appsettings.Development.json
+appsettings.Production.json
 
 src/SmartFinances.Web/smartfinances.db
 src/SmartFinances.Web/smartfinances-bkp.db
@@ -55,3 +57,38 @@ tf/accs/**/*.json
 # Node modules
 node_modules/
 package-lock.json
+
+
+# @* Svelte *@
+# SvelteKit specific
+.svelte-kit/
+/build/
+/package/
+
+# Environment secrets (NEVER commit these)
+.env
+.env.*
+!.env.example
+
+# Dependencies (This folder is massive, let npm recreate it)
+node_modules/
+
+# Build outputs & Logs
+dist/
+*.log
+npm-debug.log*
+
+# Windows-specific (Since you're on Windows ARM64)
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Editor specific (WebStorm/JetBrains)
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Vite/Rollup temporary files
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
