@@ -1,0 +1,65 @@
+@page "/chat"
+@page "/chat/{SessionId}"
+@layout ChatLayout
+@using SmartFinances.Web.Components.Layout
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using SmartFinances.Web.Components.Ai
+@using SmartFinances.Web.Models.EfCore.Ai
+
+<PageTitle>Chat – SmartFinances</PageTitle>
+
+<div class="flex-1 flex flex-col min-w-0 bg-background h-full">
+    <div class="flex items-center gap-3 px-6 py-3 border-b border-border shrink-0">
+        <div class="flex items-center justify-center size-8 rounded-full bg-primary text-primary-foreground shrink-0">
+            <LineChartIcon Size="16" />
+        </div>
+        <div>
+            <p class="text-sm font-semibold text-foreground">@(string.IsNullOrEmpty(SessionId) ? "New Conversation" : $"Chat {Truncate(SessionId, 8)}")</p>
+            <p class="text-xs text-muted-foreground">SmartFinances AI</p>
+        </div>
+    </div>
+    <AiChatView Class="flex-1" SessionId="@SessionId" />
+</div>
+
+@code {
+
+    // ── Debug panel — chats tab content ───────────────────────────────────────
+
+    private RenderFragment RenderChatsContent => __builder =>
+    {
+        <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between pb-2 mb-2 border-b border-border">
+                <span class="text-sm font-semibold text-foreground">Active Sessions</span>
+                <Button Variant="Variant.Outline" Size="Size.Sm" Class="h-7 text-xs px-2" OnClick="@StartNewConversation">
+                    <LuPlus class="size-3 mr-1" /> New
+                </Button>
+            </div>
+
+            @if (!Sessions.Any())
+            {
+                <p class="text-xs text-muted-foreground italic text-center py-4">No recent chats found.</p>
+            }
+            else
+            {
+                <div class="flex flex-col gap-2 overflow-y-auto">
+                    @foreach (var session in Sessions)
+                    {
+                        var isActive = session.Id == SessionId;
+                        <div class="group relative flex flex-col gap-1 p-3 rounded-md cursor-pointer transition-colors border @(isActive ? "bg-primary/5 border-primary" : "bg-card border-border hover:bg-muted/50")"
+                             @onclick="() => NavigateToSession(session.Id)">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-foreground">
+                                    Chat @Truncate(session.Id, 8)
+                                </span>
+                                <span class="text-[0.65rem] text-muted-foreground">
+                                    @session.UpdatedAt.ToString("MMM d, h:mm tt")
+                                </span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    };
+}

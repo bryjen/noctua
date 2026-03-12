@@ -16,12 +16,15 @@ namespace SmartFinances.Web.Services.Plaid;
 /// Handles Plaid account-linking operations and account-level queries.
 /// This service owns link-token creation, public-token exchange, and persisted linked-account lookups.
 /// </summary>
-public sealed class PlaidAccountService(PlaidClient plaidClient, AppDbContext db, IOptions<PlaidSyncOptions> plaidSyncOptions, ILogger<PlaidAccountService> logger)
+public sealed class PlaidAccountService(PlaidClient plaidClient, IDbContextFactory<AppDbContext> dbFactory, IOptions<PlaidSyncOptions> plaidSyncOptions, ILogger<PlaidAccountService> logger)
 {
     /// <summary>
     /// Creates a Plaid Link token for the given SmartFinances user.
     /// </summary>
-    public async Task<string> CreateLinkTokenAsync(Guid userId, CancellationToken ct = default)
+    /// <remarks>
+    /// Can't be cancellation token'ed. Assumes full commitment, if requesting for a token, you have to receive it.
+    /// </remarks>
+    public async Task<string> CreateLinkTokenAsync(Guid userId)
     {
         var daysRequested = Math.Clamp(plaidSyncOptions.Value.TransactionsDaysRequested, 1, 730);
         var webhookUrl = string.IsNullOrWhiteSpace(plaidSyncOptions.Value.WebhookUrl)
@@ -56,6 +59,8 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, AppDbContext db
 
         var accountsResponse = await plaidClient.AccountsGetAsync(
             new AccountsGetRequest { AccessToken = exchange.AccessToken });
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
 
         var item = await db.PlaidItems.FirstOrDefaultAsync(i => i.PlaidItemId == exchange.ItemId, ct);
         if (item is null)
@@ -126,6 +131,8 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, AppDbContext db
     /// </summary>
     public async Task<List<LinkedAccountView>> GetLinkedAccountsAsync(Guid userId, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+
         var rows = await db.PlaidAccounts
             .Where(a => db.PlaidItems.Any(i => i.Id == a.PlaidItemFk && i.UserId == userId))
             .Join(db.PlaidItems, a => a.PlaidItemFk, i => i.Id, (a, i) => new LinkedAccountView
@@ -163,6 +170,8 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, AppDbContext db
     /// </summary>
     public async Task DetachItemAsync(int plaidItemFk, Guid userId, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+
         var item = await db.PlaidItems
             .FirstOrDefaultAsync(i => i.Id == plaidItemFk && i.UserId == userId, ct);
 
@@ -219,9 +228,7 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, AppDbContext db
     /// </summary>
     public async Task<bool> IsLinkedAsync(Guid userId, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.PlaidItems.AnyAsync(i => i.UserId == userId, ct);
     }
 }
-
-
-

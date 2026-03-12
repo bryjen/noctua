@@ -171,7 +171,7 @@ public static class AuthEndpointsConfiguration
     {
         if (string.IsNullOrWhiteSpace(returnUrl))
         {
-            return "/dashboard";
+            return "/overview";
         }
 
         if (Uri.TryCreate(returnUrl, UriKind.Relative, out _)
@@ -180,7 +180,7 @@ public static class AuthEndpointsConfiguration
             return returnUrl;
         }
 
-        return "/dashboard";
+        return "/overview";
     }
 
     sealed record LoginForm(string? Email, string? Password, string? ReturnUrl);

@@ -1,0 +1,249 @@
+@page "/overview"
+@using ShadcnBlazor.Components.Card
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<PageTitle>Overview – SmartFinances</PageTitle>
+
+<div class="flex flex-col gap-6 px-6 py-6">
+    @RenderPageHeader
+    @RenderStatCards
+    <div class="grid grid-cols-5 gap-6">
+        <div class="col-span-3">@RenderSpendingByCategory</div>
+        <div class="col-span-2">@RenderRecentTransactions</div>
+    </div>
+    @RenderSavingsGoals
+</div>
+
+@code {
+
+    // ── Page header ──────────────────────────────────────────────────────────
+
+    private RenderFragment RenderPageHeader => __builder =>
+    {
+        <div class="flex items-start justify-between">
+            <div>
+                <h1 class="text-2xl font-bold text-foreground">Overview</h1>
+                <p class="text-sm text-muted-foreground mt-0.5">Welcome back! Here's your financial summary.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <Button Variant="Variant.Ghost">
+                    <LuDownload class="size-4 mr-1.5" />
+                    Export
+                </Button>
+                <Button Variant="Variant.Default">
+                    <LuPlus class="size-4 mr-1.5" />
+                    Add Transaction
+                </Button>
+            </div>
+        </div>
+    };
+
+    // ── Stat cards ───────────────────────────────────────────────────────────
+
+    private RenderFragment RenderStatCards => __builder =>
+    {
+        <div class="grid grid-cols-4 gap-4">
+            @foreach (var stat in Stats)
+            {
+                var s = stat;
+                <Card>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">@s.Label</span>
+                        <div class="flex items-center justify-center size-8 rounded-full bg-muted">
+                            @RenderIcon(s.IconName, "size-4 text-muted-foreground")
+                        </div>
+                    </div>
+                    <div class="text-2xl font-bold text-foreground">@s.Value</div>
+                    <div class="flex items-center gap-1 mt-1.5">
+                        @RenderIcon(TrendIcon(s.ChangePercent), $"size-3.5 {TrendColor(s.ChangePercent)}")
+                        <span class="text-xs @TrendColor(s.ChangePercent)">
+                            @(s.ChangePercent > 0 ? "+" : "")@s.ChangePercent% from last month
+                        </span>
+                    </div>
+                </Card>
+            }
+        </div>
+    };
+
+    // ── Spending by category ─────────────────────────────────────────────────
+
+    private RenderFragment RenderSpendingByCategory => __builder =>
+    {
+        <Card Class="h-full">
+            <Header>
+                <h3 class="text-base font-semibold text-foreground">Spending by Category</h3>
+                <p class="text-sm text-muted-foreground">Breakdown of your expenses</p>
+            </Header>
+            <ChildContent>
+                <div class="flex items-center gap-8">
+                    @* Donut chart *@
+                    <div class="relative shrink-0">
+                        <svg width="200" height="200" viewBox="0 0 200 200">
+                            <circle cx="100" cy="100" r="@DonutRadius"
+                                    fill="none"
+                                    stroke="hsl(var(--muted))"
+                                    stroke-width="@DonutStroke" />
+                            <g transform="rotate(-90 100 100)">
+                                @for (var i = 0; i < SpendingCategories.Count; i++)
+                                {
+                                    var idx = i;
+                                    var cat = SpendingCategories[idx];
+                                    var (dasharray, dashoffset) = GetDonutSegment(idx);
+                                    <circle cx="100" cy="100" r="@DonutRadius"
+                                            fill="none"
+                                            stroke="@cat.Color"
+                                            stroke-width="@DonutStroke"
+                                            stroke-dasharray="@dasharray"
+                                            stroke-dashoffset="@dashoffset"
+                                            stroke-linecap="butt" />
+                                }
+                            </g>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span class="text-xl font-bold text-foreground">@DonutTotalLabel</span>
+                            <span class="text-xs text-muted-foreground">total</span>
+                        </div>
+                    </div>
+
+                    @* Legend *@
+                    <div class="flex flex-col gap-3 flex-1">
+                        @foreach (var cat in SpendingCategories)
+                        {
+                            var c = cat;
+                            var pct = (double)c.Amount / (double)SpendingCategories.Sum(x => x.Amount) * 100;
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <div class="size-3 rounded-full shrink-0" style="background-color: @c.Color;"></div>
+                                    <span class="text-sm text-foreground">@c.Name</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <span class="text-xs text-muted-foreground">@pct.ToString("F0")%</span>
+                                    <span class="text-sm font-medium text-foreground">$@c.Amount.ToString("N0")</span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </ChildContent>
+        </Card>
+    };
+
+    // ── Recent transactions ───────────────────────────────────────────────────
+
+    private RenderFragment RenderRecentTransactions => __builder =>
+    {
+        <Card Class="h-full">
+            <Header>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-base font-semibold text-foreground">Recent Transactions</h3>
+                        <p class="text-sm text-muted-foreground">@Transactions.Count transactions this month</p>
+                    </div>
+                    <Button Variant="Variant.Ghost" Size="Size.Sm">View all</Button>
+                </div>
+            </Header>
+            <ChildContent>
+                <div class="flex flex-col">
+                    @foreach (var tx in Transactions)
+                    {
+                        var t = tx;
+                        <div class="flex items-center justify-between py-2.5 border-b border-border last:border-0">
+                            <div class="flex items-center gap-3">
+                                <div class="flex items-center justify-center size-9 rounded-full bg-muted shrink-0">
+                                    @RenderIcon(GetTransactionIcon(t.Category), "size-4 text-muted-foreground")
+                                </div>
+                                <div>
+                                    <div class="text-sm font-medium text-foreground">@t.Name</div>
+                                    <div class="text-xs text-muted-foreground">@t.Category</div>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-sm font-semibold @AmountColor(t.Amount)">@FormatAmount(t.Amount)</div>
+                                <div class="text-xs text-muted-foreground">@t.Date.ToString("MMM d")</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </ChildContent>
+        </Card>
+    };
+
+    // ── Savings goals ─────────────────────────────────────────────────────────
+
+    private RenderFragment RenderSavingsGoals => __builder =>
+    {
+        <Card>
+            <Header>
+                <h3 class="text-base font-semibold text-foreground">Savings Goals</h3>
+                <p class="text-sm text-muted-foreground">Track your progress towards financial targets</p>
+            </Header>
+            <ChildContent>
+                <div class="grid grid-cols-3 gap-6">
+                    @foreach (var goal in SavingsGoals)
+                    {
+                        var g = goal;
+                        var pct = GoalPercent(g);
+                        <div class="flex flex-col gap-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm font-medium text-foreground">@g.Name</span>
+                                <span class="text-xs text-muted-foreground">@pct.ToString("F0")%</span>
+                            </div>
+                            <div class="h-2 w-full rounded-full bg-muted overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-500"
+                                     style="width: @pct.ToString("F1")%; background-color: @g.Color;"></div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-muted-foreground">$@g.Current.ToString("N0")</span>
+                                <span class="text-xs text-muted-foreground">$@g.Target.ToString("N0")</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </ChildContent>
+        </Card>
+    };
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static RenderFragment RenderIcon(string iconName, string cssClass) => __builder =>
+    {
+        switch (iconName)
+        {
+            case "LuWallet":       <LuWallet       class="@cssClass" />
+                break;
+            case "LuTrendingUp":   <LuTrendingUp   class="@cssClass" />
+                break;
+            case "LuTrendingDown": <LuTrendingDown class="@cssClass" />
+                break;
+            case "LuTarget":       <LuTarget       class="@cssClass" />
+                break;
+            case "LuPiggyBank":    <LuPiggyBank    class="@cssClass" />
+                break;
+            case "LuShoppingCart": <LuShoppingCart class="@cssClass" />
+                break;
+            case "LuMonitor":      <LuMonitor      class="@cssClass" />
+                break;
+            case "LuCar":          <LuCar          class="@cssClass" />
+                break;
+            case "LuUtensils":     <LuUtensils     class="@cssClass" />
+                break;
+            case "LuDollarSign":   <LuDollarSign   class="@cssClass" />
+                break;
+            default:               <LuCircle       class="@cssClass" />
+                break;
+        }
+
+        ;
+    };
+
+    private static string GetTransactionIcon(string category) => category switch
+    {
+        "Groceries"     => "LuShoppingCart",
+        "Entertainment" => "LuMonitor",
+        "Transport"     => "LuCar",
+        "Dining"        => "LuUtensils",
+        "Income"        => "LuDollarSign",
+        _               => "LuCircle",
+    };
+}

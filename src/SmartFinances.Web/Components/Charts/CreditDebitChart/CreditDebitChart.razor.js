@@ -61,6 +61,7 @@ export function init(chartEl, data) {
         labels: data.labels ?? [],
         debit:  data.debit  ?? null,
         credit: data.credit ?? null,
+        defaultLabel: data.defaultLabel ?? "Net change",
     };
 
     const entryTargets = Array.from(document.querySelectorAll(".chart-improvement-animate"));
@@ -87,7 +88,7 @@ export function init(chartEl, data) {
         if (netColor) netColor.className = "font-mono " + (net > 0 ? "text-income" : net < 0 ? "text-expense" : "text-muted-foreground");
 
         const labelEl = document.getElementById("label");
-        if (labelEl) labelEl.innerText = isHover ? state.labels[idx] : "Net change — February";
+        if (labelEl) labelEl.innerText = isHover ? state.labels[idx] : state.defaultLabel;
 
         const valueEl = document.getElementById("value");
         if (valueEl) valueEl.innerText = (net < 0 ? "-$" : "$") + (parts[0] || "0");
@@ -147,6 +148,7 @@ export function update(chart, data) {
     chart.__state.labels = data.labels ?? [];
     chart.__state.debit  = data.debit  ?? null;
     chart.__state.credit = data.credit ?? null;
+    chart.__state.defaultLabel = data.defaultLabel ?? "Net change";
 
     chart.setOption(buildOption(chart.__state, false), { notMerge: true });
     chart.__updatePanel();

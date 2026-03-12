@@ -37,7 +37,7 @@
             }
 
             <div class="flex-1 flex flex-col gap-1 overflow-hidden pt-2">
-                <NavLink href="@ConstructHref("/")" class="@GetNavButtonClass(ConstructHref("/"))">
+                <NavLink href="@ConstructHref("overview")" class="@GetNavButtonClass(ConstructHref("overview"))">
                     <LuLayoutDashboard class="size-4 shrink-0" />
                     @if (!Collapsed) { <span class="text-sm whitespace-nowrap">Dashboard</span> }
                 </NavLink>
@@ -77,6 +77,6 @@
         </div>
     };
 
-    private string ConstructHref(string path) => $"/dashboard/{path.TrimStart('/').TrimEnd('/')}";
+    private string ConstructHref(string path) => $"/{path.TrimStart('/').TrimEnd('/')}";
 }
 

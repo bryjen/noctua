@@ -1,0 +1,316 @@
+@page "/debug/plaid-items"
+@layout DebugPageLayout
+@using Microsoft.EntityFrameworkCore
+@using SmartFinances.Web.Data
+@using SmartFinances.Web.Services.Plaid
+@using SmartFinances.Web.Services.User.Context
+@using ShadcnBlazor.Components.DataTable
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<PageTitle>Plaid Items - Debug</PageTitle>
+
+<div class="flex flex-col gap-4">
+    <div class="flex items-start justify-between">
+        <div>
+            <h1 class="text-xl font-bold text-foreground">Plaid Items</h1>
+            <p class="text-sm text-muted-foreground mt-0.5">
+                Inspect linked Plaid items and fully detach selected entries.
+            </p>
+        </div>
+        <Button Variant="Variant.Outline" Size="Size.Md" OnClick="ReloadAsync" Disabled="@(_isLoading || _isDetaching)">
+            @(_isLoading ? "Refreshing..." : "Refresh")
+        </Button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <div class="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+            @_errorMessage
+        </div>
+    }
+
+    <DataTable T="PlaidItemRow" Items="_items" MultiSelection
+               @bind-SelectedItems="_selectedItems"
+               Hover Striped Label="Plaid items - multi-select">
+        <ToolBarContent>
+            <div class="flex items-center justify-between w-full">
+                <h3 class="text-base font-semibold">Plaid Items</h3>
+                <div class="flex items-center gap-2">
+                    @if (_selectedItems.Count > 0)
+                    {
+                        <Button Variant="Variant.Destructive" Size="Size.Md"
+                                OnClick="DetachSelectedAsync"
+                                Disabled="@(_isDetaching || _isLoading)">
+                            @(_confirmDetach ? "Confirm detach" : "Detach selected")
+                        </Button>
+                        <Button Variant="Variant.Outline" Size="Size.Md"
+                                OnClick="@ClearSelection"
+                                Disabled="@(_isDetaching || _isLoading)">
+                            Clear selection
+                        </Button>
+                    }
+                </div>
+            </div>
+        </ToolBarContent>
+        <Columns>
+            <DataTableColumn T="PlaidItemRow" Title="Institution" Field="x => x.InstitutionName" Sortable>
+                <CellTemplate Context="x">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-medium @(x.IsMine ? "text-primary" : "text-foreground")">
+                            @(x.InstitutionName ?? "Unknown")
+                        </span>
+                        @if (x.IsMine)
+                        {
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary uppercase tracking-wider">
+                                Me
+                            </span>
+                        }
+                    </div>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="PlaidItemRow" Title="Owner" Field="x => x.UserId" Sortable>
+                <CellTemplate Context="x">
+                    <span class="text-xs font-mono text-muted-foreground" title="@x.UserId">@FormatUserId(x.UserId)</span>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="PlaidItemRow" Title="Plaid Item ID" Field="x => x.PlaidItemId" Sortable>
+                <CellTemplate Context="x">
+                    <span class="text-xs font-mono text-muted-foreground" title="@x.PlaidItemId">@FormatItemId(x.PlaidItemId)</span>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="PlaidItemRow" Title="Accounts" Field="x => x.AccountCount" Sortable>
+                <CellTemplate Context="x">
+                    <span class="text-sm text-foreground">@x.AccountCount</span>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="PlaidItemRow" Title="Status" Field="x => x.StatusRank" Sortable>
+                <CellTemplate Context="x">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium @StatusClass(x)">
+                        @StatusLabel(x)
+                    </span>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="PlaidItemRow" Title="Created" Field="x => x.CreatedAtUtc" Sortable>
+                <CellTemplate Context="x">
+                    <span class="text-xs text-muted-foreground whitespace-nowrap">@FormatDate(x.CreatedAtUtc)</span>
+                </CellTemplate>
+            </DataTableColumn>
+            <DataTableColumn T="PlaidItemRow" Title="Last Webhook" Field="x => x.LastWebhookReceivedAt" Sortable>
+                <CellTemplate Context="x">
+                    <span class="text-xs text-muted-foreground whitespace-nowrap">@FormatDate(x.LastWebhookReceivedAt)</span>
+                </CellTemplate>
+            </DataTableColumn>
+        </Columns>
+    </DataTable>
+
+    @if (_selectedItems.Count > 0)
+    {
+        <div class="rounded-md border border-border p-3 text-sm space-y-1 mt-4">
+            <p class="font-medium">@_selectedItems.Count selected:</p>
+            <p class="text-muted-foreground">@string.Join(", ", _selectedItems.Select(p => p.InstitutionName ?? p.PlaidItemId))</p>
+            @if (_confirmDetach)
+            {
+                <p class="text-xs text-destructive">
+                    This will remove transactions, accounts, and sync records for the selected items.
+                </p>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private sealed record PlaidItemRow(
+        int Id,
+        string PlaidItemId,
+        string? InstitutionName,
+        DateTime CreatedAtUtc,
+        bool InitialUpdateComplete,
+        bool HistoricalUpdateComplete,
+        DateTimeOffset? LastWebhookReceivedAt,
+        int AccountCount,
+        int StatusRank,
+        Guid UserId,
+        bool IsMine);
+
+    [Inject] private AppDbContext Db { get; set; } = null!;
+    [Inject] private IUserContext UserContext { get; set; } = null!;
+    [Inject] private PlaidAccountService PlaidAccountService { get; set; } = null!;
+
+    private readonly List<PlaidItemRow> _items = [];
+    private HashSet<PlaidItemRow> _selectedItems = [];
+    private Guid _userId;
+    private bool _isLoading;
+    private bool _isDetaching;
+    private bool _confirmDetach;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        _confirmDetach = false;
+        _selectedItems = [];
+
+        try
+        {
+            _userId = await UserContext.GetCurrentUserIdAsync();
+            var items = await Db.PlaidItems
+                .OrderBy(i => i.InstitutionName)
+                .ThenBy(i => i.Id)
+                .ToListAsync();
+
+            var itemIds = items.Select(i => i.Id).ToList();
+            var accountCounts = await Db.PlaidAccounts
+                .Where(a => itemIds.Contains(a.PlaidItemFk))
+                .GroupBy(a => a.PlaidItemFk)
+                .Select(g => new { g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Key, x => x.Count);
+
+            _items.Clear();
+            foreach (var item in items)
+            {
+                accountCounts.TryGetValue(item.Id, out var count);
+                _items.Add(new PlaidItemRow(
+                    item.Id,
+                    item.PlaidItemId,
+                    item.InstitutionName,
+                    item.CreatedAtUtc,
+                    item.InitialUpdateComplete,
+                    item.HistoricalUpdateComplete,
+                    item.LastWebhookReceivedAt,
+                    count,
+                    GetStatusRank(item.InitialUpdateComplete, item.HistoricalUpdateComplete),
+                    item.UserId,
+                    item.UserId == _userId));
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void ClearSelection()
+    {
+        _selectedItems = [];
+        _confirmDetach = false;
+    }
+
+    private async Task DetachSelectedAsync()
+    {
+        if (_selectedItems.Count == 0 || _isDetaching)
+        {
+            return;
+        }
+
+        if (!_confirmDetach)
+        {
+            _confirmDetach = true;
+            return;
+        }
+
+        _isDetaching = true;
+        _errorMessage = null;
+
+        try
+        {
+            foreach (var item in _selectedItems)
+            {
+                await PlaidAccountService.DetachItemAsync(item.Id, item.UserId);
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isDetaching = false;
+        }
+
+        await ReloadAsync();
+    }
+
+    private static string FormatUserId(Guid userId)
+    {
+        var s = userId.ToString();
+        return $"{s[..4]}...{s[^4..]}";
+    }
+
+    private static string FormatItemId(string itemId)
+    {
+        if (string.IsNullOrWhiteSpace(itemId))
+        {
+            return "-";
+        }
+
+        return itemId.Length <= 14 ? itemId : $"{itemId[..6]}...{itemId[^6..]}";
+    }
+
+    private static string FormatDate(DateTimeOffset? value)
+    {
+        return value.HasValue ? value.Value.UtcDateTime.ToString("yyyy-MM-dd HH:mm") : "-";
+    }
+
+    private static string FormatDate(DateTime value)
+    {
+        return value == default ? "-" : value.ToString("yyyy-MM-dd");
+    }
+
+    private static int GetStatusRank(bool initialComplete, bool historicalComplete)
+    {
+        if (historicalComplete)
+        {
+            return 2;
+        }
+
+        if (initialComplete)
+        {
+            return 1;
+        }
+
+        return 0;
+    }
+
+    private static string StatusLabel(PlaidItemRow item)
+    {
+        if (item.HistoricalUpdateComplete)
+        {
+            return "Historical complete";
+        }
+
+        if (item.InitialUpdateComplete)
+        {
+            return "Initial complete";
+        }
+
+        return "Pending";
+    }
+
+    private static string StatusClass(PlaidItemRow item)
+    {
+        if (item.HistoricalUpdateComplete)
+        {
+            return "bg-emerald-500/10 text-emerald-400";
+        }
+
+        if (item.InitialUpdateComplete)
+        {
+            return "bg-blue-500/10 text-blue-400";
+        }
+
+        return "bg-zinc-500/10 text-zinc-400";
+    }
+}
+
+

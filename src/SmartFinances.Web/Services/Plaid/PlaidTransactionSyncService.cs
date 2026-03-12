@@ -16,7 +16,7 @@ namespace SmartFinances.Web.Services.Plaid;
 /// </summary>
 public sealed class PlaidTransactionSyncService(
     PlaidClient plaidClient,
-    AppDbContext db,
+    IDbContextFactory<AppDbContext> dbFactory,
     PlaidTransactionMapper mapper,
     IOptions<PlaidSyncOptions> plaidSyncOptions)
 {
@@ -26,6 +26,7 @@ public sealed class PlaidTransactionSyncService(
     /// </summary>
     public async Task<PlaidSyncInfo> SyncTransactionsAsync(Guid userId, string trigger = "Manual", CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var items = await db.PlaidItems
             .Where(i => i.UserId == userId)
             .ToListAsync(ct);
@@ -45,7 +46,7 @@ public sealed class PlaidTransactionSyncService(
 
         foreach (var item in items)
         {
-            var itemResult = await SyncItemAsync(item, trigger, ct);
+            var itemResult = await SyncItemAsync(item.Id, trigger, ct);
             lastSyncInfo = itemResult;
             totalAdded += itemResult.Added;
             totalModified += itemResult.Modified;
@@ -77,6 +78,7 @@ public sealed class PlaidTransactionSyncService(
     /// </summary>
     public async Task<PlaidSyncInfo?> SyncItemByPlaidItemIdAsync(string plaidItemId, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var item = await db.PlaidItems
             .FirstOrDefaultAsync(i => i.PlaidItemId == plaidItemId, ct);
 
@@ -85,7 +87,7 @@ public sealed class PlaidTransactionSyncService(
             return null;
         }
 
-        return await SyncItemAsync(item, "Webhook", ct);
+        return await SyncItemAsync(item.Id, "Webhook", ct);
     }
 
     /// <summary>
@@ -97,6 +99,7 @@ public sealed class PlaidTransactionSyncService(
         bool? historicalUpdateComplete,
         CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var item = await db.PlaidItems.FirstOrDefaultAsync(i => i.PlaidItemId == plaidItemId, ct);
         if (item is null)
         {
@@ -122,6 +125,7 @@ public sealed class PlaidTransactionSyncService(
     /// </summary>
     public async Task<PlaidSyncInfo?> GetLastSyncInfoAsync(Guid userId, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var result = await db.PlaidSyncRecords
             .Where(r => db.PlaidItems.Any(i => i.Id == r.PlaidItemFk && i.UserId == userId))
             .OrderByDescending(r => r.SyncedAt)
@@ -147,8 +151,12 @@ public sealed class PlaidTransactionSyncService(
         return result;
     }
 
-    private async Task<PlaidSyncInfo> SyncItemAsync(PlaidItem item, string trigger, CancellationToken ct)
+    private async Task<PlaidSyncInfo> SyncItemAsync(int itemId, string trigger, CancellationToken ct)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var item = await db.PlaidItems.FindAsync([itemId], ct);
+        if (item is null) throw new InvalidOperationException("Plaid item not found.");
+
         var startTime = System.Diagnostics.Stopwatch.GetTimestamp();
         string? errorMessage = null;
         SyncWindow syncWindow;
@@ -179,9 +187,9 @@ public sealed class PlaidTransactionSyncService(
         }
 
         var durationMs = System.Diagnostics.Stopwatch.GetElapsedTime(startTime).TotalMilliseconds;
-        var added = await ApplyAddedAsync(syncWindow.Added, ct);
-        var modified = await ApplyModifiedAsync(syncWindow.Modified, ct);
-        var removed = await ApplyRemovedAsync(syncWindow.RemovedTransactionIds, ct);
+        var added = await ApplyAddedAsync(db, syncWindow.Added, ct);
+        var modified = await ApplyModifiedAsync(db, syncWindow.Modified, ct);
+        var removed = await ApplyRemovedAsync(db, syncWindow.RemovedTransactionIds, ct);
 
         var changedDates = syncWindow.Added
             .Concat(syncWindow.Modified)
@@ -215,7 +223,7 @@ public sealed class PlaidTransactionSyncService(
         item.Cursor = syncWindow.NextCursor;
         await db.SaveChangesAsync(ct);
 
-        await RefreshAccountsAndBalancesAsync(item.AccessToken, ct);
+        await RefreshAccountsAndBalancesAsync(db, item.AccessToken, ct);
 
         return new PlaidSyncInfo(
             item.InstitutionName,
@@ -249,7 +257,8 @@ public sealed class PlaidTransactionSyncService(
             var modified = new List<PlaidTransactionWriteModel>();
             var removed = new List<string>();
 
-            while (hasMore)
+            while (hasMore 
+                   && !ct.IsCancellationRequested)
             {
                 ct.ThrowIfCancellationRequested();
 
@@ -314,7 +323,7 @@ public sealed class PlaidTransactionSyncService(
         throw new InvalidOperationException("Plaid sync exhausted retries unexpectedly.");
     }
 
-    private async Task<int> ApplyAddedAsync(List<PlaidTransactionWriteModel> writeModels, CancellationToken ct)
+    private async Task<int> ApplyAddedAsync(AppDbContext db, List<PlaidTransactionWriteModel> writeModels, CancellationToken ct)
     {
         if (writeModels.Count == 0)
         {
@@ -341,7 +350,7 @@ public sealed class PlaidTransactionSyncService(
         return toInsert.Count;
     }
 
-    private async Task<int> ApplyModifiedAsync(List<PlaidTransactionWriteModel> writeModels, CancellationToken ct)
+    private async Task<int> ApplyModifiedAsync(AppDbContext db, List<PlaidTransactionWriteModel> writeModels, CancellationToken ct)
     {
         if (writeModels.Count == 0)
         {
@@ -386,7 +395,7 @@ public sealed class PlaidTransactionSyncService(
         return updatedCount + inserts.Count;
     }
 
-    private async Task<int> ApplyRemovedAsync(List<string> removedTransactionIds, CancellationToken ct)
+    private async Task<int> ApplyRemovedAsync(AppDbContext db, List<string> removedTransactionIds, CancellationToken ct)
     {
         if (removedTransactionIds.Count == 0)
         {
@@ -407,7 +416,7 @@ public sealed class PlaidTransactionSyncService(
         return toDelete.Count;
     }
 
-    private async Task RefreshAccountsAndBalancesAsync(string accessToken, CancellationToken ct)
+    private async Task RefreshAccountsAndBalancesAsync(AppDbContext db, string accessToken, CancellationToken ct)
     {
         var freshAccountsResponse = await plaidClient.AccountsGetAsync(
             new AccountsGetRequest { AccessToken = accessToken });
@@ -506,4 +515,3 @@ public sealed class PlaidTransactionSyncService(
         public int TotalFetched => Added.Count + Modified.Count + RemovedTransactionIds.Count;
     }
 }
-

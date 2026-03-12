@@ -83,19 +83,42 @@ h1:focus {
 
 html {
     overflow-y: auto;
-    scrollbar-gutter: stable;
-    background-color: hsl(var(--background));
+    background-color: var(--background);
+    
+    /* Firefox */
+    scrollbar-color: oklch(0.35 0.004 106) transparent;
+    scrollbar-width: thin;
+}
+
+body {
+    background-color: var(--background);
 }
 
 /* 
- * Shadcn (and similar libraries) inject inline padding-right to <body> on scroll-lock to prevent layout shift.
- * Since we use scrollbar-gutter: stable, the layout shift is already prevented native to the browser.
- * The injected padding thus creates a double-gap or exposes panels improperly. We override it here.
+ * Primary scrollbar aesthetic — Webkit
  */
-body[data-scroll-locked] {
-    padding-right: 0 !important;
-    --removed-body-scroll-bar-size: 0px !important;
+::-webkit-scrollbar {
+    width: 8px; /* Slightly wider than 6px for better usability while remains sleek */
+    height: 8px;
 }
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: oklch(0.35 0.004 106);
+    border-radius: 9999px; /* Pill style */
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: oklch(0.40 0.004 106);
+}
+
+/* 
+ * We let Shadcn/Radix handle scroll-locking padding.
+ * No local overrides for data-scroll-locked.
+ */
 
 /* Applied via JS interop on pages that must not reserve gutter space (e.g. chat) */
 html.no-scrollbar-gutter {

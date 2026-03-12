@@ -12,7 +12,7 @@ public partial class Home : ComponentBase
         const bool redirectToDash = true;
         if (redirectToDash)
         {
-            NavigationManager.NavigateTo("/dashboard");
+            NavigationManager.NavigateTo("/overview");
         }
         base.OnInitialized();
     }

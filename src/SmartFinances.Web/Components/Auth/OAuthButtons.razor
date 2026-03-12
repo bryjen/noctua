@@ -45,7 +45,7 @@
     private IOptions<OAuthSettings> OAuthOptions { get; set; } = null!;
 
     [Parameter]
-    public string ReturnUrl { get; set; } = "/dashboard";
+    public string ReturnUrl { get; set; } = "/overview";
 
     private bool HasGoogle => !string.IsNullOrWhiteSpace(OAuthOptions.Value.Google.ClientId)
                               && !string.IsNullOrWhiteSpace(OAuthOptions.Value.Google.ClientSecret);
@@ -55,7 +55,7 @@
 
     private void StartExternalLogin(string provider)
     {
-        var safeReturnUrl = string.IsNullOrWhiteSpace(ReturnUrl) ? "/dashboard" : ReturnUrl;
+        var safeReturnUrl = string.IsNullOrWhiteSpace(ReturnUrl) ? "/overview" : ReturnUrl;
         var encodedReturnUrl = Uri.EscapeDataString(safeReturnUrl);
         NavigationManager.NavigateTo($"/auth/external-login?provider={provider}&returnUrl={encodedReturnUrl}", forceLoad: true);
     }

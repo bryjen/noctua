@@ -1,0 +1,111 @@
+@page "/debug/sheet"
+@layout SmartFinances.Web.Layout.SubNavs.DebugPageLayout
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Card
+@using ShadcnBlazor.Components.Input
+@using ShadcnBlazor.Components.Select
+@using ShadcnBlazor.Components.Sheet
+@using ShadcnBlazor.Components.Sheet.Models
+@using ShadcnBlazor.Components.Sheet.Services
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using SmartFinances.Web.Pages.Dashboard.Debug
+
+@inject ISheetService SheetService
+
+<PageTitle>Sheet Debug</PageTitle>
+
+<div class="space-y-6">
+    <Card Class="space-y-4">
+        <div>
+            <p class="text-xs uppercase tracking-widest text-muted-foreground">Sheet Debug</p>
+            <p class="text-sm text-foreground/80">Adjust the position and size before launching the sheet.</p>
+        </div>
+        <div class="grid gap-4 lg:grid-cols-2">
+            <div>
+                <label class="text-xs text-muted-foreground font-semibold">Position</label>
+                <Select T="SheetSide" @bind-Value="_selectedSide" Size="Size.Lg" Class="w-full">
+                    @foreach (var side in Enum.GetValues<SheetSide>())
+                    {
+                        <SelectItem Value="@side" Text="@PrettySide(side)" />
+                    }
+                </Select>
+            </div>
+            <div>
+                <label class="text-xs text-muted-foreground font-semibold">Size</label>
+                <input class="@InputClass" type="text" value="@_size" @oninput="OnSizeChange" placeholder="20rem / 40vh" />
+                <p class="text-[0.7rem] text-muted-foreground mt-1">If you choose Left/Right the sheet will use this value as width; if Top/Bottom it becomes height.</p>
+            </div>
+        </div>
+        <Button OnClick="OpenSheetAsync" Class="w-full">Open Sheet</Button>
+    </Card>
+    <div class="grid gap-4 lg:grid-cols-2">
+        <Card>
+            <p class="text-sm font-semibold text-foreground">How it works</p>
+            <p class="mt-2 text-sm text-muted-foreground">
+                The demo uses <code>SheetService.Show&lt;SheetDemoContent&gt;</code>, passing the selected
+                <code>SheetOptions</code> so the sheet container animates from the chosen edge and the
+                <code>SheetDemoPayload</code> so the content can explain what size it is honoring.
+            </p>
+        </Card>
+        <Card>
+            <p class="text-sm font-semibold text-foreground">Quick reference</p>
+            <ul class="mt-2 text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                <li>The <strong>Size</strong> field controls width for Left/Right sheets and height for Top/Bottom sheets.</li>
+                <li><strong>Position</strong> only selects where the animation originates; it doesn’t move your viewport.</li>
+                <li>Leaving the field blank falls back to 20rem width or 40vh height.</li>
+            </ul>
+        </Card>
+    </div>
+</div>
+
+@code {
+    private const string InputClass = "h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+
+    private SheetSide _selectedSide = SheetSide.Right;
+    private string _size = "20rem";
+
+    private Task OpenSheetAsync()
+    {
+        var sizeName = _selectedSide is SheetSide.Top or SheetSide.Bottom ? "Height" : "Width";
+        var sizeValue = string.IsNullOrWhiteSpace(_size) ? null : _size;
+
+        var payload = new SheetDemoPayload
+        {
+            Title = "Interactive Sheet",
+            Body = "Use these controls to observe how the sheet behaves in different positions.",
+            Side = _selectedSide,
+            SizeName = sizeName,
+            SizeValue = sizeValue ?? (sizeName == "Width" ? "20rem" : "40vh")
+        };
+
+        var options = new SheetOptions
+        {
+            Side = _selectedSide,
+            Size = sizeValue
+        };
+
+        var parameters = new SheetParameters
+        {
+            { nameof(SheetDemoContent.Payload), payload },
+            { nameof(SheetOptions), options }
+        };
+
+        SheetService.Show<SheetDemoContent>(parameters);
+        return Task.CompletedTask;
+    }
+
+    private static string PrettySide(SheetSide side) => side switch
+    {
+        SheetSide.Left => "Left",
+        SheetSide.Right => "Right",
+        SheetSide.Top => "Top",
+        SheetSide.Bottom => "Bottom",
+        _ => "Unknown"
+    };
+
+    private void OnSizeChange(ChangeEventArgs args)
+    {
+        _size = args.Value?.ToString()?.Trim() ?? string.Empty;
+    }
+}
+

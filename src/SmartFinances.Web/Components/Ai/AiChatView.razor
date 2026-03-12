@@ -224,7 +224,7 @@
                 if (historyProvider?.SessionDbKey is string key)
                 {
                     // Replace so Back button works naturally
-                    Nav.NavigateTo($"/dashboard/chat/{key}", replace: true);
+                    Nav.NavigateTo($"/chat/{key}", replace: true);
                 }
             }
         }

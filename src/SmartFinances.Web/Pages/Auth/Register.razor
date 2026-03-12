@@ -113,7 +113,7 @@
     }
 
     private string NormalizedReturnUrl => string.IsNullOrWhiteSpace(ReturnUrl)
-        ? "/dashboard"
+        ? "/overview"
         : ReturnUrl!;
 
     private void TogglePassword() => ShowPassword = !ShowPassword;

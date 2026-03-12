@@ -1,0 +1,178 @@
+@page "/debug/snackbar"
+@layout DebugPageLayout
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Card
+@using ShadcnBlazor.Components.Select
+@using SmartFinances.Web.Components.Snackbar
+@inject ISnackbar SnackbarService
+
+<PageTitle>Snackbar Debug - SmartFinances</PageTitle>
+
+<div class="space-y-6">
+    <Card Class="space-y-4">
+        <div>
+            <p class="text-xs uppercase tracking-widest text-muted-foreground">Snackbar Debug</p>
+            <p class="text-sm text-foreground/80">ShadCN toast visuals with a Mud-style snackbar API.</p>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-3">
+            <div class="space-y-1">
+                <label class="text-xs text-muted-foreground font-semibold">Severity</label>
+                <Select T="SnackbarSeverity" @bind-Value="_severity" Size="ShadcnBlazor.Components.Shared.Models.Enums.Size.Sm" Class="w-full">
+                    @foreach (var severity in Enum.GetValues<SnackbarSeverity>())
+                    {
+                        <SelectItem Value="@severity" Text="@severity.ToString()" />
+                    }
+                </Select>
+            </div>
+            <div class="space-y-1">
+                <label class="text-xs text-muted-foreground font-semibold">Variant</label>
+                <Select T="SnackbarVariant" @bind-Value="_variant" Size="ShadcnBlazor.Components.Shared.Models.Enums.Size.Sm" Class="w-full">
+                    @foreach (var variant in Enum.GetValues<SnackbarVariant>())
+                    {
+                        <SelectItem Value="@variant" Text="@variant.ToString()" />
+                    }
+                </Select>
+            </div>
+            <div class="space-y-1">
+                <label class="text-xs text-muted-foreground font-semibold">Position</label>
+                <Select T="SnackbarPosition" @bind-Value="_position" Size="ShadcnBlazor.Components.Shared.Models.Enums.Size.Sm" Class="w-full">
+                    @foreach (var position in Enum.GetValues<SnackbarPosition>())
+                    {
+                        <SelectItem Value="@position" Text="@ToFriendlyPosition(position)" />
+                    }
+                </Select>
+            </div>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-3">
+            <div class="space-y-1">
+                <label class="text-xs text-muted-foreground font-semibold">Visible (ms)</label>
+                <input class="@InputClass" type="number" min="500" step="100" @bind-value="_visibleDuration" @bind-value:event="oninput" />
+            </div>
+            <div class="space-y-1">
+                <label class="text-xs text-muted-foreground font-semibold">Show transition (ms)</label>
+                <input class="@InputClass" type="number" min="0" step="50" @bind-value="_showDuration" @bind-value:event="oninput" />
+            </div>
+            <div class="space-y-1">
+                <label class="text-xs text-muted-foreground font-semibold">Hide transition (ms)</label>
+                <input class="@InputClass" type="number" min="0" step="50" @bind-value="_hideDuration" @bind-value:event="oninput" />
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-6 text-sm">
+            <label class="inline-flex items-center gap-2 text-muted-foreground">
+                <input type="checkbox" class="h-4 w-4 accent-primary" @bind="_requireInteraction" />
+                Require interaction
+            </label>
+            <label class="inline-flex items-center gap-2 text-muted-foreground">
+                <input type="checkbox" class="h-4 w-4 accent-primary" @bind="_showCloseIcon" />
+                Show close icon
+            </label>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+            <Button OnClick="ShowFromControls">Show snackbar</Button>
+            <Button Variant="ShadcnBlazor.Components.Shared.Models.Enums.Variant.Outline" OnClick="ShowTransactionApplied">Preset: applied</Button>
+            <Button Variant="ShadcnBlazor.Components.Shared.Models.Enums.Variant.Outline" OnClick="ShowFailure">Preset: failure</Button>
+            <Button Variant="ShadcnBlazor.Components.Shared.Models.Enums.Variant.Outline" OnClick="ShowEventCreated">Preset: event created</Button>
+            <Button Variant="ShadcnBlazor.Components.Shared.Models.Enums.Variant.Outline" OnClick="ClearAll">Clear all</Button>
+        </div>
+    </Card>
+
+    <Card>
+        <p class="text-sm font-semibold text-foreground">Current payload</p>
+        <div class="mt-2 text-xs text-muted-foreground space-y-1">
+            <p>Severity: <span class="text-foreground">@_severity</span></p>
+            <p>Variant: <span class="text-foreground">@_variant</span></p>
+            <p>Position: <span class="text-foreground">@ToFriendlyPosition(_position)</span></p>
+            <p>Durations: <span class="text-foreground">@_visibleDuration/@_showDuration/@_hideDuration ms</span></p>
+            <p>Flags: <span class="text-foreground">RequireInteraction=@_requireInteraction, CloseIcon=@_showCloseIcon</span></p>
+        </div>
+    </Card>
+</div>
+
+@code {
+    private const string InputClass = "h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+
+    private SnackbarSeverity _severity = SnackbarSeverity.Normal;
+    private SnackbarVariant _variant = SnackbarVariant.Filled;
+    private SnackbarPosition _position = SnackbarPosition.TopCenter;
+
+    private int _visibleDuration = 3200;
+    private int _showDuration = 200;
+    private int _hideDuration = 200;
+
+    private bool _requireInteraction;
+    private bool _showCloseIcon = true;
+
+    private void ShowFromControls()
+    {
+        Show($"Demo snackbar ({_severity}) at {ToFriendlyPosition(_position)} at {CurrentTime()}.", _severity);
+    }
+
+    private void ShowTransactionApplied()
+    {
+        _severity = SnackbarSeverity.Success;
+        _variant = SnackbarVariant.Filled;
+        _position = SnackbarPosition.TopCenter;
+        _requireInteraction = false;
+        _showCloseIcon = true;
+        Show($"Applied to 5 transactions successfully at {CurrentTime()}.", SnackbarSeverity.Success);
+    }
+
+    private void ShowFailure()
+    {
+        _severity = SnackbarSeverity.Error;
+        _variant = SnackbarVariant.Filled;
+        _position = SnackbarPosition.TopCenter;
+        _requireInteraction = true;
+        _showCloseIcon = true;
+        Show($"Failed to update transactions at {CurrentTime()}. Try again in a moment.", SnackbarSeverity.Error);
+    }
+
+    private void ShowEventCreated()
+    {
+        _severity = SnackbarSeverity.Info;
+        _variant = SnackbarVariant.Outlined;
+        _position = SnackbarPosition.TopCenter;
+        _requireInteraction = false;
+        _showCloseIcon = true;
+        Show($"Event has been created\n{CurrentTime()}", SnackbarSeverity.Info, "Undo");
+    }
+
+    private void Show(string message, SnackbarSeverity severity, string? actionLabel = null)
+    {
+        SnackbarService.Add(message, severity, config =>
+        {
+            config.SnackbarVariant = _variant;
+            config.Position = _position;
+            config.VisibleStateDuration = _visibleDuration;
+            config.ShowTransitionDuration = _showDuration;
+            config.HideTransitionDuration = _hideDuration;
+            config.RequireInteraction = _requireInteraction;
+            config.ShowCloseIcon = _showCloseIcon;
+            config.ActionLabel = actionLabel;
+        });
+    }
+
+    private void ClearAll() => SnackbarService.Clear();
+
+    private static string CurrentTime() => DateTime.Now.ToString("h:mm:ss tt");
+
+    private static string ToFriendlyPosition(SnackbarPosition position) => position switch
+    {
+        SnackbarPosition.TopLeft => "Top Left",
+        SnackbarPosition.TopCenter => "Top Center",
+        SnackbarPosition.TopRight => "Top Right",
+        SnackbarPosition.BottomLeft => "Bottom Left",
+        SnackbarPosition.BottomCenter => "Bottom Center",
+        SnackbarPosition.BottomRight => "Bottom Right",
+        _ => position.ToString()
+    };
+}
+
+
+
+
+

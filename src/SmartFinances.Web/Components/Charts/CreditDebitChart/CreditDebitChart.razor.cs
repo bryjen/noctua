@@ -17,6 +17,7 @@ public partial class CreditDebitChart : ComponentBase, IAsyncDisposable
     [Parameter] public IReadOnlyList<double>? Credit { get; set; }
     [Parameter] public string Class { get; set; } = "";
     [Parameter] public string Style { get; set; } = "width: 100%;";
+    [Parameter] public string DefaultLabel { get; set; } = "Net change";
 
     protected override void OnParametersSet()
     {
@@ -46,6 +47,7 @@ public partial class CreditDebitChart : ComponentBase, IAsyncDisposable
         labels = Labels,
         debit  = Debit,
         credit = Credit,
+        defaultLabel = DefaultLabel,
     };
 
     public async ValueTask DisposeAsync()

@@ -8,7 +8,7 @@ using AppUser = SmartFinances.Web.Models.User.User;
 namespace SmartFinances.Web.Services.User.Context;
 
 public sealed class DemoUserContext(
-    AppDbContext db,
+    IDbContextFactory<AppDbContext> dbFactory,
     IOptions<AuthModeOptions> authModeOptions) : IUserContext
 {
     public async Task<Guid> GetCurrentUserIdAsync()
@@ -16,6 +16,7 @@ public sealed class DemoUserContext(
         var opts = authModeOptions.Value;
         var userId = opts.DemoUserId;
 
+        await using var db = await dbFactory.CreateDbContextAsync();
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId);
         if (user == null)
         {

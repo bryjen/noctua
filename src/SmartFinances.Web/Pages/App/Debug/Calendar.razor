@@ -1,0 +1,168 @@
+@page "/debug/calendar"
+@layout DebugPageLayout
+
+<div class="p-8 flex flex-col gap-10 bg-background min-h-screen text-foreground">
+    <h1 class="text-2xl font-bold">Calendar Debug</h1>
+
+    @* --- DatePicker --- *@
+    <div class="flex flex-col gap-6">
+        <h2 class="text-xl font-semibold border-b border-border pb-2">DatePicker</h2>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Default</h3>
+            <DatePicker @bind-Value="_dpDefault" />
+            <p class="text-sm text-muted-foreground">Selected: <strong>@(_dpDefault?.ToString("yyyy-MM-dd") ?? "none")</strong></p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Sizes</h3>
+            <div class="flex flex-col gap-2">
+                <DatePicker @bind-Value="_dpSm" Size="DatePickerSize.Sm" Placeholder="Small (Sm)" />
+                <DatePicker @bind-Value="_dpMd" Size="DatePickerSize.Md" Placeholder="Medium (Md) — default" />
+                <DatePicker @bind-Value="_dpLg" Size="DatePickerSize.Lg" Placeholder="Large (Lg)" />
+            </div>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Clearable</h3>
+            <DatePicker @bind-Value="_dpClearable" Clearable="true" />
+            <p class="text-sm text-muted-foreground">Selected: <strong>@(_dpClearable?.ToString("yyyy-MM-dd") ?? "none")</strong></p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Disabled</h3>
+            <DatePicker Value="_dpDisabled" Disabled="true" />
+        </section>
+    </div>
+
+    @* --- DateRangePicker --- *@
+    <div class="flex flex-col gap-6">
+        <h2 class="text-xl font-semibold border-b border-border pb-2">DateRangePicker</h2>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Default</h3>
+            <DateRangePicker @bind-RangeStart="_drDefault_S" @bind-RangeEnd="_drDefault_E" />
+            <p class="text-sm text-muted-foreground">
+                Range: <strong>@(_drDefault_S?.ToString("yyyy-MM-dd") ?? "—")</strong> to <strong>@(_drDefault_E?.ToString("yyyy-MM-dd") ?? "—")</strong>
+            </p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Sizes</h3>
+            <div class="flex flex-col gap-2">
+                <DateRangePicker @bind-RangeStart="_drSm_S" @bind-RangeEnd="_drSm_E" Size="DatePickerSize.Sm" Placeholder="Small (Sm)" />
+                <DateRangePicker @bind-RangeStart="_drMd_S" @bind-RangeEnd="_drMd_E" Size="DatePickerSize.Md" Placeholder="Medium (Md) — default" />
+                <DateRangePicker @bind-RangeStart="_drLg_S" @bind-RangeEnd="_drLg_E" Size="DatePickerSize.Lg" Placeholder="Large (Lg)" />
+            </div>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Clearable</h3>
+            <DateRangePicker @bind-RangeStart="_drClearable_S" @bind-RangeEnd="_drClearable_E" Clearable="true" />
+            <p class="text-sm text-muted-foreground">
+                Range: <strong>@(_drClearable_S?.ToString("yyyy-MM-dd") ?? "—")</strong> to <strong>@(_drClearable_E?.ToString("yyyy-MM-dd") ?? "—")</strong>
+            </p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Disabled</h3>
+            <DateRangePicker RangeStart="_drDisabled_S" RangeEnd="_drDisabled_E" Disabled="true" />
+        </section>
+    </div>
+
+    @* --- MonthPicker --- *@
+    <div class="flex flex-col gap-6">
+        <h2 class="text-xl font-semibold border-b border-border pb-2">MonthPicker</h2>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Default</h3>
+            <MonthPicker @bind-Month="_mpMonth" @bind-Year="_mpYear" />
+            <p class="text-sm text-muted-foreground">Selected: month <strong>@_mpMonth</strong>, year <strong>@_mpYear</strong></p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Sizes</h3>
+            <div class="flex flex-col gap-2">
+                <MonthPicker @bind-Month="_mpSmMonth" @bind-Year="_mpSmYear" Size="DatePickerSize.Sm" />
+                <MonthPicker @bind-Month="_mpMdMonth" @bind-Year="_mpMdYear" Size="DatePickerSize.Md" />
+                <MonthPicker @bind-Month="_mpLgMonth" @bind-Year="_mpLgYear" Size="DatePickerSize.Lg" />
+            </div>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Disabled</h3>
+            <MonthPicker Month="_mpDisabledMonth" Year="_mpDisabledYear" Disabled="true" />
+        </section>
+    </div>
+
+    @* --- CalendarView (raw) --- *@
+    <div class="flex flex-col gap-6">
+        <h2 class="text-xl font-semibold border-b border-border pb-2">CalendarView (raw)</h2>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Single</h3>
+            <CalendarView Mode="CalendarMode.Single" @bind-Value="_cvSingle" />
+            <p class="text-sm text-muted-foreground">Selected: <strong>@(_cvSingle?.ToString("yyyy-MM-dd") ?? "none")</strong></p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Range</h3>
+            <CalendarView Mode="CalendarMode.Range" @bind-RangeStart="_cvRangeStart" @bind-RangeEnd="_cvRangeEnd" />
+            <p class="text-sm text-muted-foreground">
+                Range: <strong>@(_cvRangeStart?.ToString("yyyy-MM-dd") ?? "—")</strong>
+                to <strong>@(_cvRangeEnd?.ToString("yyyy-MM-dd") ?? "—")</strong>
+            </p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">Constrained (today to +30 days)</h3>
+            <CalendarView Mode="CalendarMode.Single" @bind-Value="_cvConstrained" MinDate="_today" MaxDate="_today.AddDays(30)" />
+            <p class="text-sm text-muted-foreground">Selected: <strong>@(_cvConstrained?.ToString("yyyy-MM-dd") ?? "none")</strong></p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wide">No Outside Days</h3>
+            <CalendarView Mode="CalendarMode.Single" @bind-Value="_cvNoOutside" ShowOutsideDays="false" />
+            <p class="text-sm text-muted-foreground">Selected: <strong>@(_cvNoOutside?.ToString("yyyy-MM-dd") ?? "none")</strong></p>
+        </section>
+    </div>
+</div>
+
+@code {
+    // DatePicker
+    private DateOnly? _dpDefault;
+    private DateOnly? _dpSm;
+    private DateOnly? _dpMd;
+    private DateOnly? _dpLg;
+    private DateOnly? _dpClearable;
+    private readonly DateOnly _dpDisabled = new(2026, 1, 1);
+
+    // DateRangePicker
+    private DateOnly? _drDefault_S, _drDefault_E;
+    private DateOnly? _drSm_S, _drSm_E;
+    private DateOnly? _drMd_S, _drMd_E;
+    private DateOnly? _drLg_S, _drLg_E;
+    private DateOnly? _drClearable_S, _drClearable_E;
+    private readonly DateOnly _drDisabled_S = new(2026, 1, 1);
+    private readonly DateOnly _drDisabled_E = new(2026, 1, 15);
+
+    // MonthPicker
+    private int _mpMonth = DateTime.Today.Month;
+    private int _mpYear = DateTime.Today.Year;
+    private int _mpSmMonth = DateTime.Today.Month;
+    private int _mpSmYear = DateTime.Today.Year;
+    private int _mpMdMonth = DateTime.Today.Month;
+    private int _mpMdYear = DateTime.Today.Year;
+    private int _mpLgMonth = DateTime.Today.Month;
+    private int _mpLgYear = DateTime.Today.Year;
+    private readonly int _mpDisabledMonth = DateTime.Today.Month;
+    private readonly int _mpDisabledYear = DateTime.Today.Year;
+
+    // CalendarView (raw)
+    private DateOnly? _cvSingle;
+    private DateOnly? _cvRangeStart;
+    private DateOnly? _cvRangeEnd;
+    private DateOnly? _cvConstrained;
+    private DateOnly? _cvNoOutside;
+    private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Today);
+}

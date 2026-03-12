@@ -24,10 +24,10 @@ public class BudgetService(TransactionService transactionService)
         return new BudgetMonthRange(month, year, start, end);
     }
 
-    public async Task<List<CategorySpend>> GetCategorySpendAsync(int month, int year, string? accountId = null)
+    public async Task<List<CategorySpend>> GetCategorySpendAsync(int month, int year, string? accountId = null, CancellationToken ct = default)
     {
         var range = GetMonthRange(month, year);
-        var transactions = await transactionService.GetForDateRangeAsync(range.Start, range.End, accountId);
+        var transactions = await transactionService.GetForDateRangeAsync(range.Start, range.End, accountId, ct);
 
         return transactions
             .Where(IsBudgetDebit)
@@ -41,14 +41,14 @@ public class BudgetService(TransactionService transactionService)
             .ToList();
     }
 
-    public async Task<List<SubcategorySpend>> GetSubcategorySpendAsync(int month, int year, string category, string? accountId = null)
+    public async Task<List<SubcategorySpend>> GetSubcategorySpendAsync(int month, int year, string category, string? accountId = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(category))
             throw new ArgumentException("Category is required.", nameof(category));
 
         var normalizedCategory = NormalizeCategory(category);
         var range = GetMonthRange(month, year);
-        var transactions = await transactionService.GetForDateRangeAsync(range.Start, range.End, accountId);
+        var transactions = await transactionService.GetForDateRangeAsync(range.Start, range.End, accountId, ct);
 
         return transactions
             .Where(IsBudgetDebit)

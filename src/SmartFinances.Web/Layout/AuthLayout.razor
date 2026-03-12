@@ -1,3 +1,4 @@
+@using SmartFinances.Web.Components.Layout
 @inherits LayoutComponentBase
 @inject NavigationManager Navigation
 
@@ -17,15 +18,13 @@
         </div>
     </div>
 
-    <div class="text-primary relative hidden h-full flex-col p-10 lg:flex">
-        <div
-            class="bg-primary/5 absolute inset-0"
-            style="background-image:url(@(Assets["./imgs/auth.png"]));background-size:cover;background-position:center">
-        </div>
-        <div class="relative z-20 mt-auto max-w-3xl text-white/70">
-            <blockquote class="leading-normal text-balance">
-                &ldquo;This library has saved me countless hours of work and helped me deliver stunning ideas faster than ever before.&rdquo;
-            </blockquote>
-        </div>
+    <div class="text-primary relative hidden h-full flex-col lg:flex overflow-hidden">
+        <HeroCanvas>
+            <div class="relative z-20 mt-auto mb-12 max-w-3xl text-white/70 px-10">
+                <blockquote class="leading-normal font-mono text-balance text-sm font-medium">
+                    &ldquo;It’s rare to find a tool that cuts through the noise. I spend less time hunting for transaction details and more time making informed decisions about where my money actually goes.&rdquo;
+                </blockquote>
+            </div>
+        </HeroCanvas>
     </div>
 </div>

@@ -13,7 +13,7 @@ public static class DbConfiguration
         var options = configuration.GetSection(DatabaseOptions.SectionName).Get<DatabaseOptions>()
                       ?? new DatabaseOptions();
 
-        services.AddDbContext<AppDbContext>(db =>
+        services.AddDbContextFactory<AppDbContext>(db =>
         {
             switch (options.Provider)
             {

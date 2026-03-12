@@ -71,7 +71,7 @@
     public void Dispose()                   => Nav.LocationChanged -= OnLocationChanged;
     private void OnLocationChanged(object? _, LocationChangedEventArgs __) => StateHasChanged();
     
-    private string ConstructHref(string path) => $"/dashboard/debug/{path.TrimStart('/').TrimEnd('/')}";
+    private string ConstructHref(string path) => $"/debug/{path.TrimStart('/').TrimEnd('/')}";
 
     private string NavClass(string href)
     {
