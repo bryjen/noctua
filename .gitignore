@@ -18,6 +18,8 @@ src/SmartFinances.Web/smartfinances.db-wal
 /artifacts
 /temp
 
+.env.example
+
 # Local .terraform directories
 **/.terraform/*
 
