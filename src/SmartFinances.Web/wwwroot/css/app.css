@@ -473,9 +473,6 @@
   .mr-2 {
     margin-right: calc(var(--spacing) * 2);
   }
-  .mb-0\.5 {
-    margin-bottom: calc(var(--spacing) * 0.5);
-  }
   .mb-1 {
     margin-bottom: calc(var(--spacing) * 1);
   }
@@ -511,9 +508,6 @@
   }
   .mb-\[10vh\] {
     margin-bottom: 10vh;
-  }
-  .ml-1 {
-    margin-left: calc(var(--spacing) * 1);
   }
   .ml-2 {
     margin-left: calc(var(--spacing) * 2);
@@ -585,10 +579,6 @@
   .size-6 {
     width: calc(var(--spacing) * 6);
     height: calc(var(--spacing) * 6);
-  }
-  .size-7 {
-    width: calc(var(--spacing) * 7);
-    height: calc(var(--spacing) * 7);
   }
   .size-8 {
     width: calc(var(--spacing) * 8);
@@ -691,9 +681,6 @@
   .h-screen {
     height: 100vh;
   }
-  .max-h-32 {
-    max-height: calc(var(--spacing) * 32);
-  }
   .max-h-60 {
     max-height: calc(var(--spacing) * 60);
   }
@@ -720,9 +707,6 @@
   }
   .min-h-16 {
     min-height: calc(var(--spacing) * 16);
-  }
-  .min-h-\[24px\] {
-    min-height: 24px;
   }
   .min-h-\[400px\] {
     min-height: 400px;
@@ -855,9 +839,6 @@
   }
   .max-w-\[14rem\] {
     max-width: 14rem;
-  }
-  .max-w-\[70\%\] {
-    max-width: 70%;
   }
   .max-w-\[150px\] {
     max-width: 150px;
@@ -1221,12 +1202,6 @@
   .rounded-r-md {
     border-top-right-radius: calc(var(--radius) - 2px);
     border-bottom-right-radius: calc(var(--radius) - 2px);
-  }
-  .rounded-br-sm {
-    border-bottom-right-radius: calc(var(--radius) - 4px);
-  }
-  .rounded-bl-sm {
-    border-bottom-left-radius: calc(var(--radius) - 4px);
   }
   .border {
     border-style: var(--tw-border-style);
@@ -2040,10 +2015,6 @@
     --tw-leading: var(--leading-relaxed);
     line-height: var(--leading-relaxed);
   }
-  .leading-snug {
-    --tw-leading: var(--leading-snug);
-    line-height: var(--leading-snug);
-  }
   .leading-tight {
     --tw-leading: var(--leading-tight);
     line-height: var(--leading-tight);
@@ -2484,15 +2455,6 @@
   }
   .\[animation-delay\:0\.4s\] {
     animation-delay: 0.4s;
-  }
-  .\[animation-delay\:0ms\] {
-    animation-delay: 0ms;
-  }
-  .\[animation-delay\:150ms\] {
-    animation-delay: 150ms;
-  }
-  .\[animation-delay\:300ms\] {
-    animation-delay: 300ms;
   }
   .ring-inset {
     --tw-ring-inset: inset;
