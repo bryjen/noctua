@@ -1,85 +1,191 @@
 @page "/overview"
 @using ShadcnBlazor.Components.Card
 @using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.DataTable
 @using ShadcnBlazor.Components.Shared.Models.Enums
 
 <PageTitle>Overview – SmartFinances</PageTitle>
 
-<div class="flex flex-col gap-6 px-6 py-6">
-    @RenderPageHeader
-    @RenderStatCards
-    <div class="grid grid-cols-5 gap-6">
-        <div class="col-span-3">@RenderSpendingByCategory</div>
-        <div class="col-span-2">@RenderRecentTransactions</div>
+<div class="flex flex-col gap-8 px-8 py-8 max-w-7xl mx-auto">
+    @* --- Header & Quick Actions --- *@
+    <div class="flex flex-col gap-4">
+        <h1 class="text-3xl font-semibold tracking-tight text-foreground">Welcome, Jane</h1>
     </div>
-    @RenderSavingsGoals
+
+    @* --- Main Grid Rows --- *@
+    <div class="flex flex-col gap-10">
+        @* Row 1: Balance, Accounts, Credit *@
+        <div class="grid grid-cols-12 gap-6 items-stretch">
+            <div class="col-span-12 lg:col-span-5">
+                @RenderHeroBalance
+            </div>
+            <div class="col-span-12 lg:col-span-4">
+                @RenderAccountsList
+            </div>
+            <div class="col-span-12 lg:col-span-3">
+                @RenderCreditCardDetail
+            </div>
+        </div>
+
+        @* Date Selectors Section *@
+        <div class="flex flex-col gap-6">
+            <div class="flex items-center gap-1 bg-muted/30 p-1 rounded-lg w-fit">
+                @foreach (var range in DateRangeOptions)
+                {
+                    var isSelected = SelectedDateRange == range;
+                    <button class="@(isSelected ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground text-opacity-70") text-[11px] px-4 py-1.5 rounded-md font-medium transition-all"
+                            @onclick="() => SelectedDateRange = range">
+                        @range
+                    </button>
+                }
+            </div>
+
+            @* Row 2: Money In, Money Out, Spending Breakdown *@
+            <div class="grid grid-cols-12 gap-6 items-stretch">
+                <div class="col-span-12 lg:col-span-4">
+                    @RenderMovementSection(MoneyIn, "Money in", "text-emerald-500", "Top sources")
+                </div>
+                <div class="col-span-12 lg:col-span-4">
+                    @RenderMovementSection(MoneyOut, "Money out", "text-foreground", "Top spend")
+                </div>
+                <div class="col-span-12 lg:col-span-4">
+                    @RenderSpendingByCategory
+                </div>
+            </div>
+        </div>
+
+        @* Row 3: Transactions Table *@
+        <div class="flex flex-col gap-6">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xl font-bold">Transactions</h2>
+                <span class="text-sm text-primary font-medium cursor-pointer hover:underline flex items-center">
+                    View all <LuArrowRight class="size-3 ml-1" />
+                </span>
+            </div>
+            
+            <div class="grid grid-cols-12 gap-6">
+                @* User said 3rd row is just transactions table. I'll include both small and large for now or just the large one? 
+                   Reference image had a large one. Let's stick to the large DataTable. *@
+                <div class="col-span-12">
+                    @RenderDetailedTransactionsTable
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @code {
+    // ── Hero Balance ─────────────────────────────────────────────────────────
 
-    // ── Page header ──────────────────────────────────────────────────────────
-
-    private RenderFragment RenderPageHeader => __builder =>
+    private RenderFragment RenderHeroBalance => __builder =>
     {
-        <div class="flex items-start justify-between">
-            <div>
-                <h1 class="text-2xl font-bold text-foreground">Overview</h1>
-                <p class="text-sm text-muted-foreground mt-0.5">Welcome back! Here's your financial summary.</p>
-            </div>
-            <div class="flex items-center gap-2">
-                <Button Variant="Variant.Ghost">
-                    <LuDownload class="size-4 mr-1.5" />
-                    Export
-                </Button>
-                <Button Variant="Variant.Default">
-                    <LuPlus class="size-4 mr-1.5" />
-                    Add Transaction
-                </Button>
-            </div>
-        </div>
-    };
-
-    // ── Stat cards ───────────────────────────────────────────────────────────
-
-    private RenderFragment RenderStatCards => __builder =>
-    {
-        <div class="grid grid-cols-4 gap-4">
-            @foreach (var stat in Stats)
-            {
-                var s = stat;
-                <Card>
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">@s.Label</span>
-                        <div class="flex items-center justify-center size-8 rounded-full bg-muted">
-                            @RenderIcon(s.IconName, "size-4 text-muted-foreground")
+        <Card Class="h-full bg-card/50 border-white/[0.05] shadow-xl overflow-hidden relative group">
+            <div class="p-6 pb-0">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-medium text-muted-foreground">SmartFinances balance</span>
+                        <div class="size-4 rounded-full bg-blue-500/20 flex items-center justify-center">
+                            <LuCheck class="size-2.5 text-blue-500" />
                         </div>
                     </div>
-                    <div class="text-2xl font-bold text-foreground">@s.Value</div>
-                    <div class="flex items-center gap-1 mt-1.5">
-                        @RenderIcon(TrendIcon(s.ChangePercent), $"size-3.5 {TrendColor(s.ChangePercent)}")
-                        <span class="text-xs @TrendColor(s.ChangePercent)">
-                            @(s.ChangePercent > 0 ? "+" : "")@s.ChangePercent% from last month
+                    <div class="flex items-center gap-1 bg-muted/50 rounded-md p-0.5">
+                        <Button Variant="Variant.Ghost" Size="Size.Sm" Class="size-7"><LuTrendingUp class="size-3.5" /></Button>
+                        <Button Variant="Variant.Secondary" Size="Size.Sm" Class="size-7 bg-background shadow-sm"><LuLayoutGrid class="size-3.5" /></Button>
+                    </div>
+                </div>
+                
+                <div class="flex flex-col">
+                    <div class="text-4xl font-bold tracking-tight text-foreground">$5,216,471.18</div>
+                    <div class="flex items-center gap-2 mt-2">
+                        <span class="text-sm text-muted-foreground border-b border-dashed border-muted-foreground/30 cursor-help">Last 30 days</span>
+                        <span class="text-sm font-medium text-emerald-500 flex items-center">
+                            <LuArrowUpRight class="size-3 mr-1" />
+                            $1.7M
+                        </span>
+                        <span class="text-sm font-medium text-rose-500 flex items-center">
+                            <LuArrowDownRight class="size-3 mr-1" />
+                            -$421K
                         </span>
                     </div>
-                </Card>
-            }
-        </div>
+                </div>
+            </div>
+
+            @* Placeholder Chart *@
+            <div class="h-48 mt-4 w-full relative">
+                <svg class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 400 100">
+                    <defs>
+                        <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="hsl(var(--primary))" stop-opacity="0.2" />
+                            <stop offset="100%" stop-color="hsl(var(--primary))" stop-opacity="0" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M0,80 Q50,75 100,85 T200,60 T300,70 T400,30 L400,100 L0,100 Z" fill="url(#chartGradient)" />
+                    <path d="M0,80 Q50,75 100,85 T200,60 T300,70 T400,30" 
+                          fill="none" 
+                          stroke="hsl(var(--primary))" 
+                          stroke-width="2" 
+                          stroke-linecap="round" />
+                </svg>
+                <div class="absolute bottom-4 left-0 right-0 px-6 flex justify-between text-[10px] text-muted-foreground uppercase tracking-widest font-mono">
+                    <span>Feb 16</span>
+                    <span>Feb 21</span>
+                    <span>Feb 26</span>
+                    <span>Mar 3</span>
+                    <span>Mar 8</span>
+                </div>
+            </div>
+        </Card>
     };
 
-    // ── Spending by category ─────────────────────────────────────────────────
+    // ── Accounts List ────────────────────────────────────────────────────────
+
+    private RenderFragment RenderAccountsList => __builder =>
+    {
+        <Card Class="h-full bg-card/50 border-white/[0.05] shadow-xl">
+            <Header>
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-foreground uppercase tracking-wider">Accounts</h3>
+                    <div class="flex items-center gap-1">
+                        <Button Variant="Variant.Ghost" Size="Size.Sm" Class="size-7"><LuPlus class="size-3.5" /></Button>
+                        <Button Variant="Variant.Ghost" Size="Size.Sm" Class="size-7"><LuEllipsisVertical class="size-3.5" /></Button>
+                    </div>
+                </div>
+            </Header>
+            <ChildContent>
+                <div class="flex flex-col gap-1">
+                    @foreach (var acc in Accounts)
+                    {
+                        <div class="flex items-center justify-between p-3 rounded-lg hover:bg-muted/30 transition-colors cursor-pointer group">
+                            <div class="flex items-center gap-3">
+                                <div class="size-8 rounded-full bg-muted flex items-center justify-center border border-white/[0.05]">
+                                    @RenderIcon(acc.Icon, "size-4 text-muted-foreground group-hover:text-primary transition-colors")
+                                </div>
+                                <span class="text-sm font-medium">@acc.Name</span>
+                            </div>
+                            <span class="text-sm font-semibold font-mono">@acc.Balance.ToString("C2")</span>
+                        </div>
+                    }
+                    <Button Variant="Variant.Ghost" Class="w-full justify-start text-xs text-muted-foreground hover:text-foreground mt-2">
+                        View all accounts
+                    </Button>
+                </div>
+            </ChildContent>
+        </Card>
+    };
+
+    // ── Spending by Category ─────────────────────────────────────────────────
 
     private RenderFragment RenderSpendingByCategory => __builder =>
     {
-        <Card Class="h-full">
+        <Card Class="h-full bg-card/50 border-white/[0.05] shadow-xl">
             <Header>
-                <h3 class="text-base font-semibold text-foreground">Spending by Category</h3>
-                <p class="text-sm text-muted-foreground">Breakdown of your expenses</p>
+                <h3 class="text-sm font-semibold text-foreground uppercase tracking-wider">Spending Breakdown</h3>
             </Header>
             <ChildContent>
-                <div class="flex items-center gap-8">
+                <div class="flex items-center justify-around py-4">
                     @* Donut chart *@
                     <div class="relative shrink-0">
-                        <svg width="200" height="200" viewBox="0 0 200 200">
+                        <svg width="180" height="180" viewBox="0 0 200 200">
                             <circle cx="100" cy="100" r="@DonutRadius"
                                     fill="none"
                                     stroke="hsl(var(--muted))"
@@ -95,31 +201,27 @@
                                             stroke="@cat.Color"
                                             stroke-width="@DonutStroke"
                                             stroke-dasharray="@dasharray"
-                                            stroke-dashoffset="@dashoffset"
-                                            stroke-linecap="butt" />
+                                            stroke-dashoffset="@dashoffset" />
                                 }
                             </g>
                         </svg>
                         <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                            <span class="text-xl font-bold text-foreground">@DonutTotalLabel</span>
-                            <span class="text-xs text-muted-foreground">total</span>
+                            <span class="text-2xl font-bold">@DonutTotalLabel</span>
+                            <span class="text-[10px] uppercase tracking-tighter text-muted-foreground">This Month</span>
                         </div>
                     </div>
 
                     @* Legend *@
-                    <div class="flex flex-col gap-3 flex-1">
+                    <div class="grid grid-cols-1 gap-y-2">
                         @foreach (var cat in SpendingCategories)
                         {
                             var c = cat;
                             var pct = (double)c.Amount / (double)SpendingCategories.Sum(x => x.Amount) * 100;
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-2">
-                                    <div class="size-3 rounded-full shrink-0" style="background-color: @c.Color;"></div>
-                                    <span class="text-sm text-foreground">@c.Name</span>
-                                </div>
-                                <div class="flex items-center gap-3">
-                                    <span class="text-xs text-muted-foreground">@pct.ToString("F0")%</span>
-                                    <span class="text-sm font-medium text-foreground">$@c.Amount.ToString("N0")</span>
+                            <div class="flex items-center gap-3">
+                                <div class="size-2 rounded-full" style="background-color: @c.Color;"></div>
+                                <div class="flex flex-col">
+                                    <span class="text-xs font-medium">@c.Name</span>
+                                    <span class="text-[10px] text-muted-foreground">@pct.ToString("F0")% • @c.Amount.ToString("C0")</span>
                                 </div>
                             </div>
                         }
@@ -129,38 +231,160 @@
         </Card>
     };
 
-    // ── Recent transactions ───────────────────────────────────────────────────
+    // ── Credit Card Detail ───────────────────────────────────────────────────
 
-    private RenderFragment RenderRecentTransactions => __builder =>
+    private RenderFragment RenderCreditCardDetail => __builder =>
     {
-        <Card Class="h-full">
+        <Card Class="h-full bg-card/50 border-white/[0.05] shadow-xl">
             <Header>
                 <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-foreground uppercase tracking-wider">Credit Card</h3>
+                    <LuCreditCard class="size-4 text-muted-foreground" />
+                </div>
+            </Header>
+            <ChildContent>
+                <div class="flex flex-col gap-6">
                     <div>
-                        <h3 class="text-base font-semibold text-foreground">Recent Transactions</h3>
-                        <p class="text-sm text-muted-foreground">@Transactions.Count transactions this month</p>
+                        <div class="text-2xl font-bold mb-1">$12,505.87</div>
+                        <div class="flex items-center gap-2 mb-4">
+                            <div class="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
+                                <div class="h-full bg-primary" style="width: 45%;"></div>
+                                <div class="h-full bg-slate-500/50" style="width: 20%;"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between text-[11px] text-muted-foreground">
+                            <span>Balance • Pending</span>
+                            <span class="font-mono">$21,249 available</span>
+                        </div>
                     </div>
-                    <Button Variant="Variant.Ghost" Size="Size.Sm">View all</Button>
+
+                    <div class="flex items-center justify-between pt-2 border-t border-white/[0.05]">
+                        <div class="flex flex-col">
+                            <span class="text-[10px] uppercase text-muted-foreground">Autopay</span>
+                            <span class="text-sm font-medium">Mar 18</span>
+                        </div>
+                        <Button Size="Size.Sm" Class="bg-foreground text-background hover:bg-foreground/90">Pay</Button>
+                    </div>
+                </div>
+            </ChildContent>
+        </Card>
+    };
+
+    // ── Recent Transactions ──────────────────────────────────────────────────
+
+    private RenderFragment RenderDetailedTransactionsTable => __builder =>
+    {
+        <div class="flex flex-col gap-4">
+            <div class="flex items-center gap-1 bg-muted/30 p-1 rounded-lg w-fit">
+                @foreach (var tab in new[] { "Recent", "My transactions", "Monthly money in", "Monthly money out", "Operating expenses" })
+                {
+                    var isTabActive = ActiveTxTab == tab;
+                    <button class="@(isTabActive ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground") text-xs px-3 py-1.5 rounded-md font-medium transition-all"
+                            @onclick="() => ActiveTxTab = tab">
+                        @tab
+                    </button>
+                }
+            </div>
+
+            <DataTable T="DetailedTransaction"
+                       DataProvider="FetchDetailedTransactionsAsync"
+                       Class="border-none bg-transparent"
+                       Hover="true">
+                <Columns>
+                    <DataTableColumn T="DetailedTransaction" Title="Date" Field="@(t => t.Date)">
+                        <CellTemplate Context="t">
+                            <span class="text-xs text-muted-foreground">@t.Date.ToString("MMM d")</span>
+                        </CellTemplate>
+                    </DataTableColumn>
+
+                    <DataTableColumn T="DetailedTransaction" Title="To/From" Field="@(t => t.Entity)">
+                        <CellTemplate Context="t">
+                            <div class="flex items-center gap-3">
+                                <div class="size-8 rounded-full bg-muted/50 border border-white/[0.05] flex items-center justify-center text-[10px] font-bold">
+                                    @if (!string.IsNullOrEmpty(t.AvatarUrl))
+                                    {
+                                        <img src="@t.AvatarUrl" class="size-full rounded-full" />
+                                    }
+                                    else
+                                    {
+                                        <span>@t.AvatarInitials</span>
+                                    }
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-semibold">@t.Entity</span>
+                                    @if (!string.IsNullOrEmpty(t.Status))
+                                    {
+                                        <span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-500 font-bold uppercase">@t.Status</span>
+                                    }
+                                </div>
+                            </div>
+                        </CellTemplate>
+                    </DataTableColumn>
+
+                    <DataTableColumn T="DetailedTransaction" Title="Amount" Field="@(t => t.Amount)">
+                        <CellTemplate Context="t">
+                            <span class="text-xs font-bold font-mono @(t.Amount > 0 ? "text-emerald-500" : "text-foreground")">
+                                @(t.Amount > 0 ? "+" : "")@t.Amount.ToString("C2")
+                            </span>
+                        </CellTemplate>
+                    </DataTableColumn>
+
+                    <DataTableColumn T="DetailedTransaction" Title="Account" Field="@(t => t.Account)">
+                        <CellTemplate Context="t">
+                            <span class="text-xs text-muted-foreground">@t.Account</span>
+                        </CellTemplate>
+                    </DataTableColumn>
+
+                    <DataTableColumn T="DetailedTransaction" Title="Method" Field="@(t => t.Method)">
+                        <CellTemplate Context="t">
+                            <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                @if (t.Method.Contains("Transfer"))
+                                {
+                                    <LuArrowRight class="size-3" />
+                                }
+                                else if (t.Amount < 0)
+                                {
+                                    <LuArrowLeft class="size-3" />
+                                }
+                                else
+                                {
+                                    <LuArrowRight class="size-3" />
+                                }
+                                @t.Method
+                            </div>
+                        </CellTemplate>
+                    </DataTableColumn>
+                </Columns>
+            </DataTable>
+        </div>
+    };
+
+    // ── Money Movement ──────────────────────────────────────────────────────
+    private RenderFragment RenderRecentTransactions => __builder =>
+    {
+        <Card Class="h-full bg-card/50 border-white/[0.05] shadow-xl flex flex-col">
+            <Header>
+                <div class="flex items-center justify-between pb-2 border-b border-white/[0.05]">
+                    <h3 class="text-sm font-semibold text-foreground uppercase tracking-wider">Recent Transactions</h3>
+                    <Button Variant="Variant.Ghost" Size="Size.Sm" Class="text-xs h-7 hover:bg-muted/50">View all</Button>
                 </div>
             </Header>
             <ChildContent>
                 <div class="flex flex-col">
                     @foreach (var tx in Transactions)
                     {
-                        var t = tx;
-                        <div class="flex items-center justify-between py-2.5 border-b border-border last:border-0">
+                        <div class="flex items-center justify-between py-3 border-b border-white/[0.05] last:border-0 hover:bg-muted/20 transition-colors px-2 rounded-md cursor-pointer group">
                             <div class="flex items-center gap-3">
-                                <div class="flex items-center justify-center size-9 rounded-full bg-muted shrink-0">
-                                    @RenderIcon(GetTransactionIcon(t.Category), "size-4 text-muted-foreground")
+                                <div class="size-8 rounded-full bg-muted flex items-center justify-center border border-white/[0.05] group-hover:bg-primary/10 transition-colors">
+                                    @RenderIcon(GetTransactionIcon(tx.Category), "size-3.5 text-muted-foreground group-hover:text-primary")
                                 </div>
-                                <div>
-                                    <div class="text-sm font-medium text-foreground">@t.Name</div>
-                                    <div class="text-xs text-muted-foreground">@t.Category</div>
+                                <div class="flex flex-col">
+                                    <span class="text-xs font-semibold">@tx.Name</span>
+                                    <span class="text-[10px] text-muted-foreground font-mono">@tx.Date.ToString("MMM d") • @tx.Category</span>
                                 </div>
                             </div>
-                            <div class="text-right">
-                                <div class="text-sm font-semibold @AmountColor(t.Amount)">@FormatAmount(t.Amount)</div>
-                                <div class="text-xs text-muted-foreground">@t.Date.ToString("MMM d")</div>
+                            <div class="text-xs font-bold font-mono @(tx.Amount < 0 ? "text-rose-500" : "text-emerald-500")">
+                                @(tx.Amount > 0 ? "+" : "")@tx.Amount.ToString("C2")
                             </div>
                         </div>
                     }
@@ -169,81 +393,89 @@
         </Card>
     };
 
-    // ── Savings goals ─────────────────────────────────────────────────────────
-
-    private RenderFragment RenderSavingsGoals => __builder =>
+    private RenderFragment RenderMovementSection(MovementSection movementSection, string title, string amountColor, string listTitle) => __builder =>
     {
-        <Card>
-            <Header>
-                <h3 class="text-base font-semibold text-foreground">Savings Goals</h3>
-                <p class="text-sm text-muted-foreground">Track your progress towards financial targets</p>
-            </Header>
-            <ChildContent>
-                <div class="grid grid-cols-3 gap-6">
-                    @foreach (var goal in SavingsGoals)
+        <Card Class="h-full bg-card/50 border-white/[0.05] shadow-xl p-6 flex flex-col gap-6">
+            <div>
+                <div class="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
+                    <span>@title</span>
+                    <LuInfo class="size-3.5" />
+                </div>
+                <div class="text-2xl font-bold @amountColor">@movementSection.Total.ToString("C2")</div>
+            </div>
+
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-muted-foreground mb-3 font-bold">@listTitle</div>
+                <div class="flex flex-col gap-4">
+                    @foreach (var source in movementSection.TopSources)
                     {
-                        var g = goal;
-                        var pct = GoalPercent(g);
-                        <div class="flex flex-col gap-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-medium text-foreground">@g.Name</span>
-                                <span class="text-xs text-muted-foreground">@pct.ToString("F0")%</span>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="size-8 rounded-full bg-muted/50 border border-white/[0.05] flex items-center justify-center">
+                                    @RenderIcon(source.IconName, "size-4 text-muted-foreground")
+                                </div>
+                                <span class="text-xs font-medium">@source.Name</span>
                             </div>
-                            <div class="h-2 w-full rounded-full bg-muted overflow-hidden">
-                                <div class="h-full rounded-full transition-all duration-500"
-                                     style="width: @pct.ToString("F1")%; background-color: @g.Color;"></div>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs text-muted-foreground">$@g.Current.ToString("N0")</span>
-                                <span class="text-xs text-muted-foreground">$@g.Target.ToString("N0")</span>
-                            </div>
+                            <span class="text-xs font-bold font-mono">@Math.Abs(source.Amount).ToString("C2")</span>
                         </div>
                     }
+                    <div class="flex items-center gap-2 text-xs text-muted-foreground mt-1 cursor-pointer hover:text-foreground">
+                        <div class="size-8 rounded-full bg-muted/30 flex items-center justify-center">
+                            <LuArrowUpRight class="size-4" />
+                        </div>
+                        <span>View all</span>
+                    </div>
                 </div>
-            </ChildContent>
+            </div>
+
+            <div class="mt-auto pt-6 border-t border-white/[0.05]">
+                <div class="flex items-end justify-between gap-4">
+                    <div>
+                        <div class="text-[10px] text-muted-foreground mb-1">Last 3 months average</div>
+                        <div class="text-sm font-bold font-mono">@((movementSection.Last3MonthsAvg / 1000).ToString("N0"))K</div>
+                    </div>
+                    <div class="flex items-end gap-1 h-8">
+                        @foreach (var val in movementSection.ChartData)
+                        {
+                            <div class="w-4 bg-primary/20 rounded-t-sm" style="height: @(val * 100)%;"></div>
+                        }
+                    </div>
+                </div>
+            </div>
         </Card>
     };
-
-    // ── Helpers ───────────────────────────────────────────────────────────────
 
     private static RenderFragment RenderIcon(string iconName, string cssClass) => __builder =>
     {
         switch (iconName)
         {
-            case "LuWallet":       <LuWallet       class="@cssClass" />
-                break;
-            case "LuTrendingUp":   <LuTrendingUp   class="@cssClass" />
-                break;
-            case "LuTrendingDown": <LuTrendingDown class="@cssClass" />
-                break;
-            case "LuTarget":       <LuTarget       class="@cssClass" />
-                break;
-            case "LuPiggyBank":    <LuPiggyBank    class="@cssClass" />
-                break;
-            case "LuShoppingCart": <LuShoppingCart class="@cssClass" />
-                break;
-            case "LuMonitor":      <LuMonitor      class="@cssClass" />
-                break;
-            case "LuCar":          <LuCar          class="@cssClass" />
-                break;
-            case "LuUtensils":     <LuUtensils     class="@cssClass" />
-                break;
-            case "LuDollarSign":   <LuDollarSign   class="@cssClass" />
-                break;
-            default:               <LuCircle       class="@cssClass" />
-                break;
+            case "LuSend":          <LuSend          class="@cssClass" /> break;
+            case "LuArrowLeftRight":<LuArrowLeftRight class="@cssClass" /> break;
+            case "LuPlus":          <LuPlus          class="@cssClass" /> break;
+            case "LuFileText":      <LuFileText      class="@cssClass" /> break;
+            case "LuTrendingUp":    <LuTrendingUp    class="@cssClass" /> break;
+            case "LuLayoutGrid":    <LuLayoutGrid    class="@cssClass" /> break;
+            case "LuCheck":         <LuCheck         class="@cssClass" /> break;
+            case "LuArrowUpRight":  <LuArrowUpRight  class="@cssClass" /> break;
+            case "LuArrowDownRight":<LuArrowDownRight class="@cssClass" /> break;
+            case "LuCreditCard":    <LuCreditCard    class="@cssClass" /> break;
+            case "LuBox":           <LuBox           class="@cssClass" /> break;
+            case "LuBriefcase":     <LuBriefcase     class="@cssClass" /> break;
+            case "LuArrowDownLeft": <LuArrowDownLeft class="@cssClass" /> break;
+            case "LuShoppingCart":  <LuShoppingCart  class="@cssClass" /> break;
+            case "LuMonitor":       <LuMonitor       class="@cssClass" /> break;
+            case "LuCar":           <LuCar           class="@cssClass" /> break;
+            case "LuUtensils":      <LuUtensils      class="@cssClass" /> break;
+            case "LuDollarSign":    <LuDollarSign    class="@cssClass" /> break;
+            case "LuEllipsisVertical": <LuEllipsisVertical class="@cssClass" /> break;
+            case "LuGlobe":         <LuGlobe         class="@cssClass" /> break;
+            case "LuUser":          <LuUser          class="@cssClass" /> break;
+            case "LuInfo":          <LuInfo          class="@cssClass" /> break;
+            case "LuChevronLeft":   <LuChevronLeft   class="@cssClass" /> break;
+            case "LuChevronRight":  <LuChevronRight  class="@cssClass" /> break;
+            case "LuArrowRight":    <LuArrowRight    class="@cssClass" /> break;
+            case "LuArrowLeft":     <LuArrowLeft     class="@cssClass" /> break;
+            default:                <LuCircle        class="@cssClass" /> break;
         }
-
-        ;
-    };
-
-    private static string GetTransactionIcon(string category) => category switch
-    {
-        "Groceries"     => "LuShoppingCart",
-        "Entertainment" => "LuMonitor",
-        "Transport"     => "LuCar",
-        "Dining"        => "LuUtensils",
-        "Income"        => "LuDollarSign",
-        _               => "LuCircle",
     };
 }

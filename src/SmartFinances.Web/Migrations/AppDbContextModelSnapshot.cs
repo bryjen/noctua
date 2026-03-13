@@ -65,6 +65,9 @@ namespace SmartFinances.Web.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Title")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -76,6 +79,39 @@ namespace SmartFinances.Web.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Sessions", "noctua");
+                });
+
+            modelBuilder.Entity("SmartFinances.Web.Models.EfCore.TrackedBudget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("LimitAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Month", "Year");
+
+                    b.ToTable("TrackedBudgets", "noctua");
                 });
 
             modelBuilder.Entity("SmartFinances.Web.Models.Plaid.DetachedPlaidItem", b =>

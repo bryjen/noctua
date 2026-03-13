@@ -53,6 +53,7 @@ builder.Services.AddScoped<PlaidAccountService>();
 builder.Services.AddScoped<PlaidTransactionSyncService>();
 builder.Services.AddSingleton<PlaidWebhookTracker>();
 builder.Services.AddScoped<BudgetService>();
+builder.Services.AddScoped<TrackedBudgetService>();
 builder.Services.AddScoped<BudgetStateService>();
 builder.Services.AddScoped<TransactionStateService>();
 

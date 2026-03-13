@@ -4,6 +4,7 @@ using ShadcnBlazor.Components.Sheet.Models;
 using ShadcnBlazor.Components.Sheet.Services;
 using SmartFinances.Web.Components;
 using SmartFinances.Web.Components.Charts.DoughnutChart;
+using SmartFinances.Web.Components.Sheets;
 using SmartFinances.Web.Models;
 using SmartFinances.Web.Services;
 using SmartFinances.Web.Services.User.Context;
@@ -17,6 +18,9 @@ public partial class Budget : ComponentBase, IAsyncDisposable
 {
     [Inject]
     private BudgetService BudgetService { get; set; } = null!;
+
+    [Inject]
+    private TrackedBudgetService TrackedBudgetService { get; set; } = null!;
 
     [Inject]
     private TransactionService TransactionService { get; set; } = null!;
@@ -47,6 +51,8 @@ public partial class Budget : ComponentBase, IAsyncDisposable
 
     protected bool IsLoading { get; set; }
     protected string? ErrorMessage { get; set; }
+
+    protected List<TrackedBudgetService.TrackedBudgetViewModel> TrackedBudgets { get; set; } = [];
     
     private CancellationTokenSource? _cts;
     private CancellationToken CancellationToken => _cts?.Token ?? default;
@@ -126,6 +132,7 @@ public partial class Budget : ComponentBase, IAsyncDisposable
         IsLoading = true;
         ErrorMessage = null;
         CategorySections = [];
+        TrackedBudgets = [];
         SelectedCategoryTransactions = [];
         SubcategoryChartData = [];
 
@@ -152,6 +159,10 @@ public partial class Budget : ComponentBase, IAsyncDisposable
                 CategorySections.Add(new CategorySection(category, subcategories));
             }
 
+            // Load tracked budgets for this month
+            TrackedBudgets = await TrackedBudgetService.GetViewModelsAsync(
+                userId, Month, Year, categories, ct);
+
             // Restore previously selected category if it still exists in this month's data
             if (SelectedCategory is not null)
             {
@@ -175,6 +186,7 @@ public partial class Budget : ComponentBase, IAsyncDisposable
             ErrorMessage = ex.Message;
             MonthRange = null;
             CategorySections = [];
+            TrackedBudgets = [];
         }
         finally
         {
@@ -415,6 +427,48 @@ public partial class Budget : ComponentBase, IAsyncDisposable
 
         SheetService.Show<TransactionInspectorDialog>(parameters);
         return Task.CompletedTask;
+    }
+
+    protected async Task OpenAddBudgetSheetAsync()
+    {
+        var categories = CategorySections
+            .Select(s => s.Category.Category)
+            .OrderBy(c => c)
+            .ToList();
+
+        var userId = await UserContext.GetCurrentUserIdAsync();
+
+        var options = new SheetOptions
+        {
+            Size = "420px"
+        };
+
+        Func<string, decimal, Task> onConfirm = async (category, limit) =>
+        {
+            await TrackedBudgetService.AddAsync(userId, category, Month, Year, limit);
+            // Reload tracked budgets after adding
+            var spend = CategorySections.Select(s => s.Category).ToList();
+            TrackedBudgets = await TrackedBudgetService.GetViewModelsAsync(userId, Month, Year, spend);
+            await InvokeAsync(StateHasChanged);
+        };
+
+        var parameters = new SheetParameters
+        {
+            { nameof(AddBudgetSheet.Categories), categories },
+            { nameof(AddBudgetSheet.OnConfirm), onConfirm },
+            { nameof(SheetOptions), options }
+        };
+
+        SheetService.Show<AddBudgetSheet>(parameters);
+    }
+
+    protected async Task DeleteTrackedBudgetAsync(Guid id)
+    {
+        await TrackedBudgetService.DeleteAsync(id);
+        var userId = await UserContext.GetCurrentUserIdAsync();
+        var spend = CategorySections.Select(s => s.Category).ToList();
+        TrackedBudgets = await TrackedBudgetService.GetViewModelsAsync(userId, Month, Year, spend);
+        StateHasChanged();
     }
 
     protected bool IsTransactionInSelectedSubcategory(Transaction t)

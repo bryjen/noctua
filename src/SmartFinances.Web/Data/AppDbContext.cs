@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using SmartFinances.Web.Models;
 using SmartFinances.Web.Models.Plaid;
 using SmartFinances.Web.Models.User;
+using SmartFinances.Web.Models.EfCore;
 using SmartFinances.Web.Models.EfCore.Ai;
 
 namespace SmartFinances.Web.Data;
@@ -19,6 +20,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PlaidSyncRecord> PlaidSyncRecords => Set<PlaidSyncRecord>();
     public DbSet<DetachedPlaidItem> DetachedPlaidItems => Set<DetachedPlaidItem>();
     
+    // Budgets
+    public DbSet<TrackedBudget> TrackedBudgets => Set<TrackedBudget>();
+
     // AI Persistence
     public DbSet<SessionEntity> Sessions => Set<SessionEntity>();
     public DbSet<ChatMessageEntity> ChatMessages => Set<ChatMessageEntity>();
@@ -143,6 +147,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.InstitutionName).HasMaxLength(256);
             entity.HasIndex(e => e.UserId);
             entity.HasIndex(e => e.PlaidItemId).IsUnique();
+        });
+
+        // TrackedBudget
+        modelBuilder.Entity<TrackedBudget>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Category).IsRequired().HasMaxLength(128);
+            entity.Property(e => e.LimitAmount).HasColumnType("decimal(18,2)");
+            entity.HasIndex(e => new { e.UserId, e.Month, e.Year });
         });
 
         // AI Persistence Mappings

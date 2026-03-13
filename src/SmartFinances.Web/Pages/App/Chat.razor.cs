@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using SmartFinances.Web.Components.Layout;
 using SmartFinances.Web.Models.EfCore.Ai;
 using SmartFinances.Web.Services.Ai.Persistence;
@@ -9,6 +10,7 @@ public partial class Chat : ComponentBase
 {
     [Inject] private SessionManager SessionManager { get; set; } = null!;
     [Inject] private NavigationManager Nav { get; set; } = null!;
+    [Inject] private IJSRuntime JS { get; set; } = null!;
 
     [Parameter] public string? SessionId { get; set; }
 
@@ -42,6 +44,37 @@ public partial class Chat : ComponentBase
     protected void StartNewConversation()
     {
         Nav.NavigateTo("/chat");
+    }
+
+    protected async Task DeleteSession(string id)
+    {
+        await SessionManager.DeleteSessionAsync(id);
+        Sessions = await SessionManager.GetSessionsAsync();
+        
+        if (SessionId == id)
+        {
+            Nav.NavigateTo("/chat");
+        }
+        else
+        {
+            StateHasChanged();
+        }
+    }
+
+    protected async Task RenameSession(SessionEntity session)
+    {
+        var newTitle = await JS.InvokeAsync<string>("prompt", "Enter new chat name:", session.Title ?? $"Chat {Truncate(session.Id, 8)}");
+        if (!string.IsNullOrWhiteSpace(newTitle))
+        {
+            await SessionManager.UpdateSessionTitleAsync(session.Id, newTitle);
+            Sessions = await SessionManager.GetSessionsAsync();
+            StateHasChanged();
+        }
+    }
+
+    protected void ShareSession(string id)
+    {
+        // Placeholder for share functionality
     }
 
     protected static string Truncate(string s, int max) =>

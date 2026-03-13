@@ -74,38 +74,50 @@
     private RenderFragment RenderTabControls => __builder =>
     {
         <div class="flex justify-between items-center">
-            <div class="inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground w-fit">
-                <button type="button"
-                        role="tab"
-                        class="@GetTabTriggerClass("all")"
-                        @onclick="@(() => ActiveTab = "all")"
-                        data-state="@(ActiveTab == "all" ? "active" : "inactive")">
-                    All
-                </button>
-                <button type="button"
-                        role="tab"
-                        class="@GetTabTriggerClass("tracked")"
-                        @onclick="@(() => ActiveTab = "tracked")"
-                        data-state="@(ActiveTab == "tracked" ? "active" : "inactive")">
-                    Tracked
-                </button>
+            <div class="flex gap-4">
+                <div class="inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground w-fit">
+                    <button type="button"
+                            role="tab"
+                            class="@GetTabTriggerClass("all")"
+                            @onclick="@(() => ActiveTab = "all")"
+                            data-state="@(ActiveTab == "all" ? "active" : "inactive")">
+                        All
+                    </button>
+                    <button type="button"
+                            role="tab"
+                            class="@GetTabTriggerClass("tracked")"
+                            @onclick="@(() => ActiveTab = "tracked")"
+                            data-state="@(ActiveTab == "tracked" ? "active" : "inactive")">
+                        Tracked
+                    </button>
+                </div>
+                <Button Variant="Variant.Outline" OnClick="@(_ => OpenAddBudgetSheetAsync())" Class="h-auto hover:text-primary">
+                    <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                    Add Budget
+                </Button>
             </div>
 
-            <div class="inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground w-fit">
-                <button type="button"
-                        role="tab"
-                        class="@GetViewTriggerClass("card")"
-                        @onclick="@(() => ActiveView = "card")"
-                        data-state="@(ActiveView == "card" ? "active" : "inactive")">
-                    Cards
-                </button>
-                <button type="button"
-                        role="tab"
-                        class="@GetViewTriggerClass("chart")"
-                        @onclick="@(() => ActiveView = "chart")"
-                        data-state="@(ActiveView == "chart" ? "active" : "inactive")">
-                    Charts
-                </button>
+            <div class="inline-flex items-center gap-2">
+                @*
+                <div class="inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground w-fit">
+                    <button type="button"
+                            role="tab"
+                            class="@GetViewTriggerClass("card")"
+                            @onclick="@(() => ActiveView = "card")"
+                            data-state="@(ActiveView == "card" ? "active" : "inactive")">
+                        Cards
+                    </button>
+                    <button type="button"
+                            role="tab"
+                            class="@GetViewTriggerClass("chart")"
+                            @onclick="@(() => ActiveView = "chart")"
+                            data-state="@(ActiveView == "chart" ? "active" : "inactive")">
+                        Charts
+                    </button>
+                </div>
+*@
             </div>
         </div>
     };
@@ -114,9 +126,7 @@
     {
         @if (ActiveTab == "tracked")
         {
-            <Card>
-                <p class="text-sm text-muted-foreground">Tracked budgets view coming soon.</p>
-            </Card>
+            @RenderTrackedBudgets
         }
         else if (IsLoading)
         {
@@ -149,11 +159,109 @@
         </Card>
     };
 
+    private RenderFragment RenderTrackedBudgets => __builder =>
+    {
+        @if (IsLoading)
+        {
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                @for (var i = 0; i < 3; i++)
+                {
+                    <Card Class="h-[160px] animate-pulse bg-muted/20" />
+                }
+            </div>
+        }
+        else if (TrackedBudgets.Count == 0)
+        {
+            <Card>
+                <div class="flex flex-col items-center gap-3 py-6 text-center">
+                    <p class="text-sm text-muted-foreground">No tracked budgets for this month.</p>
+                    <p class="text-xs text-muted-foreground">Click <span class="font-medium text-foreground">Add Budget</span> to create one.</p>
+                </div>
+            </Card>
+        }
+        else
+        {
+            <div class="flex flex-col gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    @foreach (var vm in TrackedBudgets)
+                    {
+                        var fillPct = vm.Budget.LimitAmount <= 0 ? 0m : Math.Min((vm.Spent / vm.Budget.LimitAmount) * 100m, 100m);
+                        var isOver = vm.Spent > vm.Budget.LimitAmount;
+                        var barColor = isOver ? "bg-red-500/80" : "bg-amber-300/90";
+                        var isSelected = IsCategorySelected(vm.Budget.Category);
+                        var cardClass = isSelected
+                            ? "py-3 px-4 flex flex-col gap-0 cursor-pointer transition-all duration-150 border-primary/70 ring-1 ring-primary/40 bg-card"
+                            : "py-3 px-4 flex flex-col gap-0 cursor-pointer transition-all duration-150 border-border/70 bg-card/75 backdrop-blur-sm hover:bg-card";
+
+                        <Card Class="@cardClass" @onclick="() => SelectCategoryAsync(vm.Budget.Category)">
+                            @* Top row: badge + name + tx count *@
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="inline-flex items-center justify-center rounded-sm bg-muted px-1.5 py-0.5 text-[0.62rem] font-semibold tracking-wider text-muted-foreground shrink-0">
+                                        @GetCategoryCode(vm.Budget.Category)
+                                    </span>
+                                    <h2 class="text-sm font-medium text-foreground truncate">@vm.Budget.Category</h2>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span class="text-[0.65rem] uppercase tracking-wider text-muted-foreground">@vm.TransactionCount TXN</span>
+                                    <button type="button" class="text-muted-foreground/50 hover:text-red-400 transition-colors"
+                                            @onclick="@(() => DeleteTrackedBudgetAsync(vm.Budget.Id))"
+                                            @onclick:stopPropagation
+                                            title="Remove budget">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            @* Spend / limit row *@
+                            <div class="flex items-end justify-between gap-2 mb-2">
+                                <p class="text-3xl font-semibold tabular-nums font-mono @(isOver ? "text-red-400" : "text-foreground") leading-none">
+                                    @vm.Spent.ToString("C")
+                                </p>
+                                <p class="text-sm text-muted-foreground font-mono tabular-nums pb-0.5">/ @vm.Budget.LimitAmount.ToString("C")</p>
+                            </div>
+
+                            @* Progress bar *@
+                            <div class="h-[3px] w-full bg-border relative overflow-hidden rounded-full mb-3">
+                                <div class="absolute left-0 top-0 h-full @barColor rounded-full transition-all duration-500"
+                                     style="width: @fillPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%">
+                                </div>
+                            </div>
+
+                            @* Stats footer *@
+                            <div class="grid grid-cols-3 gap-2 pt-1 border-t border-border/50">
+                                <div>
+                                    <p class="text-[0.6rem] uppercase tracking-wider text-muted-foreground mb-0.5">Daily Allow</p>
+                                    <p class="text-xs font-semibold tabular-nums font-mono text-foreground">@vm.DailyAllow.ToString("C")</p>
+                                </div>
+                                <div>
+                                    <p class="text-[0.6rem] uppercase tracking-wider text-muted-foreground mb-0.5">Projected</p>
+                                    <p class="text-xs font-semibold tabular-nums font-mono @(vm.Projected > vm.Budget.LimitAmount ? "text-amber-400" : "text-foreground")">
+                                        @vm.Projected.ToString("C")
+                                    </p>
+                                </div>
+                                <div>
+                                    <p class="text-[0.6rem] uppercase tracking-wider text-muted-foreground mb-0.5">Last Month</p>
+                                    <p class="text-xs font-semibold tabular-nums font-mono text-foreground">@vm.LastMonthSpent.ToString("C")</p>
+                                </div>
+                            </div>
+                        </Card>
+                    }
+                </div>
+
+                @RenderTransactionPanel
+            </div>
+        }
+    };
+
     private RenderFragment RenderBudgetContent => __builder =>
     {
         @RenderCategoryCards
         @RenderTransactionPanel
     };
+
 
     private RenderFragment RenderCategoryCards => __builder =>
     {

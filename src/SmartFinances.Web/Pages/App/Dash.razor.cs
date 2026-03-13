@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using ShadcnBlazor.Components.DataTable;
 
 namespace SmartFinances.Web.Pages.App;
 
@@ -7,82 +8,139 @@ public partial class Dash : ComponentBase
     // ── Models ──────────────────────────────────────────────────────────────
 
     public record StatCard(string Label, string Value, double ChangePercent, string IconName);
-
+    public record Account(string Name, decimal Balance, string Icon);
+    public record SpendingCategory(string Name, int Amount, string Color);
     public record DashTransaction(string Name, string Category, decimal Amount, DateTime Date);
 
-    public record SpendingCategory(string Name, decimal Amount, string Color, string TailwindBg);
-
-    public record SavingsGoal(string Name, decimal Current, decimal Target, string Color);
+    // New Models for Money Movement
+    public record MovementSource(string Name, decimal Amount, string IconName, string? BrandColor = null);
+    public record MovementSection(decimal Total, List<MovementSource> TopSources, decimal Last3MonthsAvg, double[] ChartData);
+    
+    // New Model for Detailed Transactions
+    public record DetailedTransaction(
+        DateTime Date, 
+        string Entity, 
+        decimal Amount, 
+        string Account, 
+        string Method, 
+        string? Status = null,
+        string? AvatarUrl = null,
+        string? AvatarInitials = null);
 
     // ── Sample data ──────────────────────────────────────────────────────────
 
-    protected List<StatCard> Stats { get; } =
+    protected List<Account> Accounts { get; } =
     [
-        new("Total Balance",      "$12,458.00",  1.0,  "LuWallet"),
-        new("Total Income",       "$5,200.00",  10.0,  "LuTrendingUp"),
-        new("Remaining Budget",   "$1,559.00",  -5.0,  "LuTarget"),
-        new("Net Savings",        "$2,750.00",   3.0,  "LuPiggyBank"),
-    ];
-
-    protected List<DashTransaction> Transactions { get; } =
-    [
-        new("Whole Foods Market",    "Groceries",     -124.58m, new DateTime(2026, 2, 28)),
-        new("Netflix Subscription",  "Entertainment",  -23.99m, new DateTime(2026, 2, 27)),
-        new("Shell Station",         "Transport",      -48.00m, new DateTime(2026, 2, 26)),
-        new("Sushi Zen",             "Dining",         -82.30m, new DateTime(2026, 2, 25)),
-        new("Freelance Payment",     "Income",       +1200.00m, new DateTime(2026, 2, 24)),
+        new("Credit Card", 12505.87m, "LuCreditCard"),
+        new("Treasury", 200000.00m, "LuBox"),
+        new("Ops / Payroll", 2023267.12m, "LuBriefcase"),
+        new("AP", 226767.82m, "LuArrowDownLeft"),
+        new("AR", 0.00m, "LuArrowUpRight")
     ];
 
     protected List<SpendingCategory> SpendingCategories { get; } =
     [
-        new("Housing",   1200m, "#3b82f6", "bg-blue-500"),
-        new("Food",       650m, "#10b981", "bg-emerald-500"),
-        new("Travel",     350m, "#8b5cf6", "bg-violet-500"),
-        new("Transport",  250m, "#f59e0b", "bg-amber-500"),
+        new("Groceries", 1250, "hsl(var(--primary))"),
+        new("Entertainment", 840, "hsl(var(--secondary))"),
+        new("Transport", 620, "#e11d48"),
+        new("Dining", 950, "#10b981"),
+        new("Rent", 2400, "#f59e0b")
     ];
 
-    protected List<SavingsGoal> SavingsGoals { get; } =
+    protected List<DashTransaction> Transactions { get; } =
     [
-        new("Emergency Fund",  3500m, 10000m, "#3b82f6"),
-        new("New Car",         8500m, 25000m, "#10b981"),
-        new("Vacation",        1200m,  3000m, "#8b5cf6"),
+        new("Amazon", "Groceries", -84.20m, DateTime.Now.AddDays(-1)),
+        new("Netflix", "Entertainment", -15.99m, DateTime.Now.AddDays(-2)),
+        new("Uber", "Transport", -24.50m, DateTime.Now.AddDays(-2)),
+        new("Starbucks", "Dining", -6.75m, DateTime.Now.AddDays(-3)),
+        new("Paycheck", "Income", 4250.00m, DateTime.Now.AddDays(-5)),
+        new("Apple Store", "Entertainment", -129.00m, DateTime.Now.AddDays(-6))
+    ];
+
+    // Money Movement Mock Data
+    protected string SelectedDateRange { get; set; } = "This month";
+    protected List<string> DateRangeOptions { get; } = ["Today", "This week", "Past 7 days", "This month", "Past 31 days"];
+
+    protected MovementSection MoneyIn { get; } = new(
+        594005.59m,
+        [
+            new("GenPro", 414983.19m, "LuBriefcase"),
+            new("Google", 46814.36m, "LuGlobe"),
+            new("Jameson Accounting", 43450.50m, "LuFileText"),
+            new("Milgram Brokerage", 34477.09m, "LuTrendingUp")
+        ],
+        406000m,
+        [0.2, 0.4, 0.1, 0.3, 0.8]
+    );
+
+    protected MovementSection MoneyOut { get; } = new(
+        -319626.63m,
+        [
+            new("Jordi O'Donnell", -90797.16m, "LuUser"),
+            new("Gusto (Payroll)", -90122.53m, "LuDollarSign"),
+            new("Google", -44618.44m, "LuGlobe"),
+            new("Milgram Brokerage", -36121.89m, "LuTrendingUp")
+        ],
+        -165000m,
+        [0.1, 0.2, 0.15, 0.25, 0.4]
+    );
+
+    // Detailed Transactions Mock Data
+    protected string ActiveTxTab { get; set; } = "Recent";
+    protected List<DetailedTransaction> AllDetailedTransactions { get; } = 
+    [
+        new(DateTime.Now, "Mercury Working Capital", -2200.00m, "Ops / Payroll", "Working Capital Loan", null, null, "MWC"),
+        new(DateTime.Now, "Payment from NASA", 419.00m, "AR", "Request or Invoice Pa...", "Failed", null, "P"),
+        new(DateTime.Now, "Payment from Acme Corp", 200.00m, "AR", "Request or Invoice Pa...", null, null, "P"),
+        new(DateTime.Now, "To Ops / Payroll", -55810.16m, "AR", "Transfer", null, null, "OP"),
+        new(DateTime.Now, "From AR", 55810.16m, "Ops / Payroll", "Transfer", null, null, "AR"),
+        new(DateTime.Now, "Lily's Eatery", -0.93m, "Ops / Payroll", "Jane B. ••1234", null, null, "LE"),
+        new(DateTime.Now, "Deli 77", -6.91m, "Credit account", "Jane B. ••7742", null, null, "D7"),
+        new(DateTime.Now, "Deli 77", -23.28m, "Ops / Payroll", "Landon S. ••4929", null, null, "D7"),
+        new(DateTime.Now, "Office Stop Co.", -287.89m, "Ops / Payroll", "Jessica A. ••9914", null, null, "OS"),
+        new(DateTime.Now, "Trader John's", -53.49m, "Credit account", "Landon S. ••0331", null, null, "TJ")
     ];
 
     // ── Donut chart helpers ──────────────────────────────────────────────────
 
-    private const double DonutRadius = 70;
-    private const double DonutStroke = 22;
-    private double Circumference => 2 * Math.PI * DonutRadius;
+    protected const int DonutRadius = 70;
+    protected const int DonutStroke = 12;
 
     protected string DonutTotalLabel =>
-        "$" + SpendingCategories.Sum(c => c.Amount).ToString("N0");
+        SpendingCategories.Sum(c => c.Amount).ToString("C0");
 
-    protected (string Dasharray, string Dashoffset) GetDonutSegment(int index)
+    protected (string DashArray, string DashOffset) GetDonutSegment(int index)
     {
-        var total    = (double)SpendingCategories.Sum(c => c.Amount);
-        var prior    = (double)SpendingCategories.Take(index).Sum(c => c.Amount);
-        var current  = (double)SpendingCategories[index].Amount;
-        var segLen   = current / total * Circumference;
-        var offset   = prior   / total * Circumference;
-        return ($"{segLen:F2} {Circumference:F2}", $"{-offset:F2}");
+        var total = SpendingCategories.Sum(c => c.Amount);
+        var circumference = 2 * Math.PI * DonutRadius;
+        var slice = (double)SpendingCategories[index].Amount / total * circumference;
+        var offset = (double)SpendingCategories.Take(index).Sum(x => x.Amount) / total * circumference;
+        return ($"{slice:F2} {(circumference - slice):F2}", $"-{offset:F2}");
     }
 
-    // ── Formatting helpers ───────────────────────────────────────────────────
+    protected static string GetTransactionIcon(string category) => category switch
+    {
+        "Groceries"     => "LuShoppingCart",
+        "Entertainment" => "LuMonitor",
+        "Transport"     => "LuCar",
+        "Dining"        => "LuUtensils",
+        "Income"        => "LuDollarSign",
+        _               => "LuCircle",
+    };
 
-    protected static string FormatAmount(decimal amount) =>
-        amount >= 0
-            ? $"+${amount:N2}"
-            : $"-${Math.Abs(amount):N2}";
+    // ── DataTable Data Provider ──────────────────────────────────────────────
 
-    protected static string AmountColor(decimal amount) =>
-        amount >= 0 ? "text-emerald-400" : "text-red-400";
+    protected Task<DataTableResult<DetailedTransaction>> FetchDetailedTransactionsAsync(DataTableRequest request)
+    {
+        // Simple mock implementation of sorting/paging
+        var data = AllDetailedTransactions.AsQueryable();
+        
+        // Sorting would go here but for mock let's just use the list
+        var results = AllDetailedTransactions
+            .Skip(request.Page * request.PageSize)
+            .Take(request.PageSize)
+            .ToList();
 
-    protected static string TrendColor(double pct) =>
-        pct >= 0 ? "text-emerald-400" : "text-red-400";
-
-    protected static string TrendIcon(double pct) =>
-        pct >= 0 ? "LuTrendingUp" : "LuTrendingDown";
-
-    protected static double GoalPercent(SavingsGoal g) =>
-        Math.Min(100.0, (double)g.Current / (double)g.Target * 100.0);
+        return Task.FromResult(new DataTableResult<DetailedTransaction>(results, AllDetailedTransactions.Count));
+    }
 }

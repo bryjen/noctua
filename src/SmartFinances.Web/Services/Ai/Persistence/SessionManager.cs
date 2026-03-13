@@ -97,6 +97,43 @@ public class SessionManager(
         return session;
     }
 
+
+
+    public async Task UpdateSessionTitleAsync(string sessionId, string title)
+    {
+        using var scope = serviceScopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var session = await dbContext.Sessions.FindAsync(sessionId);
+        if (session != null)
+        {
+            session.Title = title;
+            session.UpdatedAt = DateTime.UtcNow;
+            await dbContext.SaveChangesAsync();
+        }
+    }
+
+    public async Task DeleteSessionAsync(string sessionId)
+    {
+        using var scope = serviceScopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        // Remove the session entity
+        var session = await dbContext.Sessions.FindAsync(sessionId);
+        if (session != null)
+        {
+            // Remove associated chat messages as well (cascading delete if configured, or manual)
+            var messages = await dbContext.ChatMessages
+                .Where(m => m.SessionId == sessionId)
+                .ToListAsync();
+            
+            dbContext.ChatMessages.RemoveRange(messages);
+            dbContext.Sessions.Remove(session);
+            
+            await dbContext.SaveChangesAsync();
+        }
+    }
+
     public async Task PersistSessionAsync(AgentSession session)
     {
         await EnsureAiStateInitializedAsync();
@@ -114,17 +151,34 @@ public class SessionManager(
         {
             existingSession.SerializedState = JsonSerializer.Serialize(serializedSession);
             existingSession.UpdatedAt = DateTime.UtcNow;
+
+            // Auto-name if title is empty
+            if (string.IsNullOrWhiteSpace(existingSession.Title))
+            {
+                var firstMessage = await dbContext.ChatMessages
+                    .Where(m => m.SessionId == sessionDbKey)
+                    .OrderBy(m => m.Timestamp)
+                    .FirstOrDefaultAsync();
+
+                if (firstMessage != null && !string.IsNullOrWhiteSpace(firstMessage.MessageText))
+                {
+                    existingSession.Title = firstMessage.MessageText.Length > 50 
+                        ? firstMessage.MessageText[..47] + "..." 
+                        : firstMessage.MessageText;
+                }
+            }
         }
         else
         {
-            dbContext.Sessions.Add(new SessionEntity
+            existingSession = new SessionEntity
             {
                 Id = sessionDbKey,
                 SerializedState = JsonSerializer.Serialize(serializedSession),
                 UserId = aiState.UserId != Guid.Empty ? aiState.UserId : null,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
-            });
+            };
+            dbContext.Sessions.Add(existingSession);
         }
 
         await dbContext.SaveChangesAsync();
