@@ -18,21 +18,29 @@ public class TransactionService(IDbContextFactory<AppDbContext> dbFactory)
         string? sortColumn = null,
         bool sortDescending = false,
         string? accountId = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
         CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var query = BuildQuery(db, userId, searchQuery, accountId);
+        var query = BuildQuery(db, userId, searchQuery, accountId, from, to);
         query = ApplySort(query, sortColumn, sortDescending);
         return await query.Skip(skip).Take(take).ToListAsync(ct);
     }
 
     /// <summary>
-    /// Returns the total transaction count for the current search and account filter.
+    /// Returns the total transaction count for the current search, account, and date filters.
     /// </summary>
-    public async Task<int> GetCountAsync(Guid userId, string? searchQuery = null, string? accountId = null, CancellationToken ct = default)
+    public async Task<int> GetCountAsync(
+        Guid userId, 
+        string? searchQuery = null, 
+        string? accountId = null, 
+        DateOnly? from = null,
+        DateOnly? to = null,
+        CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await BuildQuery(db, userId, searchQuery, accountId).CountAsync(ct);
+        return await BuildQuery(db, userId, searchQuery, accountId, from, to).CountAsync(ct);
     }
 
     /// <summary>
@@ -147,7 +155,13 @@ public class TransactionService(IDbContextFactory<AppDbContext> dbFactory)
         await db.SaveChangesAsync(ct);
     }
 
-    private IQueryable<Transaction> BuildQuery(AppDbContext db, Guid userId, string? searchQuery, string? accountId = null)
+    private IQueryable<Transaction> BuildQuery(
+        AppDbContext db, 
+        Guid userId, 
+        string? searchQuery, 
+        string? accountId = null,
+        DateOnly? from = null,
+        DateOnly? to = null)
     {
         var query = db.Transactions.AsNoTracking()
             .Join(db.PlaidAccounts, 
@@ -162,6 +176,11 @@ public class TransactionService(IDbContextFactory<AppDbContext> dbFactory)
 
         if (accountId is not null)
             query = query.Where(x => x.Transaction.SubDescription == accountId);
+
+        if (from is not null)
+            query = query.Where(x => DateOnly.FromDateTime(x.Transaction.Date) >= from.Value);
+        if (to is not null)
+            query = query.Where(x => DateOnly.FromDateTime(x.Transaction.Date) <= to.Value);
 
         var resultQuery = query.Select(x => x.Transaction);
 
