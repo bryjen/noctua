@@ -18,15 +18,16 @@
     <div class="flex flex-col gap-10">
         @* Row 1: Balance, Accounts, Credit *@
         <div class="grid grid-cols-12 gap-6 items-stretch">
-            <div class="col-span-12 lg:col-span-5 h-[450px]">
+            <div class="col-span-12 lg:col-span-8 h-[450px]">
                 @RenderHeroBalance
             </div>
             <div class="col-span-12 lg:col-span-4 h-[450px]">
                 @RenderAccountsList
             </div>
+            @*
             <div class="col-span-12 lg:col-span-3 h-[450px]">
                 @RenderCreditCardDetail
-            </div>
+            </div> *@
         </div>
 
         @* Date Selectors Section *@
@@ -79,8 +80,8 @@
 
     private RenderFragment RenderHeroBalance => __builder =>
     {
-        <Card Class="h-full bg-card/50 border-white/[0.05] shadow-xl overflow-hidden relative group">
-            <div class="p-6 pb-0">
+        <Card Class="h-full bg-card/50 border-white/[0.05] shadow-xl overflow-hidden flex flex-col group">
+            <div class="p-6 pb-0 shrink-0">
                 <div class="flex items-center justify-between mb-4">
                     <div class="flex items-center gap-2">
                         <span class="text-sm font-medium text-muted-foreground">SmartFinances balance</span>
@@ -95,8 +96,8 @@
                 </div>
                 
                 <div class="flex flex-col">
-                    <div class="text-4xl font-bold tracking-tight text-foreground">@TotalBalance.ToString("C2")</div>
-                    <div class="flex items-center gap-2 mt-2">
+                    <div class="text-4xl font-bold tracking-tight text-foreground w-fit">@TotalBalance.ToString("C2")</div>
+                    <div class="flex items-center gap-2 mt-2 w-fit">
                         <span class="text-sm text-muted-foreground border-b border-dashed border-muted-foreground/30 cursor-help">Last 30 days</span>
                         <span class="text-sm font-medium text-emerald-500 flex items-center">
                             <LuArrowUpRight class="size-3 mr-1" />
@@ -110,29 +111,15 @@
                 </div>
             </div>
 
-            @* Placeholder Chart *@
-            <div class="h-48 mt-4 w-full relative">
-                <svg class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 400 100">
-                    <defs>
-                        <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="hsl(var(--primary))" stop-opacity="0.2" />
-                            <stop offset="100%" stop-color="hsl(var(--primary))" stop-opacity="0" />
-                        </linearGradient>
-                    </defs>
-                    <path d="M0,80 Q50,75 100,85 T200,60 T300,70 T400,30 L400,100 L0,100 Z" fill="url(#chartGradient)" />
-                    <path d="M0,80 Q50,75 100,85 T200,60 T300,70 T400,30" 
-                          fill="none" 
-                          stroke="hsl(var(--primary))" 
-                          stroke-width="2" 
-                          stroke-linecap="round" />
-                </svg>
-                <div class="absolute bottom-4 left-0 right-0 px-6 flex justify-between text-[10px] text-muted-foreground uppercase tracking-widest font-mono">
-                    <span>Feb 16</span>
-                    <span>Feb 21</span>
-                    <span>Feb 26</span>
-                    <span>Mar 3</span>
-                    <span>Mar 8</span>
-                </div>
+            @* Chart Area *@
+            <div class="flex-1 w-full min-h-0 relative mt-4">
+                @if (BalanceHistory.Any())
+                {
+                    <CreditDebitChart 
+                        Labels="@BalanceHistory.Select(b => b.Date).ToList()"
+                        Credit="@BalanceHistory.Select(b => (double)b.Balance).ToList()"
+                        Style="height: 100%; width: 100%; border-radius: inherit;" />
+                }
             </div>
         </Card>
     };
@@ -406,7 +393,7 @@
 
                     <DataTableColumn T="SmartFinances.Web.Models.Transaction" Title="Account" Field="@(t => t.SubDescription)">
                         <CellTemplate Context="t">
-                            <span class="text-xs text-muted-foreground">@t.SubDescription</span>
+                            <span class="text-xs text-muted-foreground">@GetAccountName(t.SubDescription)</span>
                         </CellTemplate>
                     </DataTableColumn>
 

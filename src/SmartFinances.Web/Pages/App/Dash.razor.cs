@@ -7,6 +7,8 @@ using SmartFinances.Web.Services.Plaid;
 using SmartFinances.Web.Services.Transactions;
 using SmartFinances.Web.Services;
 using SmartFinances.Web.Components.Charts.DoughnutChart;
+using SmartFinances.Web.Components.Charts.LineChart;
+using SmartFinances.Web.Components.Charts.CreditDebitChart;
 
 namespace SmartFinances.Web.Pages.App;
 
@@ -33,9 +35,10 @@ public partial class Dash : ComponentBase
     // ── Models ──────────────────────────────────────────────────────────────
 
     public record StatCard(string Label, string Value, double ChangePercent, string IconName);
-    public record Account(string Name, decimal Balance, string Icon);
+    public record Account(string Id, string Name, decimal Balance, string Icon);
     public record SpendingCategory(string Name, int Amount, string Color);
     public record DashTransaction(string Name, string Category, decimal Amount, DateTime Date);
+    public record ChartPoint(string Date, decimal Balance);
 
     public record MovementSource(string Name, decimal Amount, string IconName, string? BrandColor = null);
     public record MovementSection(decimal Total, List<MovementSource> TopSources, decimal Last3MonthsAvg, double[] ChartData);
@@ -59,6 +62,7 @@ public partial class Dash : ComponentBase
     protected List<Account> Accounts { get; set; } = [];
     protected List<SpendingCategory> SpendingCategories { get; set; } = [];
     protected List<DashTransaction> Transactions { get; set; } = [];
+    protected List<ChartPoint> BalanceHistory { get; set; } = [];
     protected MovementSection MoneyIn { get; set; } = new(0, [], 0, []);
     protected MovementSection MoneyOut { get; set; } = new(0, [], 0, []);
 
@@ -80,6 +84,7 @@ public partial class Dash : ComponentBase
         
         // Populate Accounts Side Panel
         Accounts = linkedAccounts.Select(a => new Account(
+            a.PlaidAccountId,
             a.Name ?? a.OfficialName ?? "Unknown Account",
             a.CurrentBalance ?? 0,
             GetIconForAccount(a.AccountType)
@@ -113,6 +118,26 @@ public partial class Dash : ComponentBase
     {
         var (start, end) = GetDateRange(SelectedDateRange);
         var transactions = await TransactionService.GetForDateRangeAsync(userId, start, end);
+
+        var txByDate = transactions.GroupBy(t => t.Date.Date)
+            .ToDictionary(g => g.Key, g => g.Sum(t => t.Amount));
+
+        var balancePoints = new List<ChartPoint>();
+        var dateCursor = end;
+        var runningBal = TotalBalance;
+
+        while (dateCursor >= start)
+        {
+            balancePoints.Insert(0, new ChartPoint(dateCursor.ToString("MMM d"), runningBal));
+            
+            var dt = dateCursor.ToDateTime(TimeOnly.MinValue);
+            if (txByDate.TryGetValue(dt, out var netChange))
+            {
+                runningBal += netChange;
+            }
+            dateCursor = dateCursor.AddDays(-1);
+        }
+        BalanceHistory = balancePoints;
 
         var incomeTx = transactions.Where(t => t.Amount < 0).ToList();
         var spendingTx = transactions.Where(t => t.Amount > 0).ToList();
@@ -183,6 +208,13 @@ public partial class Dash : ComponentBase
         AccountType.Loan       => "LuDollarSign",
         _                      => "LuBox"
     };
+
+    private string GetAccountName(string accountId)
+    {
+        if (string.IsNullOrWhiteSpace(accountId)) return string.Empty;
+        var account = Accounts.FirstOrDefault(a => a.Id == accountId);
+        return account?.Name ?? accountId;
+    }
 
     private (DateOnly Start, DateOnly End) GetDateRange(string range)
     {

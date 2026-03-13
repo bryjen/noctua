@@ -25,7 +25,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 var lokiUrl = builder.Environment.IsDevelopment() 
     ? "http://100.111.130.40:3100" 
-    : "http://localhost:3100";
+    : "http://host.docker.internal:3100";
 
 builder.Host.UseSerilog((context, services, configuration) => configuration
     .ReadFrom.Configuration(context.Configuration)
