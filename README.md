@@ -1,6 +1,6 @@
 ﻿<div align="center">
     <div align="center">
-        <h1 align="center"><b>ShadcnBlazor</b></h1>
+        <h1 align="center"><b>noctua</b></h1>
             <div align="center" style="display: flex; justify-content: center; gap: 1rem; margin-bottom: 1rem;">
             <img width="400" alt="Image" src="https://github.com/user-attachments/assets/4fd25151-c40c-498d-a131-4ae24ad9835e" />
             <img width="400" alt="Image" src="https://github.com/user-attachments/assets/32ea0916-c676-411b-9b11-3d162275c30c" />
