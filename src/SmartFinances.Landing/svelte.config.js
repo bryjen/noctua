@@ -4,13 +4,14 @@ import adapter from '@sveltejs/adapter-static';
 const config = {
 	kit: {
 		adapter: adapter({
-			// GitHub Pages serves from the repo root or a /docs folder,
-			// but we use the Actions deploy-pages flow so the build dir is fine.
 			fallback: '404.html'
 		}),
 		alias: {
 			"@/*": "./src/lib/*",
 		},
+		prerender: {
+			handleMissingId: 'ignore'
+		}
 	}
 };
 
