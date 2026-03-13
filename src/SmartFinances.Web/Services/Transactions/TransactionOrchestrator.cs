@@ -9,9 +9,9 @@ public sealed class TransactionOrchestrator(TransactionService transactionServic
     /// <summary>
     /// Returns one point per calendar day: the end-of-day balance for the given account.
     /// </summary>
-    public async Task<List<DailyPoint>> GetDailySeriesAsync(string accountId, CancellationToken ct = default)
+    public async Task<List<DailyPoint>> GetDailySeriesAsync(Guid userId, string accountId, CancellationToken ct = default)
     {
-        var txs = await transactionService.GetForAccountAsync(accountId, ct);
+        var txs = await transactionService.GetForAccountAsync(userId, accountId, ct);
         return txs
             .GroupBy(t => t.Date.Date)
             .OrderBy(g => g.Key)
@@ -25,9 +25,9 @@ public sealed class TransactionOrchestrator(TransactionService transactionServic
     /// <summary>
     /// Returns one point per calendar day with the daily outflow and inflow totals for the given account.
     /// </summary>
-    public async Task<List<DebitCreditDailyPoint>> GetDebitCreditSeriesAsync(string accountId, CancellationToken ct = default)
+    public async Task<List<DebitCreditDailyPoint>> GetDebitCreditSeriesAsync(Guid userId, string accountId, CancellationToken ct = default)
     {
-        var txs = await transactionService.GetForAccountAsync(accountId, ct);
+        var txs = await transactionService.GetForAccountAsync(userId, accountId, ct);
         return txs
             .GroupBy(t => t.Date.Date)
             .OrderBy(g => g.Key)
@@ -47,9 +47,9 @@ public sealed class TransactionOrchestrator(TransactionService transactionServic
     /// <summary>
     /// Returns one aggregate row per calendar day for the given account.
     /// </summary>
-    public async Task<List<DailyAggregate>> GetDailyAggregatesAsync(string accountId, CancellationToken ct = default)
+    public async Task<List<DailyAggregate>> GetDailyAggregatesAsync(Guid userId, string accountId, CancellationToken ct = default)
     {
-        var txs = await transactionService.GetForAccountAsync(accountId, ct);
+        var txs = await transactionService.GetForAccountAsync(userId, accountId, ct);
         return txs
             .GroupBy(t => t.Date.Date)
             .OrderByDescending(g => g.Key)

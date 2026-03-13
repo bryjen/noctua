@@ -144,11 +144,11 @@ public partial class Budget : ComponentBase, IAsyncDisposable
 
             MonthRange = BudgetService.GetMonthRange(Month, Year);
 
-            var categories = await BudgetService.GetCategorySpendAsync(Month, Year);
+            var categories = await BudgetService.GetCategorySpendAsync(userId, Month, Year);
             CategorySections = [];
             foreach (var category in categories)
             {
-                var subcategories = await BudgetService.GetSubcategorySpendAsync(Month, Year, category.Category);
+                var subcategories = await BudgetService.GetSubcategorySpendAsync(userId, Month, Year, category.Category);
                 CategorySections.Add(new CategorySection(category, subcategories));
             }
 
@@ -187,10 +187,9 @@ public partial class Budget : ComponentBase, IAsyncDisposable
         IsCategoryTransactionsLoading = true;
         try
         {
-            if (MonthRange is null)
-                MonthRange = BudgetService.GetMonthRange(Month, Year);
-
-            var transactions = await TransactionService.GetForDateRangeAsync(MonthRange.Start, MonthRange.End, accountId: null, ct: ct);
+            var userId = await UserContext.GetCurrentUserIdAsync();
+            if (MonthRange == null) return;
+            var transactions = await TransactionService.GetForDateRangeAsync(userId, MonthRange.Start, MonthRange.End, accountId: null, ct: ct);
             var normalizedSelectedCategory = NormalizeCategory(category);
 
             SelectedCategoryTransactions = transactions
@@ -201,7 +200,7 @@ public partial class Budget : ComponentBase, IAsyncDisposable
                 .ToList();
 
             // Load subcategory breakdown
-            var subcategories = await BudgetService.GetSubcategorySpendAsync(Month, Year, category);
+            var subcategories = await BudgetService.GetSubcategorySpendAsync(userId, Month, Year, category);
             SubcategoryChartData = subcategories
                 .Where(s => s.Spent > 0)
                 .Select((s, idx) => new DoughnutChartSlice(

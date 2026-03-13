@@ -11,6 +11,7 @@ public class TransactionService(IDbContextFactory<AppDbContext> dbFactory)
     /// Defaults to newest-first when no sort column is specified.
     /// </summary>
     public async Task<List<Transaction>> GetPageAsync(
+        Guid userId,
         int skip,
         int take,
         string? searchQuery = null,
@@ -20,7 +21,7 @@ public class TransactionService(IDbContextFactory<AppDbContext> dbFactory)
         CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var query = BuildQuery(db, searchQuery, accountId);
+        var query = BuildQuery(db, userId, searchQuery, accountId);
         query = ApplySort(query, sortColumn, sortDescending);
         return await query.Skip(skip).Take(take).ToListAsync(ct);
     }
@@ -28,19 +29,19 @@ public class TransactionService(IDbContextFactory<AppDbContext> dbFactory)
     /// <summary>
     /// Returns the total transaction count for the current search and account filter.
     /// </summary>
-    public async Task<int> GetCountAsync(string? searchQuery = null, string? accountId = null, CancellationToken ct = default)
+    public async Task<int> GetCountAsync(Guid userId, string? searchQuery = null, string? accountId = null, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await BuildQuery(db, searchQuery, accountId).CountAsync(ct);
+        return await BuildQuery(db, userId, searchQuery, accountId).CountAsync(ct);
     }
 
     /// <summary>
     /// Returns all transactions ordered newest-first, for use in the balance chart.
     /// </summary>
-    public async Task<List<Transaction>> GetAllOrderedAsync(CancellationToken ct = default)
+    public async Task<List<Transaction>> GetAllOrderedAsync(Guid userId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.Transactions.AsNoTracking()
+        return await BuildQuery(db, userId, null, null)
             .OrderByDescending(t => t.Date)
             .ThenByDescending(t => t.Id)
             .ToListAsync(ct);
@@ -50,11 +51,10 @@ public class TransactionService(IDbContextFactory<AppDbContext> dbFactory)
     /// Returns all transactions for a specific account, ordered date/id ascending.
     /// Used by TransactionOrchestrator for series and aggregate computation.
     /// </summary>
-    public async Task<List<Transaction>> GetForAccountAsync(string accountId, CancellationToken ct = default)
+    public async Task<List<Transaction>> GetForAccountAsync(Guid userId, string accountId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.Transactions.AsNoTracking()
-            .Where(t => t.SubDescription == accountId)
+        return await BuildQuery(db, userId, null, accountId)
             .OrderBy(t => t.Date)
             .ThenBy(t => t.Id)
             .ToListAsync(ct);
@@ -64,14 +64,11 @@ public class TransactionService(IDbContextFactory<AppDbContext> dbFactory)
     /// Returns transactions for a date range (inclusive), optionally filtered by account.
     /// Ordered newest-first for budget/reporting views.
     /// </summary>
-    public async Task<List<Transaction>> GetForDateRangeAsync(DateOnly from, DateOnly to, string? accountId = null, CancellationToken ct = default)
+    public async Task<List<Transaction>> GetForDateRangeAsync(Guid userId, DateOnly from, DateOnly to, string? accountId = null, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var query = db.Transactions.AsNoTracking()
+        var query = BuildQuery(db, userId, null, accountId)
             .Where(t => DateOnly.FromDateTime(t.Date) >= from && DateOnly.FromDateTime(t.Date) <= to);
-
-        if (!string.IsNullOrWhiteSpace(accountId))
-            query = query.Where(t => t.SubDescription == accountId);
 
         return await query
             .OrderByDescending(t => t.Date)
@@ -83,15 +80,15 @@ public class TransactionService(IDbContextFactory<AppDbContext> dbFactory)
     /// Returns total spending and income for the given account (or all accounts if null).
     /// </summary>
     public async Task<(decimal TotalSpending, decimal TotalIncome)> GetTotalsAsync(
+        Guid userId,
         string? accountId = null,
         DateOnly? from = null,
         DateOnly? to = null,
         CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var baseQuery = db.Transactions.AsQueryable();
-        if (accountId is not null)
-            baseQuery = baseQuery.Where(t => t.SubDescription == accountId);
+        var baseQuery = BuildQuery(db, userId, null, accountId);
+        
         if (from is not null)
             baseQuery = baseQuery.Where(t => DateOnly.FromDateTime(t.Date) >= from);
         if (to is not null)
@@ -150,19 +147,30 @@ public class TransactionService(IDbContextFactory<AppDbContext> dbFactory)
         await db.SaveChangesAsync(ct);
     }
 
-    private IQueryable<Transaction> BuildQuery(AppDbContext db, string? searchQuery, string? accountId = null)
+    private IQueryable<Transaction> BuildQuery(AppDbContext db, Guid userId, string? searchQuery, string? accountId = null)
     {
-        var query = db.Transactions.AsNoTracking();
+        var query = db.Transactions.AsNoTracking()
+            .Join(db.PlaidAccounts, 
+                t => t.SubDescription, 
+                a => a.PlaidAccountId, 
+                (t, a) => new { Transaction = t, Account = a })
+            .Join(db.PlaidItems,
+                x => x.Account.PlaidItemFk,
+                i => i.Id,
+                (x, i) => new { x.Transaction, x.Account, Item = i })
+            .Where(x => x.Item.UserId == userId);
 
         if (accountId is not null)
-            query = query.Where(t => t.SubDescription == accountId);
+            query = query.Where(x => x.Transaction.SubDescription == accountId);
+
+        var resultQuery = query.Select(x => x.Transaction);
 
         if (string.IsNullOrWhiteSpace(searchQuery))
-            return query;
+            return resultQuery;
 
         var pattern = $"%{searchQuery.Trim()}%";
 
-        return query.Where(t =>
+        return resultQuery.Where(t =>
             EF.Functions.Like(t.Description, pattern) ||
             EF.Functions.Like(t.SubDescription, pattern) ||
             (t.Merchant != null && EF.Functions.Like(t.Merchant, pattern)) ||

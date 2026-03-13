@@ -59,6 +59,7 @@
     <ItemGroup>
       <Folder Include="Components\Charts\CreditDebitChart\" />
       <Folder Include="Migrations\" />
+      <Folder Include="Pages\Onboarding\" />
     </ItemGroup>
 </Project>
 

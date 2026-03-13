@@ -3,6 +3,7 @@ using Going.Plaid.Entity;
 using Going.Plaid.Item;
 using Going.Plaid.Link;
 using Going.Plaid.Transactions;
+using Going.Plaid.Sandbox;
 using Microsoft.Extensions.Options;
 using SmartFinances.Web.Configuration.Options;
 
@@ -17,6 +18,62 @@ public sealed class PlaidDebugFlowService
     {
         _plaidClient = plaidClient;
         _plaidSyncOptions = plaidSyncOptions?.Value ?? new PlaidSyncOptions();
+    }
+
+    public async Task<bool> FireSandboxWebhookAsync(string accessToken, string webhookCode = "SYNC_UPDATES_AVAILABLE")
+    {
+        // Try to parse the webhook code to the enum type required by the SDK.
+        // It's likely in Going.Plaid.Entity or Going.Plaid.Sandbox.
+        if (!Enum.TryParse<SandboxItemFireWebhookRequestWebhookCodeEnum>(webhookCode, ignoreCase: true, out var code))
+        {
+            code = SandboxItemFireWebhookRequestWebhookCodeEnum.SyncUpdatesAvailable;
+        }
+
+        var response = await _plaidClient.SandboxItemFireWebhookAsync(new SandboxItemFireWebhookRequest
+        {
+            AccessToken = accessToken,
+            WebhookCode = code
+        });
+
+        return response.WebhookFired;
+    }
+
+    public async Task<ItemGetResponse> GetItemAsync(string accessToken)
+    {
+        return await _plaidClient.ItemGetAsync(new ItemGetRequest
+        {
+            AccessToken = accessToken
+        });
+    }
+
+    public async Task<ItemWebhookUpdateResponse> UpdateItemWebhookAsync(string accessToken, string? webhookUrl)
+    {
+        return await _plaidClient.ItemWebhookUpdateAsync(new ItemWebhookUpdateRequest
+        {
+            AccessToken = accessToken,
+            Webhook = webhookUrl
+        });
+    }
+
+    public async Task<bool> CreateSandboxTransactionAsync(string accessToken, decimal amount, string description, DateOnly? date = null)
+    {
+        var targetDate = date ?? DateOnly.FromDateTime(DateTime.Today);
+        var response = await _plaidClient.SandboxTransactionsCreateAsync(new SandboxTransactionsCreateRequest
+        {
+            AccessToken = accessToken,
+            Transactions = 
+            [
+                new CustomSandboxTransaction
+                {
+                    Amount = amount,
+                    Description = description,
+                    DateTransacted = targetDate,
+                    DatePosted = targetDate
+                }
+            ]
+        });
+
+        return response.IsSuccessStatusCode;
     }
 
     public async Task<string> CreateLinkTokenForDebugAsync(CancellationToken cancellationToken = default)
@@ -73,9 +130,9 @@ public sealed class PlaidDebugFlowService
 
             if (!sync.IsSuccessStatusCode || sync.Error is not null)
             {
-                var code = sync.Error?.ErrorCode ?? "unknown_error";
-                var message = sync.Error?.ErrorMessage ?? "Unknown Plaid sync error.";
-                throw new InvalidOperationException($"Plaid transactions/sync failed [{code}]: {message}");
+                var errorCode = sync.Error?.ErrorCode ?? "unknown_error";
+                var errorMessage = sync.Error?.ErrorMessage ?? "Unknown Plaid sync error.";
+                throw new InvalidOperationException($"Plaid transactions/sync failed [{errorCode}]: {errorMessage}");
             }
 
             added.AddRange(sync.Added.Select(t => MapRow("added", t)));
@@ -101,13 +158,13 @@ public sealed class PlaidDebugFlowService
     }
 
 #pragma warning disable CS0612
-    private static PlaidDebugTransactionRow MapRow(string source, Transaction transaction)
+    private static PlaidDebugTransactionRow MapRow(string sourceType, Transaction transaction)
     {
         return new PlaidDebugTransactionRow
         {
-            Source = source,
-            TransactionId = transaction.TransactionId,
-            AccountId = transaction.AccountId,
+            Source = sourceType,
+            TransactionId = transaction.TransactionId ?? string.Empty,
+            AccountId = transaction.AccountId ?? string.Empty,
             Name = transaction.OriginalDescription ?? transaction.Name ?? string.Empty,
             Amount = transaction.Amount ?? 0m,
             Pending = transaction.Pending ?? false,
@@ -155,3 +212,4 @@ public sealed class PlaidDebugTransactionRow
     public DateTimeOffset? Datetime { get; init; }
     public DateTimeOffset? AuthorizedDatetime { get; init; }
 }
+

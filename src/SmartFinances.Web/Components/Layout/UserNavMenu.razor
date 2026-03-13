@@ -21,14 +21,20 @@
         width: 100% !important;
         min-width: 0;
     }
+
+    .user-nav-menu .popover-anchor > button {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0;
+    }
 </style>
 
 <AuthorizeView>
     <Authorized Context="authState">
-        <div class="user-nav-menu">
+        <div id="user-nav-menu" class="user-nav-menu">
             <DropdownMenu>
                 <DropdownMenuTrigger>
-                    <div class="flex items-center @(Collapsed ? "justify-center" : "") w-full max-w-full min-w-0 overflow-hidden p-2 rounded-lg hover:bg-accent transition-colors text-left group">
+                    <div class="flex items-center @(Collapsed ? "justify-center" : "") w-full max-w-full min-w-0 overflow-hidden p-2 rounded-lg hover:bg-primary/25 transition-colors text-left group">
                         <Avatar Size="@Size.Sm" Class="border border-border shrink-0">
                             @GetInitials(authState)
                         </Avatar>

@@ -7,6 +7,7 @@ using SmartFinances.Web.Components.Snackbar;
 using SmartFinances.Web.Models;
 using SmartFinances.Web.Models.Plaid;
 using SmartFinances.Web.Services.Transactions;
+using SmartFinances.Web.Services.User.Context;
 
 namespace SmartFinances.Web.Pages.App.Transactions;
 
@@ -17,6 +18,9 @@ public partial class Categorization : ComponentBase
 
     [Inject]
     private ISheetService SheetService { get; set; } = null!;
+
+    [Inject]
+    private IUserContext UserContext { get; set; } = null!;
 
     [Inject]
     private ISnackbar Snackbar { get; set; } = null!;
@@ -99,7 +103,8 @@ public partial class Categorization : ComponentBase
 
     private async Task LoadTransactionsAsync()
     {
-        var allTx = await TransactionService.GetAllOrderedAsync();
+        var userId = await UserContext.GetCurrentUserIdAsync();
+        var allTx = await TransactionService.GetAllOrderedAsync(userId);
 
         _allLowMediumTransactions = allTx
             .Where(t => t.ConfidenceLevel is Models.ConfidenceLevel.Low or Models.ConfidenceLevel.Medium)

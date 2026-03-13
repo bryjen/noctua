@@ -1,5 +1,5 @@
 @page "/debug/plaid-data"
-@layout DebugPageLayout
+@layout DebugLayout
 @using SmartFinances.Web.Models
 @using SmartFinances.Web.Layout.SubNavs
 @using ShadcnBlazor.Components.DataTable
@@ -136,7 +136,7 @@
                                 SmartFinances.Web.Models.ConfidenceLevel.ManuallySet => "text-blue-400",
                                 _                                                   => "text-muted-foreground"
                             };
-                            <span class="text-[0.6rem] font-mono @confColor">@t.ConfidenceLevel.ToString().ToUpper()</span>
+                             <span class="text-[0.6rem] font-mono @confColor">@(t.ConfidenceLevel?.ToString().ToUpper() ?? "—")</span>
                         }
                         @if (t.Category is null && t.DetailedCategory is null)
                         {

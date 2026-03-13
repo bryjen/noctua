@@ -4,7 +4,7 @@ using ShadcnBlazor.Components.DataTable;
 using SmartFinances.Web.Data;
 using SmartFinances.Web.Models;
 
-namespace SmartFinances.Web.Pages.App.Debug;
+namespace SmartFinances.Web.Pages.App.Debug.Plaid;
 
 public partial class PlaidData
 {

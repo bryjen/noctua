@@ -20,7 +20,7 @@ public class TransactionSummaryPlugin(TransactionService transactionService, AiS
         if (!string.IsNullOrWhiteSpace(toDateStr) && DateOnly.TryParse(toDateStr, out var parsedTo))
             to = parsedTo;
 
-        var (spending, income) = await transactionService.GetTotalsAsync(accountId, from, to);
+        var (spending, income) = await transactionService.GetTotalsAsync(aiState.UserId, accountId, from, to);
 
         return $"Total Spending: {spending:C}, Total Income: {income:C}";
     }

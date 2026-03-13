@@ -29,10 +29,6 @@
         
         <div class="flex flex-col gap-0.5">
             <p class="text-[0.6rem] font-semibold uppercase tracking-widest text-muted-foreground px-2 mb-1">Plaid</p>
-            <NavLink href="@(ConstructHref("plaid-base"))"
-                     class="@NavClass(ConstructHref("plaid-base"))">
-                plaid-base
-            </NavLink>
             <NavLink href="@(ConstructHref("plaid-data"))" 
                      class="@NavClass(ConstructHref("plaid-data"))">
                 plaid-data
@@ -44,6 +40,10 @@
             <NavLink href="@(ConstructHref("plaid-sync-history"))"
                      class="@NavClass(ConstructHref("plaid-sync-history"))">
                 plaid-sync-history
+            </NavLink>
+            <NavLink href="@(ConstructHref("plaid-webhooks"))"
+                     class="@NavClass(ConstructHref("plaid-webhooks"))">
+                plaid-webhooks
             </NavLink>
         </div>
 

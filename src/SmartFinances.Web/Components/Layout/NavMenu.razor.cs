@@ -51,7 +51,7 @@ public partial class NavMenu : ShadcnComponentBase, IDisposable
             : NavButtonClass;
 
         return isActive
-            ? MergeCss(baseClass, "bg-primary/50 text-white")
+            ? MergeCss(baseClass, "bg-primary/25 text-foreground")
             : baseClass;
     }
 }

@@ -12,7 +12,7 @@ public class BudgetPlugin(BudgetService budgetService, AiState aiState)
         [Description("The year as a 4-digit number.")] int year,
         [Description("The specific account ID to filter by (optional).")] string? accountId = null)
     {
-        return await budgetService.GetCategorySpendAsync(month, year, accountId);
+        return await budgetService.GetCategorySpendAsync(aiState.UserId, month, year, accountId);
     }
 
     /// <summary>

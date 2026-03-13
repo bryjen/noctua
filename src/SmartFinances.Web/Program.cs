@@ -1,6 +1,7 @@
 using System.Globalization;
 using Going.Plaid;
 using Going.Plaid.Entity;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using SmartFinances.Web;
@@ -20,6 +21,18 @@ CultureInfo.DefaultThreadCurrentUICulture = englishCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// tunnel (ngrok/loophole) stuff
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        // Tunnels often don't provide a "known proxy" IP, so we clear these for dev
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
+
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
@@ -38,6 +51,7 @@ builder.Services.AddScoped<PlaidDebugFlowService>();
 builder.Services.AddScoped<PlaidTransactionMapper>();
 builder.Services.AddScoped<PlaidAccountService>();
 builder.Services.AddScoped<PlaidTransactionSyncService>();
+builder.Services.AddSingleton<PlaidWebhookTracker>();
 builder.Services.AddScoped<BudgetService>();
 builder.Services.AddScoped<BudgetStateService>();
 builder.Services.AddScoped<TransactionStateService>();
@@ -50,6 +64,12 @@ builder.Services.ConfigureUserAuthServices();
 builder.Services.AddSingleton<AppStartupInfo>();
 
 var app = builder.Build();
+
+// tunnel (ngrok/loophole) stuff
+if (app.Environment.IsDevelopment())
+{
+    app.UseForwardedHeaders();
+}
 
 using (var scope = app.Services.CreateScope())
 {

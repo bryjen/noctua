@@ -477,16 +477,18 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
             return;
         }
 
+        var userId = await UserContext.GetCurrentUserIdAsync();
+
         if (_scope.Kind == AccountScopeKind.Account)
         {
             var accountId = _scope.AccountId!;
-            _debitCreditSeries = await TransactionOrchestrator.GetDebitCreditSeriesAsync(accountId, ct);
-            DailyAggregates = await TransactionOrchestrator.GetDailyAggregatesAsync(accountId, ct);
-            _allTransactions = await TransactionService.GetForAccountAsync(accountId, ct);
+            _debitCreditSeries = await TransactionOrchestrator.GetDebitCreditSeriesAsync(userId, accountId, ct);
+            DailyAggregates = await TransactionOrchestrator.GetDailyAggregatesAsync(userId, accountId, ct);
+            _allTransactions = await TransactionService.GetForAccountAsync(userId, accountId, ct);
         }
         else
         {
-            var allTransactions = await TransactionService.GetAllOrderedAsync(ct);
+            var allTransactions = await TransactionService.GetAllOrderedAsync(userId, ct);
             var scopedTransactions = ApplyScopeTypeFilter(allTransactions)
                 .OrderBy(t => t.Date)
                 .ThenBy(t => t.Id)
@@ -746,7 +748,8 @@ public partial class Transactions : ComponentBase, IAsyncDisposable
 
     private async Task RefreshRangeTotalsAsync(CancellationToken ct = default)
     {
-        var totals = await TransactionService.GetTotalsAsync(ScopedAccountId, _rangeStart, _rangeEnd, ct);
+        var userId = await UserContext.GetCurrentUserIdAsync();
+        var totals = await TransactionService.GetTotalsAsync(userId, ScopedAccountId, _rangeStart, _rangeEnd, ct);
         TotalSpending = totals.TotalSpending;
         TotalIncome = totals.TotalIncome;
 

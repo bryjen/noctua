@@ -43,11 +43,11 @@ public sealed class PlaidTransactionMapper
             : PlaidDetailedCategory.Unknown;
 
         return new PlaidTransactionWriteModel(
-            transaction.TransactionId,
+            transaction.TransactionId ?? string.Empty,
             date,
             dateTime,
-            transaction.OriginalDescription ?? transaction.Name,
-            transaction.AccountId,
+            transaction.OriginalDescription ?? transaction.Name ?? string.Empty,
+            transaction.AccountId ?? string.Empty,
             transaction.MerchantName,
             category,
             plaidPrimaryCategory.ToString(),
@@ -64,7 +64,7 @@ public sealed class PlaidTransactionMapper
             MapConfidenceLevel(transaction.PersonalFinanceCategory?.ConfidenceLevel?.ToString()),
             transaction.LogoUrl,
             transaction.Website,
-            transaction.Name);
+            transaction.Name ?? string.Empty);
     }
 
     /// <summary>

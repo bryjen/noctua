@@ -13,7 +13,7 @@ public class RecentTransactionsPlugin(TransactionService transactionService, AiS
         [Description("The number of transactions to return (default is 10).")] int count = 10,
         [Description("The specific account ID to filter by (optional).")] string? accountId = null)
     {
-        return await transactionService.GetPageAsync(skip: 0, take: count, searchQuery: searchQuery, accountId: accountId);
+        return await transactionService.GetPageAsync(aiState.UserId, skip: 0, take: count, searchQuery: searchQuery, accountId: accountId);
     }
 
     /// <summary>

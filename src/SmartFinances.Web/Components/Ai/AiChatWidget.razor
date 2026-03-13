@@ -8,7 +8,7 @@
             <div class="p-4 border-b border-border bg-primary/5 flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-                        <LineChartIcon Size="18" />
+                        <LuLineChart Size="18" />
                     </div>
                     <div>
                         <h3 class="font-semibold text-sm">Finis</h3>
@@ -16,7 +16,7 @@
                     </div>
                 </div>
                 <button @onclick="ToggleChat" class="text-muted-foreground hover:text-foreground transition-colors">
-                    <XIcon Size="18" />
+                    <LuX Size="18" />
                 </button>
             </div>
 
@@ -30,11 +30,11 @@
         <div class="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
         @if (_isOpen)
         {
-            <ChevronDownIcon Size="24" />
+            <LuChevronDown Size="24" />
         }
         else
         {
-            <MessageCircleIcon Size="24" />
+            <LuMessageCircle Size="24" />
         }
     </button>
 </div>
