@@ -1,7 +1,12 @@
 @using SmartFinances.Web.Components.Layout
 @using SmartFinances.Web.Models.State
+@using SmartFinances.Web.Services.User
+@using SmartFinances.Web.Services.User.Context
 @inherits LayoutComponentBase
 @implements IDisposable
+@inject OnboardingService OnboardingSvc
+@inject IUserContext UserContext
+@inject NavigationManager NavManager
 
 <div class="relative">
     <nav class="fixed left-0 top-0 h-screen bg-card shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden border-r border-border z-1"
@@ -27,6 +32,28 @@
 
     protected override void OnInitialized() => Layout.OnChange += StateHasChanged;
     public void Dispose()                   => Layout.OnChange -= StateHasChanged;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Skip check when already navigating to onboarding (avoid redirect loop).
+        var path = NavManager.ToBaseRelativePath(NavManager.Uri).TrimStart('/');
+        if (path.StartsWith("onboarding", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            var userId = await UserContext.GetCurrentUserIdAsync();
+            var status = await OnboardingSvc.GetStatusAsync(userId);
+            if (!status.IsComplete)
+            {
+                NavManager.NavigateTo("/onboarding");
+            }
+        }
+        catch
+        {
+            // Not authenticated or user context unavailable — let the auth middleware handle it.
+        }
+    }
 
     private void ToggleNav()
     {

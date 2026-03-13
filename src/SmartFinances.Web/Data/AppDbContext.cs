@@ -78,6 +78,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(e => e.Email).IsUnique();
             entity.HasMany(e => e.RefreshTokens).WithOne(rt => rt.User).HasForeignKey(rt => rt.UserId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(e => e.PasswordResetRequests).WithOne(pr => pr.User).HasForeignKey(pr => pr.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.HasLinkedAccount).HasDefaultValue(false).IsRequired();
+            entity.Property(e => e.HasSyncedTransactions).HasDefaultValue(false).IsRequired();
+            entity.Property(e => e.OnboardingCompletedAt);
         });
 
         modelBuilder.Entity<RefreshToken>(entity =>

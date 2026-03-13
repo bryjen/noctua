@@ -1,0 +1,127 @@
+@page "/onboarding"
+@using Microsoft.AspNetCore.Authorization
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@attribute [Authorize]
+@layout Layout.OnboardingLayout
+@namespace SmartFinances.Web.Pages.Onboarding
+
+<PageTitle>Get Started – noctua</PageTitle>
+
+<div class="flex flex-col gap-6">
+
+    @* ── Step label + progress bar ───────────────────────────────────── *@
+    <div class="flex flex-col gap-1">
+        <p class="text-muted-foreground text-xs font-medium uppercase tracking-widest">
+            Step @StepNumber of 3
+        </p>
+        <div class="h-1 w-full rounded-full bg-border overflow-hidden">
+            <div class="h-full rounded-full bg-primary transition-all duration-500 ease-in-out"
+                 style="width: @ProgressPercent%"></div>
+        </div>
+    </div>
+
+    @* ── Step 1: Link ────────────────────────────────────────────────── *@
+    @if (_currentStep == Step.Link)
+    {
+        <div class="flex flex-col gap-1">
+            <h1 class="text-2xl font-semibold tracking-tight">Connect your bank</h1>
+            <p class="text-muted-foreground text-sm">
+                noctua uses Plaid to securely read your transactions.
+                Your credentials are never stored — only a read-only access token.
+            </p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <div class="rounded-lg border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                @_errorMessage
+            </div>
+        }
+
+        <Button Size="@Size.Lg"
+                Class="w-full"
+                State="@(_isConnecting ? ButtonState.Loading : null)"
+                OnClick="OpenPlaidAsync">
+            @if (_isConnecting)
+            {
+                <span>Opening Plaid…</span>
+            }
+            else
+            {
+                <span>Connect a bank account</span>
+            }
+        </Button>
+    }
+
+    @* ── Step 2: Sync ────────────────────────────────────────────────── *@
+    @if (_currentStep == Step.Sync)
+    {
+        <div class="flex flex-col gap-1">
+            <h1 class="text-2xl font-semibold tracking-tight">Importing your data</h1>
+            <p class="text-muted-foreground text-sm">
+                We're pulling in your transaction history. This usually takes just a few seconds.
+            </p>
+        </div>
+
+        @if (_isSyncing)
+        {
+            <div class="flex flex-col items-center gap-4 py-4">
+                <svg class="size-8 animate-spin text-primary" xmlns="http://www.w3.org/2000/svg"
+                     fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10"
+                            stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor"
+                          d="M4 12a8 8 0 018-8v8H4z"></path>
+                </svg>
+                <p class="text-muted-foreground text-sm">Noctua AI is analysing your data…</p>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <div class="rounded-lg border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                @_errorMessage
+            </div>
+
+            <Button Variant="@Variant.Outline" Size="@Size.Lg" Class="w-full" OnClick="StartSyncAsync">
+                Retry
+            </Button>
+        }
+    }
+
+    @* ── Step 3: Done ────────────────────────────────────────────────── *@
+    @if (_currentStep == Step.Done)
+    {
+        <div class="flex flex-col gap-1">
+            <h1 class="text-2xl font-semibold tracking-tight">You're all set!</h1>
+            <p class="text-muted-foreground text-sm">
+                We imported <strong class="text-foreground">@_transactionsSynced transactions</strong>.
+                Your financial brain is ready.
+            </p>
+        </div>
+
+        <Button Size="@Size.Lg" Class="w-full" OnClick="GoToDashboard">
+            Go to dashboard →
+        </Button>
+    }
+
+</div>
+
+@code {
+    private int ProgressPercent => _currentStep switch
+    {
+        Step.Link => 10,
+        Step.Sync => 55,
+        Step.Done => 100,
+        _         => 0
+    };
+
+    private int StepNumber => _currentStep switch
+    {
+        Step.Link => 1,
+        Step.Sync => 2,
+        Step.Done => 3,
+        _         => 1
+    };
+}

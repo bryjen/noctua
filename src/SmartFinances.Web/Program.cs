@@ -61,6 +61,7 @@ builder.Services.AddScoped<TransactionOrchestrator>();
 builder.Services.AddScoped<ISnackbar, SnackbarService>();
 
 builder.Services.ConfigureUserAuthServices();
+builder.Services.AddScoped<SmartFinances.Web.Services.User.OnboardingService>();
 builder.Services.AddSingleton<AppStartupInfo>();
 
 var app = builder.Build();

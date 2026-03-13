@@ -69,6 +69,11 @@ public class User
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    // Onboarding state
+    public bool HasLinkedAccount { get; set; }
+    public bool HasSyncedTransactions { get; set; }
+    public DateTime? OnboardingCompletedAt { get; set; }
+
     // Navigation properties
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
     public ICollection<PasswordResetRequest> PasswordResetRequests { get; set; } = new List<PasswordResetRequest>();

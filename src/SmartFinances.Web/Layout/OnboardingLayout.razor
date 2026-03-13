@@ -1,0 +1,26 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<div class="relative container flex-1 shrink-0 items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0 min-h-screen">
+
+    @* Left panel *@
+    <div class="relative flex items-center justify-center lg:h-screen lg:p-8">
+
+        <div class="p-2 absolute top-6 left-6 z-20 flex items-center gap-2 text-lg font-bold text-white/90 select-none transition-all duration-200 ease-in-out rounded-lg">
+            <img src="/favicon.svg" alt="noctua" class="size-5 shrink-0" />
+            <span class="text-lg">noctua</span>
+        </div>
+
+        <div class="relative mx-auto flex w-full flex-col justify-center gap-6 sm:w-[400px]">
+            @Body
+        </div>
+    </div>
+
+    @* Right panel *@
+    <div class="relative hidden h-full lg:flex overflow-hidden">
+        <img src="/imgs/auth.png"
+             alt=""
+             class="absolute inset-0 h-full w-full object-cover" />
+    </div>
+
+</div>
