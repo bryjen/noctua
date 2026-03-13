@@ -1,0 +1,52 @@
+@using Microsoft.AspNetCore.Components.Web
+@using ShadcnBlazor.Components.Dialog.Models
+@using ShadcnBlazor.Components.Dialog.Services
+@using SmartFinances.Web.Components
+@inherits ErrorBoundary
+
+@if (CurrentException is null)
+{
+    @ChildContent
+}
+else
+{
+    @* We still render the child content but the dialog will be shown on top *@
+    @ChildContent
+}
+
+@code {
+    [Inject]
+    private IDialogService DialogService { get; set; } = null!;
+
+    [Inject]
+    private ILogger<GlobalErrorBoundary> Logger { get; set; } = null!;
+
+    protected override async Task OnErrorAsync(Exception exception)
+    {
+        Logger.LogError(exception, "Unhandled exception captured by GlobalErrorBoundary");
+
+        var parameters = new DialogParameters
+        {
+            { nameof(UnhandledErrorDialog.Exception), exception }
+        };
+
+        var options = new DialogOptions
+        {
+            NoHeader = true,
+            MaxWidth = DialogMaxWidth.Large,
+            DisableBackdropClick = true,
+            CloseOnEscapeKey = false
+        };
+
+        DialogService.Show<UnhandledErrorDialog>("Critical Error", parameters, options);
+        
+        // We don't call base.OnErrorAsync(exception) because we want to handle it ourselves
+        // and avoid the default UI. However, Blazor might still show the default UI 
+        // if we don't recover. By capturing it, we prevent the default "gold bar".
+    }
+    
+    public void ClearError()
+    {
+        Recover();
+    }
+}

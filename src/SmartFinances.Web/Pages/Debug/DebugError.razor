@@ -1,0 +1,79 @@
+@page "/debug/error"
+@layout DebugLayout
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Card
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using ShadcnBlazor.Components.Switch
+
+<div class="container mx-auto py-10 max-w-2xl">
+    <Card Class="p-6">
+        <h1 class="text-2xl font-bold mb-4">Error Handling Debug Page</h1>
+        <p class="text-muted-foreground mb-6">
+            Use the buttons below to trigger different types of unhandled exceptions to test the global error handler.
+        </p>
+
+        <div class="flex items-center gap-2 mb-6 p-4 rounded-lg bg-muted/40 border">
+            <Switch @bind-Value="_useLargeStack" id="large-stack" />
+            <label for="large-stack" class="text-sm font-medium">Use Large Stack Trace</label>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4">
+            <Button Variant="Variant.Destructive" OnClick="TriggerSyncError">
+                Trigger Sync Error
+            </Button>
+            
+            <Button Variant="Variant.Destructive" OnClick="TriggerAsyncError">
+                Trigger Async Error
+            </Button>
+
+            <Button Variant="Variant.Destructive" OnClick="TriggerRenderError">
+                Trigger Render Error
+            </Button>
+            
+            @if (_triggerRenderError)
+            {
+                <div class="hidden">
+                    @ThrowDuringRender()
+                </div>
+            }
+        </div>
+    </Card>
+</div>
+
+@code {
+    private bool _triggerRenderError;
+    private bool _useLargeStack;
+
+    private string GetMessage() => _useLargeStack 
+        ? "This is a VERY LARGE test exception with a lot of content to test scaling. " + string.Join(" ", Enumerable.Repeat("Lorem ipsum dolor sit amet, consectetur adipiscing elit.", 20))
+        : "This is a standard test exception.";
+
+    private void TriggerSyncError()
+    {
+        try { DeepStack(100); } catch (Exception ex) { throw new InvalidOperationException(GetMessage(), ex); }
+    }
+
+    private async Task TriggerAsyncError()
+    {
+        await Task.Delay(100);
+        try { DeepStack(100); } catch (Exception ex) { throw new ApplicationException(GetMessage(), ex); }
+    }
+
+    private void TriggerRenderError()
+    {
+        _triggerRenderError = true;
+        StateHasChanged();
+    }
+
+    private string ThrowDuringRender()
+    {
+        try { DeepStack(100); } catch (Exception ex) { throw new AggregateException(GetMessage(), ex); }
+        return "";
+    }
+
+    private void DeepStack(int depth)
+    {
+        if (depth > 0) DeepStack(depth - 1);
+        else throw new Exception("Terminal Stack Frame");
+    }
+}

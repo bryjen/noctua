@@ -1,0 +1,109 @@
+@using ShadcnBlazor.Components.Dialog
+@using ShadcnBlazor.Components.Dialog.Models
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Badge
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using Microsoft.JSInterop
+
+<div class="flex flex-col h-full max-h-[85vh] p-4 gap-6">
+    @* header *@
+    <div id="ex-dia-header">
+        <div class="flex items-center gap-3 text-destructive mb-1">
+            <LuTriangleAlert class="size-6" />
+            <h2 class="text-xl font-bold tracking-tight">Unhandled Exception</h2>
+        </div>
+        <p class="text-xs text-muted-foreground">
+            The application encountered an unexpected error. A full refresh/reload is required. See details below:
+        </p>
+    </div>
+
+    @* content *@
+    <div id="ex-dia-content" class="flex-1 overflow-y-auto">
+        @if (Exception != null)
+        {
+            <div class="space-y-4">
+                @*
+                <div class="flex items-center justify-between">
+                    <Badge Variant="Variant.Destructive" Class="px-2 py-0.5 text-[10px] uppercase font-bold">
+                        @Exception.GetType().Name
+                    </Badge>
+                    <div class="flex items-center gap-1.5 text-muted-foreground">
+                        <!-- rhs, empty -->
+                    </div>
+                </div>
+                *@
+
+                <div class="rounded-lg border bg-muted/40 p-4 font-mono text-[12px] leading-relaxed shadow-inner">
+                    <p class="text-destructive font-bold">
+                        @Exception.GetType().Name
+                    </p>
+                    <p class="text-foreground">
+                        @Exception.Message
+                    </p>
+                    @if (!string.IsNullOrEmpty(Exception.StackTrace))
+                    {
+                        <div class="text-muted-foreground/90 whitespace-pre-wrap break-all">@Exception.StackTrace</div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    @* footer *@
+    <div id="ex-dia-footer" class="bg-muted/10">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <Button Variant="Variant.Outline" OnClick="OnCopyDetails" Size="Size.Lg" Class="hover:text-primary">
+                    <LuCopy class="size-4"/>
+                    Copy Stack Trace
+                </Button>
+                
+                <span class="text-xs font-medium text-primary transition-all duration-500 @(_showCopied ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-2 pointer-events-none")">
+                    Copied!
+                </span>
+            </div>
+            
+            <Button Variant="Variant.Destructive" OnClick="OnReload" Size="Size.Lg">
+                <span class="material-symbols-outlined text-sm mr-2">refresh</span>
+                Restart Application
+            </Button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private IDialogInstance DialogInstance { get; set; } = null!;
+
+    [Parameter]
+    public Exception? Exception { get; set; }
+
+    [Inject]
+    private NavigationManager NavigationManager { get; set; } = null!;
+
+    [Inject]
+    private IJSRuntime JsRuntime { get; set; } = null!;
+
+    private bool _showCopied;
+
+    private void OnReload()
+    {
+        // Fatal error means we should probably clear state and go back to root
+        NavigationManager.NavigateTo("/", forceLoad: true);
+    }
+
+    private async Task OnCopyDetails()
+    {
+        if (Exception == null) return;
+        
+        var text = $"Exception: {Exception.GetType().Name}\nMessage: {Exception.Message}\n\nStack Trace:\n{Exception.StackTrace}";
+        await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text);
+
+        _showCopied = true;
+        StateHasChanged();
+
+        await Task.Delay(2000);
+        _showCopied = false;
+        StateHasChanged();
+    }
+}

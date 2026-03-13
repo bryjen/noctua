@@ -2,6 +2,7 @@
 @using ShadcnBlazor.Components.Dialog
 @using ShadcnBlazor.Components.Popover
 @using ShadcnBlazor.Components.Sheet
+@using SmartFinances.Web.Components
 @using SmartFinances.Web.Components.Auth
 @using SmartFinances.Web.Components.Snackbar
 @using SmartFinances.Web.Models.State
@@ -10,20 +11,22 @@
 <DialogProvider />
 <SheetProvider />
 <SnackbarProvider/>
-<CascadingAuthenticationState>
-    <CascadingValue Value="_layout" IsFixed="false">
-        <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="@typeof(Pages.NotFound)">
-            <Found Context="routeData">
-                <AuthorizeRouteView RouteData="routeData" DefaultLayout="@typeof(Layout.MainLayout)">
-                    <NotAuthorized>
-                        <RedirectToLogin />
-                    </NotAuthorized>
-                </AuthorizeRouteView>
-                <FocusOnNavigate RouteData="routeData" Selector="h1"/>
-            </Found>
-        </Router>
-    </CascadingValue>
-</CascadingAuthenticationState>
+<GlobalErrorBoundary>
+    <CascadingAuthenticationState>
+        <CascadingValue Value="_layout" IsFixed="false">
+            <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="@typeof(Pages.NotFound)">
+                <Found Context="routeData">
+                    <AuthorizeRouteView RouteData="routeData" DefaultLayout="@typeof(Layout.MainLayout)">
+                        <NotAuthorized>
+                            <RedirectToLogin />
+                        </NotAuthorized>
+                    </AuthorizeRouteView>
+                    <FocusOnNavigate RouteData="routeData" Selector="h1"/>
+                </Found>
+            </Router>
+        </CascadingValue>
+    </CascadingAuthenticationState>
+</GlobalErrorBoundary>
 
 @code {
     private readonly LayoutState _layout = new();

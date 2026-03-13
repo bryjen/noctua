@@ -4,6 +4,8 @@ using Going.Plaid.Entity;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
+using Serilog;
+using Serilog.Sinks.Grafana.Loki;
 using SmartFinances.Web;
 using SmartFinances.Web.Components.Snackbar;
 using SmartFinances.Web.Configuration.App;
@@ -20,6 +22,21 @@ CultureInfo.DefaultThreadCurrentCulture = englishCulture;
 CultureInfo.DefaultThreadCurrentUICulture = englishCulture;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var lokiUrl = builder.Environment.IsDevelopment() 
+    ? "http://100.111.130.40:3100" 
+    : "http://localhost:3100";
+
+builder.Host.UseSerilog((context, services, configuration) => configuration
+    .ReadFrom.Configuration(context.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext()
+    .WriteTo.Console()
+    .WriteTo.GrafanaLoki(lokiUrl, new[]
+    {
+        new LokiLabel { Key = "app", Value = "smart-finances" },
+        new LokiLabel { Key = "env", Value = builder.Environment.EnvironmentName }
+    }));
 
 // tunnel (ngrok/loophole) stuff
 if (builder.Environment.IsDevelopment())
