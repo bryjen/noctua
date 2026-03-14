@@ -6,6 +6,7 @@
 @using SmartFinances.Web.Services.User.Context
 @using ShadcnBlazor.Components.DataTable
 @using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Checkbox
 @using ShadcnBlazor.Components.Shared.Models.Enums
 
 <PageTitle>Plaid Items - Debug</PageTitle>
@@ -44,6 +45,13 @@
                                 Disabled="@(_isDetaching || _isLoading)">
                             @(_confirmDetach ? "Confirm detach" : "Detach selected")
                         </Button>
+                        <div class="flex items-center space-x-2 mr-2">
+                            <Checkbox Id="reset-onboarding" @bind-Checked="_resetOnboarding" />
+                            <label for="reset-onboarding"
+                                   class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                                Reset Onboarding
+                            </label>
+                        </div>
                         <Button Variant="Variant.Outline" Size="Size.Md"
                                 OnClick="@ClearSelection"
                                 Disabled="@(_isDetaching || _isLoading)">
@@ -136,6 +144,7 @@
     [Inject] private AppDbContext Db { get; set; } = null!;
     [Inject] private IUserContext UserContext { get; set; } = null!;
     [Inject] private PlaidAccountService PlaidAccountService { get; set; } = null!;
+    [Inject] private SmartFinances.Web.Services.User.OnboardingService OnboardingSvc { get; set; } = null!;
 
     private readonly List<PlaidItemRow> _items = [];
     private HashSet<PlaidItemRow> _selectedItems = [];
@@ -143,6 +152,7 @@
     private bool _isLoading;
     private bool _isDetaching;
     private bool _confirmDetach;
+    private bool _resetOnboarding = true;
     private string? _errorMessage;
 
     protected override async Task OnInitializedAsync()
@@ -226,7 +236,12 @@
         {
             foreach (var item in _selectedItems)
             {
-                await PlaidAccountService.DetachItemAsync(item.Id, item.UserId);
+                await PlaidAccountService.DetachItemRobustAsync(item.Id, item.UserId);
+                
+                if (_resetOnboarding)
+                {
+                    await OnboardingSvc.ResetOnboardingAsync(item.UserId);
+                }
             }
         }
         catch (Exception ex)

@@ -39,19 +39,31 @@
             </div>
         }
 
-        <Button Size="@Size.Lg"
-                Class="w-full"
-                State="@(_isConnecting ? ButtonState.Loading : null)"
-                OnClick="OpenPlaidAsync">
-            @if (_isConnecting)
-            {
-                <span>Opening Plaid…</span>
-            }
-            else
-            {
-                <span>Connect a bank account</span>
-            }
-        </Button>
+        <div class="w-full flex flex-col gap-4">
+            <Button Size="@Size.Lg"
+                    Class="w-full"
+                    State="@(_isConnecting ? ButtonState.Loading : null)"
+                    OnClick="OpenPlaidAsync">
+                <LuLandmark class="size-4" />
+                @if (_isConnecting)
+                {
+                    <span>Opening Plaid…</span>
+                }
+                else
+                {
+                    <span>Connect a bank account</span>
+                }
+            </Button>
+        
+            <Button Size="@Size.Lg"
+                    Class="w-full hover:text-primary"
+                    State="@(_isConnecting ? ButtonState.Loading : null)"
+                    Variant="@Variant.Outline"
+                    OnClick="LinkSandboxAsync">
+                <LuTestTubes class="size-4" />
+                <span>Use Sandbox Data</span>
+            </Button>
+        </div>
     }
 
     @* ── Step 2: Sync ────────────────────────────────────────────────── *@

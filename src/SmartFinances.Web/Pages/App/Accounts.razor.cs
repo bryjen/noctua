@@ -156,7 +156,7 @@ public partial class Accounts : ComponentBase, IAsyncDisposable
         {
             var cts = GetNewCts();
             var ct = cts.Token;
-            await PlaidAccountService.DetachItemAsync(ConfirmingDisconnectItemFk.Value, _userId, ct);
+            await PlaidAccountService.DetachItemRobustAsync(ConfirmingDisconnectItemFk.Value, _userId, ct);
             LinkedAccounts = await PlaidAccountService.GetLinkedAccountsAsync(_userId, ct);
             RebuildAccountTree();
             IsLinked = LinkedAccounts.Count > 0;

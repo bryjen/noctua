@@ -74,6 +74,21 @@ public sealed class OnboardingService(IDbContextFactory<AppDbContext> dbFactory)
                 .SetProperty(u => u.HasSyncedTransactions, true)
                 .SetProperty(u => u.OnboardingCompletedAt, now), ct);
     }
+
+    /// <summary>
+    /// Resets the user's onboarding state, allowing them to go through it again.
+    /// Useful for debugging or when fully detaching their only Plaid item.
+    /// </summary>
+    public async Task ResetOnboardingAsync(Guid userId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await db.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.HasLinkedAccount, false)
+                .SetProperty(u => u.HasSyncedTransactions, false)
+                .SetProperty(u => u.OnboardingCompletedAt, (DateTime?)null), ct);
+    }
 }
 
 /// <summary>

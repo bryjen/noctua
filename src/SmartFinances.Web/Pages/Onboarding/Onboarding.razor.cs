@@ -85,6 +85,31 @@ public partial class Onboarding : ComponentBase, IAsyncDisposable
         }
     }
 
+    protected async Task LinkSandboxAsync()
+    {
+        _errorMessage  = string.Empty;
+        _isConnecting  = true;
+        StateHasChanged();
+
+        try
+        {
+            await PlaidAccount.LinkSandboxAccountAsync(_userId);
+            await OnboardingSvc.SetLinkedAsync(_userId);
+            _currentStep = Step.Sync;
+            StateHasChanged();
+            
+            // Give Plaid sandbox a bit of time to provision the test transactions
+            await Task.Delay(3000);
+            await StartSyncAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+            _isConnecting = false;
+            StateHasChanged();
+        }
+    }
+
     [JSInvokable]
     public async Task OnPlaidSuccess(string publicToken, string? institutionName)
     {

@@ -1,14 +1,19 @@
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
 using Going.Plaid;
 using Going.Plaid.Accounts;
 using Going.Plaid.Entity;
 using Going.Plaid.Item;
 using Going.Plaid.Link;
+using Going.Plaid.Sandbox;
 using SmartFinances.Web.Models.Plaid;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SmartFinances.Web.Configuration.Options;
 using SmartFinances.Web.Data;
+using Environment = Going.Plaid.Environment;
 
 namespace SmartFinances.Web.Services.Plaid;
 
@@ -16,7 +21,13 @@ namespace SmartFinances.Web.Services.Plaid;
 /// Handles Plaid account-linking operations and account-level queries.
 /// This service owns link-token creation, public-token exchange, and persisted linked-account lookups.
 /// </summary>
-public sealed class PlaidAccountService(PlaidClient plaidClient, IDbContextFactory<AppDbContext> dbFactory, IOptions<PlaidSyncOptions> plaidSyncOptions, ILogger<PlaidAccountService> logger)
+public sealed class PlaidAccountService(
+    PlaidClient plaidClient, 
+    IDbContextFactory<AppDbContext> dbFactory, 
+    IOptions<PlaidSyncOptions> plaidSyncOptions, 
+    IOptions<FullPlaidOptions> fullPlaidOptions,
+    IHttpClientFactory httpClientFactory,
+    ILogger<PlaidAccountService> logger)
 {
     /// <summary>
     /// Creates a Plaid Link token for the given SmartFinances user.
@@ -46,6 +57,24 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, IDbContextFacto
         });
 
         return response.LinkToken;
+    }
+
+    /// <summary>
+    /// Bypasses the Plaid Link flow completely and immediately links a mock sandbox account
+    /// with the Transactions product enabled. Automatically invokes LinkAccountAsync.
+    /// </summary>
+    public async Task LinkSandboxAccountAsync(Guid userId, CancellationToken ct = default)
+    {
+        var request = new SandboxPublicTokenCreateRequest
+        {
+            InstitutionId = "ins_109508", // First Platypus Bank
+            InitialProducts = [Products.Transactions],
+        };
+
+        var response = await plaidClient.SandboxPublicTokenCreateAsync(request);
+
+        // Immediately link using the public token we just minted
+        await LinkAccountAsync(response.PublicToken, userId, "First Platypus Bank (Sandbox)", ct);
     }
 
     /// <summary>
@@ -168,6 +197,7 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, IDbContextFacto
     /// Archives a Plaid item to DetachedPlaidItems, deletes all associated data,
     /// calls Plaid item/remove to revoke the access token, then deletes the item row.
     /// </summary>
+    [Obsolete("Use DetachItemRobustAsync instead. Going.Plaid dictates environment based on app configuration rather than the token itself, leading to cross-environment failures. Furthermore, this method does not double-verify deletion.")]
     public async Task DetachItemAsync(int plaidItemFk, Guid userId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -177,6 +207,21 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, IDbContextFacto
 
         if (item is null)
             return;
+
+        logger.LogInformation(
+            "Detaching Plaid item. user_id={UserId} plaid_item_fk={PlaidItemFk} plaid_item_id={PlaidItemId} access_token={AccessTokenMasked}",
+            userId,
+            plaidItemFk,
+            item.PlaidItemId,
+            MaskSecret(item.AccessToken));
+
+        var removeResponse = await plaidClient.ItemRemoveAsync(new ItemRemoveRequest { AccessToken = item.AccessToken });
+        if (!removeResponse.IsSuccessStatusCode && removeResponse.Error?.ErrorCode != "ITEM_NOT_FOUND")
+        {
+            var msg = $"Failed to remove item from Plaid. Error: {removeResponse.Error?.ErrorCode} - {removeResponse.Error?.ErrorMessage}";
+            logger.LogError(msg);
+            throw new InvalidOperationException(msg);
+        }
 
         db.DetachedPlaidItems.Add(new DetachedPlaidItem
         {
@@ -203,17 +248,123 @@ public sealed class PlaidAccountService(PlaidClient plaidClient, IDbContextFacto
         await db.PlaidAccounts.Where(a => a.PlaidItemFk == item.Id).ExecuteDeleteAsync(ct);
         await db.PlaidSyncRecords.Where(r => r.PlaidItemFk == item.Id).ExecuteDeleteAsync(ct);
 
+        db.PlaidItems.Remove(item);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Archives a Plaid item to DetachedPlaidItems, deletes all associated data,
+    /// calls Plaid item/remove natively, dynamically routing based on the token's prefix.
+    /// Double verifies deletion for absolute certainty before deleting the local row.
+    /// </summary>
+    public async Task DetachItemRobustAsync(int plaidItemFk, Guid userId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+
+        var item = await db.PlaidItems
+            .FirstOrDefaultAsync(i => i.Id == plaidItemFk && i.UserId == userId, ct);
+
+        if (item is null)
+            return;
 
         logger.LogInformation(
-            "Detaching Plaid item. user_id={UserId} plaid_item_fk={PlaidItemFk} plaid_item_id={PlaidItemId} access_token={AccessTokenMasked}",
+            "Robustly detaching Plaid item. user_id={UserId} plaid_item_fk={PlaidItemFk} plaid_item_id={PlaidItemId} access_token={AccessTokenMasked}",
             userId,
             plaidItemFk,
             item.PlaidItemId,
             MaskSecret(item.AccessToken));
-        await plaidClient.ItemRemoveAsync(new ItemRemoveRequest { AccessToken = item.AccessToken });
+
+        var baseUrl = item.AccessToken.StartsWith("access-sandbox-") ? "https://sandbox.plaid.com"
+            : item.AccessToken.StartsWith("access-development-") ? "https://development.plaid.com"
+            : item.AccessToken.StartsWith("access-production-") ? "https://production.plaid.com"
+            : fullPlaidOptions.Value.PlaidOptions.Environment == Environment.Sandbox ? "https://sandbox.plaid.com"
+            : fullPlaidOptions.Value.PlaidOptions.Environment == Environment.Development ? "https://development.plaid.com"
+            : "https://production.plaid.com";
+
+        var secret = item.AccessToken.StartsWith("access-sandbox-") ? fullPlaidOptions.Value.Secrets.Sandbox
+            : fullPlaidOptions.Value.Secrets.Production;
+        
+        using var httpClient = httpClientFactory.CreateClient();
+        var requestUri = $"{baseUrl}/item/remove";
+        
+        var payload = new
+        {
+            client_id = fullPlaidOptions.Value.PlaidOptions.ClientId,
+            secret = secret,
+            access_token = item.AccessToken
+        };
+
+        var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+        string summary;
+        // Call 1
+        var content1 = new StringContent(JsonSerializer.Serialize(payload, jsonOptions), Encoding.UTF8, "application/json");
+        var response1 = await httpClient.PostAsync(requestUri, content1, ct);
+        
+        var responseBody1 = await response1.Content.ReadAsStringAsync(ct);
+        var res1 = JsonSerializer.Deserialize<JsonElement>(responseBody1);
+
+        if (!response1.IsSuccessStatusCode)
+        {
+            var errorCode = res1.TryGetProperty("error_code", out var ec) ? ec.GetString() : null;
+            if (errorCode != "ITEM_NOT_FOUND")
+            {
+                var msg = $"[Call 1] Failed to remove item from Plaid natively. Error: {errorCode} - {responseBody1}";
+                logger.LogError(msg);
+                throw new InvalidOperationException(msg);
+            }
+            summary = "400 after 1 call, already deleted";
+            logger.LogInformation("Item was already detached on Plaid (ITEM_NOT_FOUND). Proceeding with local deletion.");
+        }
+        else
+        {
+            // Call 1 succeeded. Now double-verify with Call 2.
+            logger.LogInformation("First removal call succeeded. Verifying item is actually gone...");
+            var content2 = new StringContent(JsonSerializer.Serialize(payload, jsonOptions), Encoding.UTF8, "application/json");
+            var response2 = await httpClient.PostAsync(requestUri, content2, ct);
+            var responseBody2 = await response2.Content.ReadAsStringAsync(ct);
+            var res2 = JsonSerializer.Deserialize<JsonElement>(responseBody2);
+
+            var errorCode2 = res2.TryGetProperty("error_code", out var ec2) ? ec2.GetString() : null;
+            if (response2.IsSuccessStatusCode || errorCode2 != "ITEM_NOT_FOUND")
+            {
+                var msg = $"[Call 2] Double-verification failed. Expected ITEM_NOT_FOUND but got {(int)response2.StatusCode} - {responseBody2}. Aborting local detach.";
+                logger.LogError(msg);
+                throw new InvalidOperationException(msg);
+            }
+            summary = "400 after 2 calls, deleted";
+            logger.LogInformation("Double-verification passed (ITEM_NOT_FOUND returned on second call). Proceeding with local deletion.");
+        }
+
+        db.DetachedPlaidItems.Add(new DetachedPlaidItem
+        {
+            UserId = item.UserId,
+            PlaidItemId = item.PlaidItemId,
+            AccessToken = item.AccessToken,
+            InstitutionName = item.InstitutionName,
+            DetachedAtUtc = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync(ct);
+
+        var accountIds = await db.PlaidAccounts
+            .Where(a => a.PlaidItemFk == item.Id)
+            .Select(a => a.PlaidAccountId)
+            .ToListAsync(ct);
+
+        if (accountIds.Count > 0)
+        {
+            await db.Transactions
+                .Where(t => accountIds.Contains(t.SubDescription))
+                .ExecuteDeleteAsync(ct);
+        }
+
+        await db.PlaidAccounts.Where(a => a.PlaidItemFk == item.Id).ExecuteDeleteAsync(ct);
+        await db.PlaidSyncRecords.Where(r => r.PlaidItemFk == item.Id).ExecuteDeleteAsync(ct);
 
         db.PlaidItems.Remove(item);
         await db.SaveChangesAsync(ct);
+
+        logger.LogInformation("Plaid detachment summary: {Summary}", summary);
     }
 
 
