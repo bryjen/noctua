@@ -27,13 +27,13 @@ public class EnrichmentCacheStage() : IEnrichmentStage
     /// <inheritdoc/>
     public Task<EnrichmentFilterResult> FilterEnrichable(IReadOnlyList<Transaction> transactions, CancellationToken ct = default)
     {
-        
-        throw new NotImplementedException();
+        // Cache lookup isn't written yet: pass everything on to the next stage.
+        return Task.FromResult(new EnrichmentFilterResult(UnEnrichable: transactions.ToList(), Enrichable: []));
     }
 
     /// <inheritdoc/>
     public Task<IReadOnlyList<Transaction>> EnrichAndCacheAsync(IReadOnlyList<Transaction> transactions, CancellationToken ct = default)
     {
-        throw new NotImplementedException();
+        return Task.FromResult(transactions);
     }
 }
