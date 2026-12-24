@@ -1,0 +1,120 @@
+@page "/transactions"
+
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Input
+@using ShadcnBlazor.Components.MultiSelect
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using SmartFinances.Web.Components
+@using SmartFinances.Web.Pages.Finances.Transactions.Components
+@using SmartFinances.Web.Pages.Finances.Transactions.Components.Filter
+@using SmartFinances.Web.Components.Sheets
+
+<!--suppress CssUnresolvedCustomProperty -->
+<PageTitle>Transactions – SmartFinances</PageTitle>
+
+<TransactionInspectorSheet @ref="_transactionInspector" />
+<AppSourceSheet @ref="_appSourceSheet" SelectedAccountIdChanged="@OnAccountSelectedFromSheet" />
+
+<div class="flex flex-col gap-6 py-6">
+    @* ── Page header ── *@
+    <div class="flex justify-between px-6">
+        <div class="shrink-0">
+            <h1 class="text-2xl font-bold text-foreground">Transactions</h1>
+            <p class="text-sm text-muted-foreground mt-0.5">View and manage your financial activity across all accounts.</p>
+        </div>
+
+        <div class="flex justify-end items-stretch h-fit gap-4 w-fit flex-1">
+            <Button Variant="@Variant.Outline"
+                    Class="h-auto w-fit hover:text-primary"
+                    State="@ButtonState.Disabled">
+                <LuFileChartPie class="size-4" />
+                Analytics
+            </Button>
+            
+            <Button Variant="@Variant.Outline"
+                    Class="h-auto w-fit hover:text-primary"
+                    OnClick="@(_ => NavigationManager.NavigateTo("/transactions/categorization"))">
+                <LuSquareChartGantt class="size-4"/>
+                Manage Transactions
+            </Button>
+
+        </div>
+    </div>
+
+    @if (ErrorMessage is not null)
+    {
+        <div class="text-sm text-destructive p-3">@ErrorMessage</div>
+    }
+
+    @* ── Content ── *@
+    <div class="w-full flex pt-12 flex-col mb-[10vh]">
+        <div class="w-full px-6">
+            <FilterInput @ref="@_filterInput"
+                         Transactions="@AllTransactions"
+                         AccountLookup="@AccountLookup"
+                         FilterChanged="@OnFilterChangedAsync"></FilterInput>
+        </div>
+
+        <div class="flex justify-between w-full px-6 my-4">
+            <div class="flex gap-4 items-center">
+                <div class="w-max-20vw">
+                    <MultiSelect T="string"
+                                 @bind-Values="VisibleColumns"
+                                 Items="@ColumnOptions"
+                                 Placeholder="Columns"
+                                 MaxDisplayedValues="@(3)"/>
+                </div>
+                <div class="text-xs text-muted-foreground text-nowrap">
+                    <span class="text-primary">@(FilteredCount) </span>
+                    of @(TotalCount) row(s) filtered
+                </div>
+            </div>
+
+            <div class="flex gap-4">
+                @if (_filterInput is not null && !string.IsNullOrWhiteSpace(_filterInput.RawText))
+                {
+                    <Button Variant="@Variant.Outline"
+                            Class="h-auto w-fit hover:text-primary"
+                            OnClick="@ResetFilterInput">
+                        <LuX class="size-4"/>
+                    </Button>
+                }
+                
+                @if (IsPlaidLinked && PlaidAccounts.Count > 0)
+                {
+                    <Button Class="h-auto" OnClick="OpenAppSourceSheetAsync">
+                        <LuCircleDot class="size-4"/>
+                        Select Account
+                    </Button>
+                }
+                
+                <Button Variant="@Variant.Outline"
+                        Class="h-auto w-fit hover:text-primary"
+                        OnClick="@OnSyncButtonClicked"
+                        State="@(IsSyncing ? ButtonState.Loading : null)">
+                    <LuRefreshCw class="size-4"/>
+                </Button>
+            </div>
+        </div>
+
+        <TransactionsTopPanelExpandable SelectedAccountId="@SelectedAccountId"
+                                        SelectedAccount="@SelectedAccount"/>
+
+        <TransactionsBottomPanel FilteredTransactions="@_filteredTransactions"
+                                 AccountLookup="@AccountLookup"
+                                 DailyAggregates="@DailyAggregates"
+                                 OnTransactionSelected="@InspectTransactionAsync"
+                                 IsSyncing="@IsSyncing"
+                                 OnSyncRequested="@SyncPlaidTransactionsAsync"/>
+    </div>
+</div>
+
+@code {
+    private async Task OnSyncButtonClicked()
+    {
+        await Sonner.InHousePromiseAsync(
+            SyncPlaidTransactionsAsync(),
+            "Refreshing Transactions...",
+            "Transactions successfully refreshed");
+    }
+}

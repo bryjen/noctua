@@ -18,7 +18,14 @@
         </div>
     }
 
-    <form method="post" action="/login" class="flex flex-col gap-3">
+    @if (!string.IsNullOrEmpty(SuccessMessage))
+    {
+        <div class="rounded-lg border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-primary">
+            @SuccessMessage
+        </div>
+    }
+
+    <form method="post" action="/api/auth/login" class="flex flex-col gap-3">
         <input type="hidden" name="returnUrl" value="@NormalizedReturnUrl" />
 
         <Input
@@ -50,6 +57,10 @@
             </button>
         </div>
 
+        <div class="flex justify-end">
+            <a href="/forgot-password" class="text-xs text-muted-foreground hover:text-primary underline underline-offset-4">Forgot your password?</a>
+        </div>
+
         <Button Size="@Size.Lg" Type="@ButtonType.Submit" Class="w-full">
             Sign in
         </Button>
@@ -73,6 +84,9 @@
     [SupplyParameterFromQuery(Name = "error")]
     public string? Error { get; set; }
 
+    [SupplyParameterFromQuery(Name = "info")]
+    public string? Info { get; set; }
+
     [SupplyParameterFromQuery(Name = "returnUrl")]
     public string? ReturnUrl { get; set; }
 
@@ -84,8 +98,22 @@
         {
             return Error switch
             {
-                "invalid_credentials" => "Unable to sign in",
+                "invalid_credentials" => "Invalid email or password",
+                "email_unconfirmed" => "Please confirm your email before logging in. Check your inbox!",
                 "external_auth_failed" => "External sign-in failed. Please try again.",
+                _ => string.Empty,
+            };
+        }
+    }
+
+    private string SuccessMessage
+    {
+        get
+        {
+            return Info switch
+            {
+                "check_email" => "Account created! Please check your email to confirm your account.",
+                "confirmed" => "Email confirmed successfully. You can now sign in.",
                 _ => string.Empty,
             };
         }
@@ -97,4 +125,5 @@
 
     private void TogglePassword() => ShowPassword = !ShowPassword;
 }
+
 

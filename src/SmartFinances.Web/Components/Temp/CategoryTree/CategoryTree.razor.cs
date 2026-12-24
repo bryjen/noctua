@@ -1,7 +1,7 @@
 namespace SmartFinances.Web.Components.Temp.CategoryTree;
 
 using Microsoft.AspNetCore.Components;
-using SmartFinances.Web.Models;
+using SmartFinances.Models;
 
 public partial class CategoryTree : ComponentBase
 {
@@ -103,3 +103,4 @@ public partial class CategoryTree : ComponentBase
         }
     }
 }
+

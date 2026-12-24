@@ -1,0 +1,394 @@
+@page "/debug/plaid-webhooks"
+@using SmartFinances.Services.Plaid.Infrastructure
+@using SmartFinances.Services.Plaid.Webhooks
+@using SmartFinances.Models.Plaid
+@using SmartFinances.Data
+@using Microsoft.EntityFrameworkCore
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@implements IDisposable
+
+<PageTitle>Plaid Webhooks - Debug</PageTitle>
+
+<div class="px-6 py-6 flex flex-col gap-6 p-6">
+    <div class="flex items-start justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-foreground">Plaid Webhook Monitor</h1>
+            <p class="text-sm text-muted-foreground mt-1">
+                Monitor incoming webhooks in real-time and manually trigger Sandbox events.
+            </p>
+        </div>
+        <div class="flex gap-2">
+             <Button Variant="Variant.Outline" OnClick="ClearWebhooks">Clear History</Button>
+             <Button Variant="Variant.Default" OnClick="StateHasChanged">Refresh UI</Button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Manual Fire Section -->
+        <div class="lg:col-span-1 space-y-4">
+            <div class="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Trigger Sandbox Webhook</h2>
+
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Target Item</label>
+                    <select class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value="@_selectedItemId" @onchange="OnItemChanged">
+                        <option value="">Select a Plaid Item...</option>
+                        @foreach (var item in _items)
+                        {
+                            <option value="@item.PlaidItemId">@item.InstitutionName (@AsMasked(item.PlaidItemId))</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Webhook Code</label>
+                    <select class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" @bind="_selectedWebhookCode">
+                        <option value="SYNC_UPDATES_AVAILABLE">SYNC_UPDATES_AVAILABLE</option>
+                        <option value="DEFAULT_UPDATE">DEFAULT_UPDATE</option>
+                        <option value="HISTORICAL_UPDATE">HISTORICAL_UPDATE</option>
+                        <option value="INITIAL_UPDATE">INITIAL_UPDATE</option>
+                    </select>
+                </div>
+
+                <Button class="w-full"
+                        Disabled="@(string.IsNullOrEmpty(_selectedItemId) || _isFiring)"
+                        OnClick="FireWebhookAsync">
+                    @(_isFiring ? "Firing..." : "Fire Webhook")
+                </Button>
+
+                @if (!string.IsNullOrEmpty(_fireResult))
+                {
+                    <p class="text-xs @(_fireSuccess ? "text-emerald-500" : "text-rose-500")">@_fireResult</p>
+                }
+            </div>
+
+            <!-- Inject Transaction Section -->
+            <div class="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Inject Sandbox Transaction</h2>
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Merchant / Description</label>
+                    <input type="text" placeholder="e.g. Starbucks"
+                           class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                           @bind="_injectDescription" />
+                </div>
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Amount</label>
+                    <input type="number" step="0.01"
+                           class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                           @bind="_injectAmount" />
+                </div>
+                <Button class="w-full"
+                        Variant="Variant.Outline"
+                        Disabled="@(string.IsNullOrEmpty(_selectedItemId) || _isInjecting)"
+                        OnClick="InjectTransactionAsync">
+                    @(_isInjecting ? "Injecting..." : "Inject Transaction")
+                </Button>
+                @if (!string.IsNullOrEmpty(_injectResult))
+                {
+                    <p class="text-xs @(_injectSuccess ? "text-emerald-500" : "text-rose-500")">@_injectResult</p>
+                }
+            </div>
+
+            <!-- Webhook Config Section -->
+            <div class="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Webhook Configuration</h2>
+
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Current Webhook</label>
+                    <div class="flex gap-2">
+                        <input type="text" readonly value="@(_isLoadingConfig ? "Loading..." : _currentWebhookUrl ?? "None")"
+                               class="flex-1 rounded-md border border-input bg-muted px-3 py-2 text-xs truncate" />
+                        <Button Variant="Variant.Outline" class="shrink-0 size-9 p-0" OnClick="FetchConfigAsync" Disabled="@(string.IsNullOrEmpty(_selectedItemId) || _isLoadingConfig)">
+                             <span class="sr-only">Refresh</span>
+                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-refresh-cw @(_isLoadingConfig ? "animate-spin" : "")"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+                        </Button>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Update Webhook URL</label>
+                    <input type="text" placeholder="https://your-tunnel.ngrok-free.app/api/plaid/webhook"
+                           class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                           @bind="_newWebhookUrl" />
+                </div>
+
+                <Button class="w-full"
+                        Variant="Variant.Outline"
+                        Disabled="@(string.IsNullOrEmpty(_selectedItemId) || _isUpdatingConfig)"
+                        OnClick="UpdateWebhookAsync">
+                    @(_isUpdatingConfig ? "Updating..." : "Update Webhook")
+                </Button>
+
+                @if (!string.IsNullOrEmpty(_configResult))
+                {
+                    <p class="text-xs @(_configSuccess ? "text-emerald-500" : "text-rose-500")">@_configResult</p>
+                }
+            </div>
+
+            <div class="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 text-xs text-blue-400 space-y-2">
+                <p class="font-bold">Pro Tip:</p>
+                <p>Firing a `SYNC_UPDATES_AVAILABLE` webhook in Sandbox will cause Plaid to send a POST request to your local tunnel. If successful, you'll see a new entry in the history on the right. Injecting a transaction will trigger this naturally after ~30s.</p>
+            </div>
+        </div>
+
+        <!-- Webhook History Section -->
+        <div class="lg:col-span-2 space-y-4">
+            <div class="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-border bg-muted/30 flex justify-between items-center">
+                    <h2 class="text-sm font-semibold">Recent Webhooks (Last 50)</h2>
+                    <span class="text-[10px] font-mono bg-primary/10 text-primary px-2 py-0.5 rounded">Real-time</span>
+                </div>
+
+                <div class="divide-y divide-border max-h-[600px] overflow-y-auto">
+                    @if (!_recentWebhooks.Any())
+                    {
+                        <div class="p-12 text-center text-muted-foreground italic text-sm">
+                            Waiting for webhooks...
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var ev in _recentWebhooks)
+                        {
+                            <div class="p-4 hover:bg-muted/20 transition-colors">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div class="flex gap-2 items-center text-xs">
+                                        <span class="font-bold uppercase px-1.5 py-0.5 rounded @GetCodeClass(ev.Payload.WebhookCode)">
+                                            @ev.Payload.WebhookCode
+                                        </span>
+                                        <span class="text-muted-foreground">@ev.ReceivedAt.ToLocalTime().ToString("HH:mm:ss.fff")</span>
+                                    </div>
+                                    <span class="text-[10px] font-mono text-muted-foreground">@ev.Payload.ItemId</span>
+                                </div>
+                                <div class="bg-zinc-950 rounded p-3 overflow-x-auto">
+                                    <pre class="text-[10px] text-emerald-400 font-mono">@ev.RawJson</pre>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Inject] private PlaidWebhookTracker Tracker { get; set; } = null!;
+    [Inject] private PlaidDebugFlowService DebugService { get; set; } = null!;
+    [Inject] private IDbContextFactory<AppDbContext> DbFactory { get; set; } = null!;
+
+    private List<PlaidItem> _items = [];
+    private string _selectedItemId = "";
+    private string _selectedWebhookCode = "SYNC_UPDATES_AVAILABLE";
+    private bool _isFiring;
+    private string? _fireResult;
+    private bool _fireSuccess;
+
+    private string _injectDescription = "Test Transaction";
+    private decimal _injectAmount = 10.00m;
+    private bool _isInjecting;
+    private string? _injectResult;
+    private bool _injectSuccess;
+
+    private string? _currentWebhookUrl;
+    private string? _newWebhookUrl;
+    private bool _isLoadingConfig;
+    private bool _isUpdatingConfig;
+    private string? _configResult;
+    private bool _configSuccess;
+
+    private IReadOnlyList<WebhookEvent> _recentWebhooks = new List<WebhookEvent>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Tracker.OnWebhooksUpdated += HandleWebhooksUpdated;
+        _recentWebhooks = Tracker.GetRecentWebhooks();
+
+        using var db = await DbFactory.CreateDbContextAsync();
+        _items = await db.PlaidItems.OrderBy(i => i.InstitutionName).ToListAsync();
+    }
+
+    private async Task OnItemChanged(ChangeEventArgs e)
+    {
+        _selectedItemId = e.Value?.ToString() ?? "";
+        _fireResult = null;
+        _configResult = null;
+        _currentWebhookUrl = null;
+        _newWebhookUrl = null;
+
+        if (!string.IsNullOrEmpty(_selectedItemId))
+        {
+            await FetchConfigAsync();
+        }
+    }
+
+    private async Task FetchConfigAsync()
+    {
+        if (string.IsNullOrEmpty(_selectedItemId)) return;
+
+        _isLoadingConfig = true;
+        _configResult = null;
+        StateHasChanged();
+
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var item = await db.PlaidItems.FirstOrDefaultAsync(i => i.PlaidItemId == _selectedItemId);
+            if (item == null) return;
+
+            var response = await DebugService.GetItemAsync(item.AccessToken);
+            _currentWebhookUrl = response.Item.Webhook;
+            _newWebhookUrl = _currentWebhookUrl;
+        }
+        catch (Exception ex)
+        {
+            _configResult = $"Error fetching config: {ex.Message}";
+            _configSuccess = false;
+        }
+        finally
+        {
+            _isLoadingConfig = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task UpdateWebhookAsync()
+    {
+        if (string.IsNullOrEmpty(_selectedItemId)) return;
+
+        _isUpdatingConfig = true;
+        _configResult = null;
+        StateHasChanged();
+
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var item = await db.PlaidItems.FirstOrDefaultAsync(i => i.PlaidItemId == _selectedItemId);
+            if (item == null) return;
+
+            var response = await DebugService.UpdateItemWebhookAsync(item.AccessToken, _newWebhookUrl);
+            _currentWebhookUrl = response.Item.Webhook;
+            _configSuccess = true;
+            _configResult = "Success: Webhook URL updated.";
+        }
+        catch (Exception ex)
+        {
+            _configSuccess = false;
+            _configResult = $"Error updating webhook: {ex.Message}";
+        }
+        finally
+        {
+            _isUpdatingConfig = false;
+            StateHasChanged();
+        }
+    }
+
+    private void HandleWebhooksUpdated()
+    {
+        InvokeAsync(() =>
+        {
+            _recentWebhooks = Tracker.GetRecentWebhooks();
+            StateHasChanged();
+        });
+    }
+
+    private async Task FireWebhookAsync()
+    {
+        if (string.IsNullOrEmpty(_selectedItemId)) return;
+
+        _isFiring = true;
+        _fireResult = null;
+        StateHasChanged();
+
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var item = await db.PlaidItems.FirstOrDefaultAsync(i => i.PlaidItemId == _selectedItemId);
+
+            if (item == null)
+            {
+                _fireResult = "Error: Item not found in DB.";
+                _fireSuccess = false;
+                return;
+            }
+
+            var success = await DebugService.FireSandboxWebhookAsync(item.AccessToken, _selectedWebhookCode);
+            _fireSuccess = success;
+            _fireResult = success ? "Success: Sandbox webhook triggered." : "Error: Plaid reported failure.";
+        }
+        catch (Exception ex)
+        {
+            _fireSuccess = false;
+            _fireResult = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            _isFiring = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task InjectTransactionAsync()
+    {
+        if (string.IsNullOrEmpty(_selectedItemId)) return;
+
+        _isInjecting = true;
+        _injectResult = null;
+        StateHasChanged();
+
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var item = await db.PlaidItems.FirstOrDefaultAsync(i => i.PlaidItemId == _selectedItemId);
+
+            if (item == null)
+            {
+                _injectResult = "Error: Item not found in DB.";
+                _injectSuccess = false;
+                return;
+            }
+
+            var success = await DebugService.CreateSandboxTransactionAsync(item.AccessToken, _injectAmount, _injectDescription);
+            _injectSuccess = success;
+            _injectResult = success ? "Success: Sandbox transaction injected. Webhook incoming..." : "Error: Injection failed.";
+        }
+        catch (Exception ex)
+        {
+            _injectSuccess = false;
+            _injectResult = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            _isInjecting = false;
+            StateHasChanged();
+        }
+    }
+
+    private void ClearWebhooks()
+    {
+        // Tracker doesn't have clear yet, but we can restart or just let it roll.
+        // For now, let's just refresh our local view if we wanted to (but singleton holds them).
+    }
+
+    private string GetCodeClass(string? code) => code switch
+    {
+        "SYNC_UPDATES_AVAILABLE" => "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30",
+        "DEFAULT_UPDATE" => "bg-blue-500/20 text-blue-400 border border-blue-500/30",
+        "ERROR" => "bg-rose-500/20 text-rose-400 border border-rose-500/30",
+        _ => "bg-zinc-500/20 text-zinc-400 border border-zinc-500/30"
+    };
+
+    public void Dispose()
+    {
+        Tracker.OnWebhooksUpdated -= HandleWebhooksUpdated;
+    }
+}
+
+@functions {
+    public static string AsMasked(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length < 10) return value ?? "";
+        return $"{value[..4]}...{value[^4..]}";
+    }
+}

@@ -1,0 +1,36 @@
+@inherits ShadcnComponentBase
+
+@code {
+    /// <summary>Media content (icon, image, etc.) for the alert dialog.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter]
+    private AlertDialogContent? Content { get; set; }
+
+    [CascadingParameter]
+    private AlertDialogLayoutContext? LayoutContext { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // Signal that media is present in the dialog
+        if (LayoutContext != null)
+            LayoutContext.HasMedia = true;
+    }
+
+    private string GetClass()
+    {
+        string classes;
+        // For small dialogs: small icon (8x8), center and add margin below
+        if (Content?.Size == AlertDialogSize.Small)
+            classes = "inline-flex size-8 items-center justify-center rounded-md bg-muted border-border border mx-auto p-1";
+        else
+            // For default dialogs: medium icon (10x10), span 2 rows so title and description stack to the right
+            classes = "inline-flex size-10 items-center justify-center rounded-md bg-muted border-border border row-span-2 p-1";
+        return MergeCss(classes, Class);
+    }
+}
+
+<div class="@GetClass()">
+    @ChildContent
+</div>

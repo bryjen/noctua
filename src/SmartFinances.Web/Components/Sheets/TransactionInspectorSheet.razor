@@ -1,0 +1,211 @@
+@using SmartFinances.Models.Transactions
+@using ShadcnBlazor.Components.Drawer
+@implements IDisposable
+
+<DrawerRoot @ref="_drawer" Direction="@DrawerDirection.Left">
+    <DrawerPortal>
+        <DrawerOverlay />
+        <DrawerContent Class="h-full max-h-[100%] w-[35vw] overflow-y-hidden">
+            @if (Transaction != null)
+            {
+                <div class="w-full min-w-0">
+                    <div class="flex flex-col h-[100vh]">
+                        @* Header *@
+                        <div class="flex items-center justify-between px-6 py-4 border-b border-border">
+                            <div class="flex flex-col gap-1">
+                                <h2 class="text-lg font-bold text-foreground">Transaction Inspector</h2>
+                                <p class="text-xs text-muted-foreground">@Transaction?.Description</p>
+                            </div>
+                            <button type="button" class="text-muted-foreground hover:text-foreground" @onclick="Close">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                </svg>
+                            </button>
+                        </div>
+
+                        @* Content *@
+                        <div class="flex-1 overflow-y-auto px-6 py-4 space-y-6">
+                            @if (Transaction != null)
+                            {
+                                @* ── Transaction Info ── *@
+                                <div>
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Transaction Info</h3>
+                                    <div class="grid grid-cols-2 gap-y-2.5 gap-x-4 text-sm">
+                                        <div>
+                                            <span class="text-xs text-muted-foreground">ID</span>
+                                            <p class="text-foreground font-mono">@Transaction.Id</p>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs text-muted-foreground">Status</span>
+                                            <p class="text-foreground">
+                                                @if (Transaction.Pending)
+                                                {
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-500/10 text-yellow-400">PENDING</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-zinc-500/10 text-zinc-400">SETTLED</span>
+                                                }
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs text-muted-foreground">Amount</span>
+                                            <p class="text-foreground tabular-nums font-mono font-semibold @(Transaction.Amount < 0 ? "text-income" : "text-expense")">
+                                                @(Transaction.Amount < 0 ? "+" : "-")$@Math.Abs(Transaction.Amount).ToString("N2")
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs text-muted-foreground">Type</span>
+                                            <p class="text-foreground font-medium">@(Transaction.Amount < 0 ? "Inflow" : "Outflow")</p>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs text-muted-foreground">Date</span>
+                                            <p class="text-foreground">@Transaction.Date.ToString("MMM d, yyyy")</p>
+                                        </div>
+                                        @if (Transaction.AuthorizedDate.HasValue)
+                                        {
+                                            <div>
+                                                <span class="text-xs text-muted-foreground">Authorized</span>
+                                                <p class="text-foreground">@Transaction.AuthorizedDate.Value.ToString("MMM d, yyyy")</p>
+                                            </div>
+                                        }
+                                        <div>
+                                            <span class="text-xs text-muted-foreground">Currency</span>
+                                            <p class="text-foreground font-mono">@(Transaction.Currency ?? "—")</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="h-px bg-border"></div>
+
+                                @* ── Description & Merchant ── *@
+                                <div>
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Details</h3>
+                                    <div class="space-y-3 text-sm">
+                                        <div>
+                                            <span class="text-xs text-muted-foreground">Description</span>
+                                            <p class="text-foreground font-medium">@Transaction.Description</p>
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(Transaction.PlaidAccountId))
+                                        {
+                                            <div class="min-w-0">
+                                                <span class="text-xs text-muted-foreground">Sub-Description</span>
+                                                <p class="text-foreground">@Transaction.PlaidAccountId</p>
+                                            </div>
+                                        }
+                                        @if (Transaction.Merchant?.Name is not null)
+                                        {
+                                            <div class="min-w-0">
+                                                <span class="text-xs text-muted-foreground">Merchant</span>
+                                                <p class="text-foreground">@Transaction.Merchant.Name</p>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="h-px bg-border"></div>
+
+                                @* ── Categorization ── *@
+                                <div>
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Categorization</h3>
+                                    <div class="grid grid-cols-2 gap-y-2.5 gap-x-4 text-sm">
+                                        <div class="min-w-0">
+                                            <span class="text-xs text-muted-foreground">Primary Category</span>
+                                            <p class="text-foreground">@(Transaction.Category ?? "—")</p>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <span class="text-xs text-muted-foreground">Primary (Plaid)</span>
+                                            <p class="text-foreground font-mono text-xs">@Transaction.PlaidCategory.Primary</p>
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(Transaction.DetailedCategory))
+                                        {
+                                            <div class="min-w-0">
+                                                <span class="text-xs text-muted-foreground">Subcategory</span>
+                                                <p class="text-foreground">@Transaction.DetailedCategory</p>
+                                            </div>
+                                        }
+                                        @if (!string.IsNullOrEmpty(Transaction.RawDetailedCategory))
+                                        {
+                                            <div class="min-w-0">
+                                                <span class="text-xs text-muted-foreground">Subcategory (Raw)</span>
+                                                <p class="text-foreground font-mono text-xs break-all">@Transaction.RawDetailedCategory</p>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="h-px bg-border"></div>
+
+                                @* ── Additional Metadata ── *@
+                                <div>
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Metadata</h3>
+                                    <div class="grid grid-cols-2 gap-y-2.5 gap-x-4 text-sm">
+                                        @if (!string.IsNullOrEmpty(Transaction.PaymentChannel))
+                                        {
+                                            <div class="min-w-0">
+                                                <span class="text-xs text-muted-foreground">Payment Channel</span>
+                                                <p class="text-foreground">@(char.ToUpper(Transaction.PaymentChannel[0]) + Transaction.PaymentChannel[1..])</p>
+                                            </div>
+                                        }
+                                        <div class="min-w-0">
+                                            <span class="text-xs text-muted-foreground">Confidence</span>
+                                            <p class="text-foreground">@Transaction.PlaidCategory.Confidence</p>
+                                        </div>
+                                        @if (Transaction.Merchant?.Website is not null)
+                                        {
+                                            <div class="min-w-0">
+                                                <span class="text-xs text-muted-foreground">Website</span>
+                                                <p class="text-foreground break-all"><a href="@Transaction.Merchant.Website" target="_blank" class="text-primary hover:underline">@Transaction.Merchant.Website</a></p>
+                                            </div>
+                                        }
+                                        @if (Transaction.Merchant?.LogoUrl is not null)
+                                        {
+                                            <div class="min-w-0">
+                                                <span class="text-xs text-muted-foreground">Logo</span>
+                                                <p class="text-foreground break-all"><a href="@Transaction.Merchant.LogoUrl" target="_blank" class="text-primary hover:underline">View</a></p>
+                                            </div>
+                                        }
+                                        @if (!string.IsNullOrEmpty(Transaction.PlaidTransactionId))
+                                        {
+                                            <div class="min-w-0">
+                                                <span class="text-xs text-muted-foreground">Filter Tag</span>
+                                                <p class="text-foreground font-mono text-xs">@Transaction.PlaidTransactionId</p>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        @* Footer *@
+                        <div class="flex justify-end px-6 py-4 border-t border-border gap-2">
+                            <button type="button" class="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-md" @onclick="Close">
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </DrawerContent>
+    </DrawerPortal>
+</DrawerRoot>
+
+@code {
+    private DrawerRoot _drawer = null!;
+
+    [Parameter]
+    public Transaction? Transaction { get; set; }
+
+    public Task OpenAsync(Transaction transaction)
+    {
+        Transaction = transaction;
+        return _drawer.OpenAsync();
+    }
+
+    private Task Close() => _drawer.CloseAsync();
+
+    public void Dispose()
+    {
+        // Cleanup if needed
+    }
+}

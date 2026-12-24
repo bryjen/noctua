@@ -1,0 +1,21 @@
+@namespace SmartFinances.Ui.Ai.Messages.Tools
+@using SmartFinances.Services.Ai
+@using SmartFinances.Services.Ai.Plugins
+
+@if (Component.FunctionName == nameof(SearchPlugin.Search))
+{
+    <SearchToolCallView Component="@Component" />
+}
+else if (ChatComponentState.ShowToolCalls)
+{
+    <RawToolCallView Component="@Component" />
+}
+
+@code {
+    [Parameter]
+    public required ToolCallMessageComponent Component { get; set; }
+
+    [CascadingParameter(Name = nameof(ChatComponentState))]
+    public ChatComponentState ChatComponentState { get; set; } = new();
+}
+

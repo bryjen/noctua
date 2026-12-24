@@ -1,0 +1,15 @@
+﻿@page "/debug"
+
+@code {
+    // redirect page
+
+    [Inject]
+    public required NavigationManager NavigationManager { get; set; }
+
+    protected override Task OnParametersSetAsync()
+    {
+        NavigationManager.NavigateTo("/debug/calendar");
+        return base.OnParametersSetAsync();
+    }
+
+}

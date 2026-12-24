@@ -1,0 +1,254 @@
+@page "/accounts"
+@layout MainLayout
+@using SmartFinances.Models.Plaid
+@using SmartFinances.Services.Plaid.Account
+@using SmartFinances.Services.Plaid.Parsing
+@using SmartFinances.Web.Components.Sheets
+@using SmartFinances.Web.Components.Temp.AlertDialog
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.DataTable
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<PageTitle>Accounts – SmartFinances</PageTitle>
+
+<AccountInspectorSheet @ref="_accountInspectorSheet" />
+
+@Render
+
+@* ── Root ── *@
+@code {
+    private RenderFragment Render => __builder =>
+    {
+        <main class="p-6 w-full flex flex-col justify-center bg-background">
+            <div class="flex flex-col justify-center w-full mx-auto max-w-5xl">
+                @* ── Header ── *@
+                <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-8">
+                    <div class="shrink-0">
+                        <h1 class="text-2xl font-bold text-foreground">Accounts</h1>
+                        <p class="text-sm text-muted-foreground mt-0.5">Manage your connected bank accounts via Plaid.</p>
+                    </div>
+
+                    @if (LinkedAccounts.Count > 0)
+                    {
+                        <AlertDialog CloseOnBackdropClick="false">
+                            <AlertDialogTrigger>
+                                <Button Class="h-auto" Variant="@Variant.Destructive">
+                                    <LuPlug class="size-4" />
+                                    Disconnect
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Disconnect account?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This will permanently disconnect the account and delete all associated data from our servers. This action cannot be undone.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction ButtonVariant="@Variant.Destructive"
+                                                       OnClick="@ConfirmDisconnectAsync">Disconnect</AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    }
+                </div>
+
+                @* ── Error Banner ── *@
+                @if (!string.IsNullOrWhiteSpace(PlaidErrorMessage))
+                {
+                    <div class="mb-4 p-4 rounded-md border border-destructive/30 bg-destructive/10 text-sm text-destructive">
+                        @PlaidErrorMessage
+                    </div>
+                }
+
+                @* ── Content ── *@
+                @if (!IsLinked)
+                {
+                    @RenderEmptyState
+                }
+                else if (IsPlaidLoading)
+                {
+                    @RenderLoadingState
+                }
+                else
+                {
+                    @RenderAccountsView
+                }
+            </div>
+        </main>
+    };
+}
+
+@* ── Empty state ── *@
+@code {
+    private RenderFragment RenderEmptyState => __builder =>
+    {
+        <div class="flex flex-col items-center justify-center py-12 px-4 border border-dashed border-border rounded-lg">
+            <LuBanknote class="size-12 text-muted-foreground mb-4" />
+            <h2 class="text-lg font-semibold text-foreground mb-2">No accounts connected</h2>
+            <p class="text-sm text-muted-foreground text-center mb-6 max-w-md">
+                Connect your bank account to automatically sync transactions and view account balances.
+            </p>
+            <div class="flex gap-3">
+                <button @onclick="ConnectBankAsync"
+                        disabled="@(_module is null || IsConnecting)"
+                        class="px-4 py-2 rounded-md bg-foreground text-background font-medium text-sm hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed">
+                    @(IsConnecting ? "Opening Plaid…" : "Connect Bank Account")
+                </button>
+                <button @onclick="ConnectSandboxAsync"
+                        disabled="@(IsConnecting)"
+                        class="px-4 py-2 rounded-md border border-border text-foreground font-medium text-sm hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    @(IsConnecting ? "Connecting…" : "Try Sandbox")
+                </button>
+            </div>
+        </div>
+    };
+}
+
+@* ── Loading state ── *@
+@code {
+    private RenderFragment RenderLoadingState => __builder =>
+    {
+        <div class="flex items-center justify-center py-12">
+            <p class="text-sm text-muted-foreground">Loading accounts…</p>
+        </div>
+    };
+}
+
+@* ── Accounts view ── *@
+@code {
+    private RenderFragment RenderAccountsView => __builder =>
+    {
+        @if (LinkedAccounts.Count == 0)
+        {
+            <div class="flex items-center justify-center py-12 px-4 border border-dashed border-border rounded-lg">
+                <div class="text-center">
+                    <h2 class="text-sm font-semibold text-foreground">No accounts connected</h2>
+                    <p class="text-xs text-muted-foreground mt-1">Connect a bank account to get started.</p>
+                </div>
+            </div>
+        }
+        else
+        {
+            @RenderAccountsTable
+        }
+    };
+}
+
+
+@* ── Accounts table ── *@
+@code {
+    private RenderFragment RenderAccountsTable => __builder =>
+    {
+        var items = LinkedAccounts.ToList();
+
+        <style>
+            td {
+                padding-top: 2rem;
+                padding-bottom: 2rem;
+            }
+        </style>
+        <DataTable @ref="_accountsTableRef"
+                   T="LinkedAccountView"
+                   Items="items"
+                   ShowPagination="@false"
+                   Label="Linked accounts"
+                   OuterTableContainerClass="border-none"
+                   OnRowClick="InspectAccountAsync">
+            <Columns>
+                <DataTableColumn T="LinkedAccountView" Title="ACCOUNT" Field="@(a => a.Name)" Sortable="false">
+                    <CellTemplate Context="account">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0">
+                                @switch (GetAccountIconKey(account.Type, account.Subtype))
+                                {
+                                    case "checking":
+                                    case "savings":
+                                        <LuLandmark class="size-4 text-primary" />
+                                        break;
+                                    case "credit":
+                                    case "credit_card":
+                                        <LuCreditCard class="size-4 text-primary" />
+                                        break;
+                                    case "investment":
+                                        <LuChartNoAxesCombined class="size-4 text-primary" />
+                                        break;
+                                    case "loan":
+                                        <LuHandCoins class="size-4 text-primary" />
+                                        break;
+                                    case "mortgage":
+                                        <LuHouse class="size-4 text-primary" />
+                                        break;
+                                    default:
+                                        <LuDollarSign class="size-4 text-primary" />
+                                        break;
+                                }
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="text-sm font-medium text-foreground">@account.Name</span>
+                                @if (!string.IsNullOrEmpty(account.OfficialName))
+                                {
+                                    <span class="text-xs text-muted-foreground">@account.OfficialName</span>
+                                }
+                            </div>
+                        </div>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="LinkedAccountView" Title="NUMBER" Field="@(a => a.Mask)" Sortable="false">
+                    <CellTemplate Context="account">
+                        <span class="text-sm font-mono text-muted-foreground">
+                            @(account.Mask is not null ? $"••••••{account.Mask}" : "—")
+                        </span>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="LinkedAccountView" Title="TYPE" Field="@(a => a.AccountType)" Sortable="false">
+                    <CellTemplate Context="account">
+                        <div class="flex flex-col">
+                            <span class="text-sm text-foreground">@account.AccountType.ToDisplayString()</span>
+                            @if (account.AccountSubtype != AccountSubtype.Unknown)
+                            {
+                                <span class="text-xs text-muted-foreground">@account.AccountSubtype.ToDisplayString()</span>
+                            }
+                        </div>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="LinkedAccountView" Title="CLASSIFICATION" Field="@(a => a.Classification)" Sortable="false">
+                    <CellTemplate Context="account">
+                        @{
+                            var (badgeClass, label) = account.Classification switch
+                            {
+                                NetClassification.Asset     => ("bg-emerald-500/10 text-emerald-400", "Asset"),
+                                NetClassification.Liability => ("bg-red-500/10 text-red-400", "Liability"),
+                                _                           => ("bg-zinc-500/10 text-zinc-400", "Unknown")
+                            };
+                        }
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium @badgeClass">
+                            @label
+                        </span>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="LinkedAccountView" Title="BALANCE" Field="@(a => a.CurrentBalance)" Sortable="false" Class="text-right">
+                    <CellTemplate Context="account">
+                        @if (account.CurrentBalance.HasValue)
+                        {
+                            <div class="flex items-baseline gap-1.5 justify-end">
+                                <span class="text-sm font-semibold tabular-nums font-mono text-foreground">
+                                    @account.CurrentBalance.Value.ToString("C")
+                                </span>
+                                @if (!string.IsNullOrEmpty(account.Currency))
+                                {
+                                    <span class="text-xs text-muted-foreground">@account.Currency</span>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="text-muted-foreground">—</span>
+                        }
+                    </CellTemplate>
+                </DataTableColumn>
+            </Columns>
+        </DataTable>
+    };
+}

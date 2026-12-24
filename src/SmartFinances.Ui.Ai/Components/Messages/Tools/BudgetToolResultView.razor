@@ -1,0 +1,100 @@
+@namespace SmartFinances.Ui.Ai.Messages.Tools
+@using SmartFinances.Services.Ai
+@using SmartFinances.Services
+@using SmartFinances.Ui.Ai.Panel
+@using System.Text.Json
+@using System.Text.Json.Serialization
+
+@if (_budgets is not null && _budgets.Count > 0)
+{
+    <div class="flex flex-col gap-2 mt-2 mb-6 font-sans text-sm">
+        @foreach (var group in _budgets.Chunk(3))
+        {
+            <div class="flex flex-row gap-2">
+                @foreach (var vm in group)
+                {
+                    var pct = vm.Budget.LimitAmount > 0 ? (double)(vm.Spent / vm.Budget.LimitAmount) * 100.0 : 0;
+                    var barColor = pct >= 100 ? "bg-red-500" : pct >= 75 ? "bg-amber-400" : "bg-green-500";
+                    var pctClamped = Math.Min(pct, 100);
+
+                    <div class="flex-1 min-w-0 bg-card border rounded-xl px-4 py-3 flex flex-col gap-2 cursor-pointer transition-colors @(SidePanel?.IsActive($"budget-{vm.Budget.Category}") == true ? "border-primary" : "border-border hover:border-primary/50")"
+                         @onclick="@(() => OnCardClick(vm))">
+                        <!-- Header -->
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-medium text-foreground truncate">@vm.Budget.Category</span>
+                            <span class="text-muted-foreground text-xs shrink-0">@vm.Budget.LimitAmount.ToString("C") limit</span>
+                        </div>
+
+                        <!-- Progress bar -->
+                        <div class="w-full h-1.5 rounded-full bg-muted overflow-hidden">
+                            <div class="h-full rounded-full transition-all @barColor" style="width: @pctClamped.ToString("F1")%"></div>
+                        </div>
+
+                        <!-- Stats -->
+                        <div class="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                            <span>Spent <span class="text-foreground font-medium">@vm.Spent.ToString("C")</span></span>
+                            <span>Remaining <span class="text-foreground font-medium">@((vm.Budget.LimitAmount - vm.Spent).ToString("C"))</span></span>
+                            <span>Projected <span class="text-foreground font-medium">@vm.Projected.ToString("C")</span></span>
+                            <span>Daily <span class="text-foreground font-medium">@vm.DailyAllow.ToString("C")</span></span>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public required ToolResultMessageComponent Component { get; set; }
+
+    [CascadingParameter]
+    public IAiPanelContext? SidePanel { get; set; }
+
+    private List<BudgetToolResultView.BudgetVmDto>? _budgets;
+
+    protected override void OnParametersSet()
+    {
+        if (Component.ResultValue is null) return;
+        try
+        {
+            _budgets = JsonSerializer.Deserialize<List<BudgetVmDto>>(Component.ResultValue,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        }
+        catch
+        {
+            _budgets = null;
+        }
+    }
+
+    private void OnCardClick(BudgetVmDto vm)
+    {
+        if (SidePanel?.IsActive($"budget-{vm.Budget.Category}") == true)
+        {
+            SidePanel.Clear();
+            return;
+        }
+
+        SidePanel?.Show($"budget-{vm.Budget.Category}", @<BudgetDetailPanel @key="vm.Budget.Category" Vm="vm" />, StateHasChanged);
+    }
+
+    // Flat DTO that mirrors TrackedBudgetViewModel for JSON deserialization
+    public sealed class BudgetVmDto
+    {
+        public BudgetDto Budget { get; set; } = new();
+        public decimal Spent { get; set; }
+        public int TransactionCount { get; set; }
+        public decimal DailyAllow { get; set; }
+        public decimal Projected { get; set; }
+        public decimal LastMonthSpent { get; set; }
+    }
+
+    public sealed class BudgetDto
+    {
+        public string Category { get; set; } = string.Empty;
+        public decimal LimitAmount { get; set; }
+        public int Month { get; set; }
+        public int Year { get; set; }
+    }
+}
+

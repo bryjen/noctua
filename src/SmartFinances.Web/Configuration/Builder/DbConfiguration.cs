@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using SmartFinances.Web.Configuration.Options;
-using SmartFinances.Web.Data;
+using SmartFinances.Configuration.Options;
+using SmartFinances.Data;
 
 namespace SmartFinances.Web.Configuration.Builder;
 

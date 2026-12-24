@@ -1,0 +1,112 @@
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using ShadcnBlazor.Components.Textarea
+@using ShadcnBlazor.Components.Switch
+@inherits AbstractSheetForm<RecurringTransaction>
+
+<DrawerRoot @ref="Drawer"
+            Direction="@DrawerDirection.Left"
+            Dismissible="true"
+            OnClose="@(OnAutoClose)">
+    <DrawerPortal>
+        <DrawerOverlay />
+        <DrawerContent Class="">
+            <div class="flex flex-col p-4 bg-popover h-[99vh] w-full">
+                <h3 class="font-medium mb-4 text-popover-foreground shrink-0">
+                    @(string.IsNullOrEmpty(Model.MerchantName) ? Model.Description : Model.MerchantName)
+                </h3>
+
+                <div class="space-y-4 mb-6 flex-1">
+                    @* Read-only info *@
+                    <div class="text-sm text-muted-foreground space-y-1">
+                        <div>First seen: @Model.FirstDate</div>
+                        <div>Last transaction: @Model.LastDate</div>
+                        <div>Average: @Model.AverageAmount.ToString("C") @Model.AverageAmountCurrency</div>
+                    </div>
+
+                    @* Editable fields *@
+                    <div class="space-y-2">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notes</label>
+                        <Textarea Value="@Model.UserNotes" ValueChanged="@((v) => Model.UserNotes = v)" Rows="3" Placeholder="Add custom notes..." />
+                        <p class="text-xs text-muted-foreground">Your personal notes about this recurring transaction.</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-3 rounded-md border border-input bg-background px-3 py-2">
+                            <div>
+                                <label class="text-sm font-medium text-foreground">Active</label>
+                                <p class="text-xs text-muted-foreground">@(Model.IsActive ? "Showing in your dashboard" : "Hidden from your dashboard")</p>
+                            </div>
+                            <Switch Checked="@Model.IsActive" CheckedChanged="@((v) => Model.IsActive = v)" />
+                        </div>
+                    </div>
+
+                    @* Read-only metadata *@
+                    @if (Model.Frequency != RecurringFrequency.Unknown)
+                    {
+                        <div class="space-y-1 text-sm">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Frequency</label>
+                            <p class="text-foreground">@Model.Frequency</p>
+                        </div>
+                    }
+
+                    @if (Model.Category != PersonalFinanceCategory.Unknown)
+                    {
+                        <div class="space-y-1 text-sm">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Category</label>
+                            <p class="text-foreground">@Model.Category</p>
+                        </div>
+                    }
+                </div>
+
+                <div class="flex gap-2 shrink-0">
+                    <Button Variant="@Variant.Outline" Class="flex-1" OnClick="@(Cancel)">
+                        Cancel
+                    </Button>
+                    <Button Variant="@Variant.Default" Class="flex-1" OnClick="@(Submit)">
+                        Save
+                    </Button>
+                </div>
+            </div>
+        </DrawerContent>
+    </DrawerPortal>
+</DrawerRoot>
+
+@code {
+    protected override RecurringTransaction Clone(RecurringTransaction original)
+    {
+        return new RecurringTransaction
+        {
+            Id = original.Id,
+            UserId = original.UserId,
+            Source = original.Source,
+            PlaidStreamId = original.PlaidStreamId,
+            PlaidAccountId = original.PlaidAccountId,
+            Description = original.Description,
+            MerchantName = original.MerchantName,
+            FirstDate = original.FirstDate,
+            LastDate = original.LastDate,
+            PredictedNextDate = original.PredictedNextDate,
+            Frequency = original.Frequency,
+            AverageAmount = original.AverageAmount,
+            AverageAmountCurrency = original.AverageAmountCurrency,
+            LastAmount = original.LastAmount,
+            LastAmountCurrency = original.LastAmountCurrency,
+            Category = original.Category,
+            IsActive = original.IsActive,
+            Status = original.Status,
+            IsPlaidActive = original.IsPlaidActive,
+            UserNotes = original.UserNotes,
+            CreatedAt = original.CreatedAt,
+            UpdatedAt = original.UpdatedAt,
+            LastSyncedFromPlaidAt = original.LastSyncedFromPlaidAt
+        };
+    }
+
+    protected override void Map(ref RecurringTransaction original, RecurringTransaction edited)
+    {
+        original.UserNotes = edited.UserNotes;
+        original.IsActive = edited.IsActive;
+        original.UpdatedAt = DateTime.UtcNow;
+    }
+}

@@ -2,7 +2,9 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Copy over the solution and restore dependencies 
+# Copy all project files before restore to resolve all dependencies
+COPY ["src/SmartFinances/SmartFinances.csproj", "src/SmartFinances/"]
+COPY ["src/SmartFinances.Ui.Ai/SmartFinances.Ui.Ai.csproj", "src/SmartFinances.Ui.Ai/"]
 COPY ["src/SmartFinances.Web/SmartFinances.Web.csproj", "src/SmartFinances.Web/"]
 COPY ["src/ShadcnBlazor/src/ShadcnBlazor/ShadcnBlazor.csproj", "src/ShadcnBlazor/src/ShadcnBlazor/"]
 RUN dotnet restore "src/SmartFinances.Web/SmartFinances.Web.csproj"

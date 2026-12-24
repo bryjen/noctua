@@ -1,0 +1,40 @@
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Dialog
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using SmartFinances.Web.Components.Temp.AlertDialog
+
+@code {
+    /// <summary>Action button content.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Callback fired when the action button is clicked.</summary>
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+
+    /// <summary>Button variant. Default: "Default". Use "Destructive" for dangerous actions.</summary>
+    [Parameter]
+    public Variant ButtonVariant { get; set; } = Variant.Default;
+
+    [CascadingParameter]
+    private DialogContext? Context { get; set; }
+
+    [CascadingParameter]
+    private AlertDialogContent? Content { get; set; }
+
+    private Size GetButtonSize()
+    {
+        // Small buttons for small dialogs
+        return Content?.Size == AlertDialogSize.Small ? Size.Sm : Size.Md;
+    }
+
+    private async Task HandleClick()
+    {
+        await Context?.CloseAsync()!;
+        await OnClick.InvokeAsync();
+    }
+}
+
+<Button Variant="@ButtonVariant" Size="@GetButtonSize()" @onclick="HandleClick">
+    @ChildContent
+</Button>

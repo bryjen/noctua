@@ -1,7 +1,7 @@
 /* noinspection CssUnknownTarget */
 @import "tailwindcss";
 @import "../../../ShadcnBlazor/src/ShadcnBlazor/wwwroot/css/tw_in.css";
-@import "../../../ShadcnBlazor/src/ShadcnBlazor/wwwroot/css/other.css"; 
+@import "../../../ShadcnBlazor/src/ShadcnBlazor/wwwroot/css/other.css";
 
 /* this project */
 @source "../../";
@@ -203,3 +203,9 @@
     .recharts-area-area { fill-opacity: 0.05 !important; }
     .recharts-line-curve { stroke-width: 2px !important; }
 }
+
+.budget-scrollbar::-webkit-scrollbar { height: 6px; }
+.budget-scrollbar::-webkit-scrollbar-track { background: color-mix(in oklch, var(--background) 85%, transparent); }
+.budget-scrollbar::-webkit-scrollbar-thumb { background: color-mix(in oklch, var(--foreground) 20%, transparent); border-radius: 999px; }
+.budget-scrollbar::-webkit-scrollbar-thumb:hover { background: color-mix(in oklch, var(--primary) 70%, transparent); }
+.budget-scroll-container:active { scroll-snap-type: none !important; }

@@ -1,0 +1,44 @@
+@using Microsoft.AspNetCore.Components.Web
+@using ShadcnBlazor.Components.Dialog
+@using SmartFinances.Web.Components
+@inherits ErrorBoundary
+
+<DialogRoot @ref="_errorDialog">
+    <DialogContent>
+        <UnhandledErrorDialog Exception="@_currentException" />
+    </DialogContent>
+</DialogRoot>
+
+@if (CurrentException is null)
+{
+    @ChildContent
+}
+else
+{
+    @* We still render the child content but the dialog will be shown on top *@
+    @ChildContent
+}
+
+@code {
+    private DialogRoot _errorDialog = null!;
+    private Exception? _currentException;
+
+    [Inject]
+    private ILogger<GlobalErrorBoundary> Logger { get; set; } = null!;
+
+    protected override async Task OnErrorAsync(Exception exception)
+    {
+        Logger.LogError(exception, "Unhandled exception captured by GlobalErrorBoundary");
+        _currentException = exception;
+        await InvokeAsync(() =>
+        {
+            _errorDialog.OpenDialog();
+            StateHasChanged();
+        });
+    }
+
+    public void ClearError()
+    {
+        Recover();
+    }
+}

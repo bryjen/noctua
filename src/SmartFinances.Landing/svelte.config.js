@@ -9,6 +9,10 @@ const config = {
 		alias: {
 			"@/*": "./src/lib/*",
 		},
+		paths: {
+			// Properly supports routing for https://bryjen.net/noctua/
+			base: '/noctua'
+		},
 		prerender: {
 			handleMissingId: 'ignore'
 		}

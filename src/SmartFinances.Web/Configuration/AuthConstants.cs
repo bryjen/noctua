@@ -7,3 +7,4 @@ public static class AuthConstants
     public const string GoogleScheme = "Google";
     public const string MicrosoftScheme = "Microsoft";
 }
+

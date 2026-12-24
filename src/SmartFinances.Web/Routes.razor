@@ -1,22 +1,21 @@
 @using Microsoft.AspNetCore.Components.Authorization
-@using ShadcnBlazor.Components.Dialog
 @using ShadcnBlazor.Components.Popover
-@using ShadcnBlazor.Components.Sheet
-@using SmartFinances.Web.Components
-@using SmartFinances.Web.Components.Auth
-@using SmartFinances.Web.Components.Snackbar
-@using SmartFinances.Web.Models.State
+@using ShadcnBlazor.Components.Sonner
+@using SmartFinances.Web.Components.ErrorHandling
+@using SmartFinances.Web.Layout
 
+<SonnerHost />
+<DrawerHost />
 <PopoverProvider RepositionDebounceMilliseconds="1" />
-<DialogProvider />
-<SheetProvider />
+@*
 <SnackbarProvider/>
+*@
 <GlobalErrorBoundary>
     <CascadingAuthenticationState>
         <CascadingValue Value="_layout" IsFixed="false">
-            <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="@typeof(Pages.NotFound)">
+            <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="@typeof(NotFound)">
                 <Found Context="routeData">
-                    <AuthorizeRouteView RouteData="routeData" DefaultLayout="@typeof(Layout.MainLayout)">
+                    <AuthorizeRouteView RouteData="routeData" DefaultLayout="@typeof(MainLayout)">
                         <NotAuthorized>
                             <RedirectToLogin />
                         </NotAuthorized>

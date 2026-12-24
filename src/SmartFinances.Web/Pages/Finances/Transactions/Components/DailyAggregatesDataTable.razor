@@ -1,0 +1,51 @@
+@using ShadcnBlazor.Components.DataTable
+@using SmartFinances.Services.Transactions
+
+<DataTable @ref="_tableRef"
+           T="DailyAggregate"
+           DataProvider="DataProvider"
+           PageSize="25"
+           PageSizeOptions="@(new[] { 10, 25, 50, 100 })"
+           Label="Daily summary table"
+           Hover="true"
+           IsLoading="@IsLoading">
+    
+    <ToolBarContent>
+        <div class="flex items-center gap-2 mb-3">
+            <button type="button"
+                    title="@(FiltersVisible ? "Hide filters" : "Show filters")"
+                    @onclick="@(() => OnToggleFilters.InvokeAsync())"
+                    class="shrink-0 inline-flex items-center justify-center h-9 w-9 rounded-md border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+                <LuSlidersHorizontal class="size-4" />
+            </button>
+        </div>
+    </ToolBarContent>
+    
+    <Columns>
+        <DataTableColumn T="DailyAggregate" Title="DATE" Field="@(r => r.Date)">
+            <CellTemplate Context="r">
+                <span class="text-sm text-muted-foreground whitespace-nowrap">@r.Date.ToString("MMM d, yyyy")</span>
+            </CellTemplate>
+        </DataTableColumn>
+
+        <DataTableColumn T="DailyAggregate" Title="TX COUNT" Field="@(r => r.TxCount)">
+            <CellTemplate Context="r">
+                <span class="text-sm text-foreground">@r.TxCount</span>
+            </CellTemplate>
+        </DataTableColumn>
+
+        <DataTableColumn T="DailyAggregate" Title="NET AMOUNT" Field="@(r => r.NetAmount)">
+            <CellTemplate Context="r">
+                <span class="text-sm font-semibold tabular-nums font-mono @(r.NetAmount >= 0 ? "text-income" : "text-expense")">
+                    @(r.NetAmount >= 0 ? "+" : "")$@Math.Abs(r.NetAmount).ToString("N2")
+                </span>
+            </CellTemplate>
+        </DataTableColumn>
+
+        <DataTableColumn T="DailyAggregate" Title="END BALANCE" Field="@(r => r.EndBalance)">
+            <CellTemplate Context="r">
+                <span class="text-sm text-foreground tabular-nums font-mono">$@r.EndBalance.ToString("N2")</span>
+            </CellTemplate>
+        </DataTableColumn>
+    </Columns>
+</DataTable>

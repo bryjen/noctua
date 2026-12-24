@@ -8,6 +8,7 @@ public partial class DoughnutChart : ComponentBase, IAsyncDisposable
     private ElementReference _chartElement;
     private string _chartId = null!;
     private bool _pendingRender = true;
+    private bool _isInitialized = false;
 
     [Inject] private IJSRuntime JS { get; set; } = null!;
 
@@ -36,6 +37,7 @@ public partial class DoughnutChart : ComponentBase, IAsyncDisposable
         if (firstRender)
         {
             await JS.InvokeVoidAsync("DoughnutChart.init", _chartId, _chartElement, DotNetObjectReference.Create(this));
+            _isInitialized = true;
         }
 
         if (!_pendingRender)
@@ -91,7 +93,8 @@ public partial class DoughnutChart : ComponentBase, IAsyncDisposable
             },
             tooltip = new
             {
-                show = true
+                show = true,
+                appendTo = "body"
             },
             legend = ShowLegend 
                 ? new
@@ -135,6 +138,9 @@ public partial class DoughnutChart : ComponentBase, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (!_isInitialized)
+            return;
+
         try
         {
             await JS.InvokeVoidAsync("DoughnutChart.dispose", _chartId);

@@ -1,11 +1,16 @@
 @using ShadcnBlazor.Components.Radio
 @using ShadcnBlazor.Components.Shared.Models.Enums
-@using ShadcnBlazor.Components.Sheet
-@using SmartFinances.Web.Models.Plaid
+@using ShadcnBlazor.Components.Drawer
+@using SmartFinances.Models.Plaid
+@using SmartFinances.Services.Plaid.Account
 @implements IDisposable
 
-<div class="w-full">
-    <div class="flex flex-col h-[100vh]">
+<DrawerRoot @ref="_drawer" Direction="@DrawerDirection.Left">
+    <DrawerPortal>
+        <DrawerOverlay />
+        <DrawerContent Class="h-full max-h-[100%] w-[35vw]">
+            <div class="w-full">
+                <div class="flex flex-col h-[100vh]">
         <div class="flex items-center justify-between px-6 py-4 border-b border-border">
             <div class="flex flex-col gap-1">
                 <h2 class="text-lg font-bold text-foreground">Accounts</h2>
@@ -28,6 +33,9 @@
                             <span class="text-xs text-muted-foreground">Combine activity across every linked account.</span>
                         </div>
                     </RadioCard>
+                   
+                    @* Evaluate usefulness of these modes. Might need removal *@
+                    @*
                     <RadioCard Value="all-outflow">
                         <div class="flex flex-col gap-1">
                             <span class="text-sm font-semibold">All Outflow</span>
@@ -40,6 +48,7 @@
                             <span class="text-xs text-muted-foreground">Show inflow totals across all accounts.</span>
                         </div>
                     </RadioCard>
+*@
 
                     <div class="h-px bg-border my-4"></div>
 
@@ -49,7 +58,7 @@
                     }
                     else
                     {
-                        <div class="grid grid-cols-2 gap-3 mt-4">
+                        <div class="grid grid-cols-2 gap-3">
                             @foreach (var account in Accounts)
                             {
                                 <RadioCard Value="@account.PlaidAccountId">
@@ -75,12 +84,14 @@
                 Close
             </button>
         </div>
-    </div>
-</div>
+            </div>
+            </div>
+        </DrawerContent>
+    </DrawerPortal>
+</DrawerRoot>
 
 @code {
-    [CascadingParameter]
-    public required ISheetInstance SheetInstance { get; set; }
+    private DrawerRoot _drawer = null!;
 
     [Parameter]
     public IReadOnlyList<LinkedAccountView> Accounts { get; set; } = [];
@@ -92,6 +103,14 @@
     public EventCallback<string?> SelectedAccountIdChanged { get; set; }
 
     private string _selectedAccountId = "all";
+
+    public Task OpenAsync(IReadOnlyList<LinkedAccountView> accounts, string? selectedAccountId)
+    {
+        Accounts = accounts;
+        SelectedAccountId = selectedAccountId;
+        _selectedAccountId = string.IsNullOrWhiteSpace(selectedAccountId) ? "all" : selectedAccountId;
+        return _drawer.OpenAsync();
+    }
 
     protected override void OnParametersSet()
     {
@@ -107,7 +126,6 @@
             await SelectedAccountIdChanged.InvokeAsync(_selectedAccountId);
         }
     }
-
 
     private static string FormatAccountType(LinkedAccountView account)
     {
@@ -130,11 +148,7 @@
         return account.CurrentBalance.HasValue ? account.CurrentBalance.Value.ToString("C") : "N/A";
     }
 
-    private Task Close()
-    {
-        SheetInstance.Cancel();
-        return Task.CompletedTask;
-    }
+    private Task Close() => _drawer.CloseAsync();
 
     public void Dispose()
     {

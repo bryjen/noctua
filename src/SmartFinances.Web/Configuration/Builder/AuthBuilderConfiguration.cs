@@ -1,149 +1,150 @@
 using System.Globalization;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using SmartFinances.Web.Configuration.App;
-using SmartFinances.Web.Configuration.Options;
-using SmartFinances.Web.Data;
-using SmartFinances.Web.Services.User.Auth;
-using SmartFinances.Web.Services.User.Context;
+using SmartFinances.Configuration.Options;
+using SmartFinances.Data;
+using SmartFinances.Models;
+using SmartFinances.Models.Identity;
+using SmartFinances.Services.Email;
+using SmartFinances.Services.User.Auth;
+using SmartFinances.Services.User.Context;
+using SmartFinances.Services.User.Jwt;
+using SmartFinances.Services.User;
+using Resend;
 
 namespace SmartFinances.Web.Configuration.Builder;
 
 public static class AuthBuilderConfiguration
 {
-    extension(IServiceCollection services)
+    public static IServiceCollection ConfigureCookieAuthentication(this IServiceCollection services, IConfiguration configuration,
+        IHostEnvironment environment)
     {
-        public IServiceCollection ConfigureCookieAuthentication(IConfiguration configuration,
-            IHostEnvironment environment)
+        services.Configure<OAuthSettings>(configuration.GetSection(OAuthSettings.SectionName));
+        services.Configure<LocalAuthOptions>(configuration.GetSection(LocalAuthOptions.SectionName));
+
+        var oauthSettings = configuration.GetSection(OAuthSettings.SectionName).Get<OAuthSettings>() ?? new OAuthSettings();
+        var localAuthOptions = configuration.GetSection(LocalAuthOptions.SectionName).Get<LocalAuthOptions>() ?? new LocalAuthOptions();
+        var hasGoogleAuth = !string.IsNullOrWhiteSpace(oauthSettings.Google.ClientId)
+                            && !string.IsNullOrWhiteSpace(oauthSettings.Google.ClientSecret);
+        var hasMicrosoftAuth = !string.IsNullOrWhiteSpace(oauthSettings.Microsoft.ClientId)
+                               && !string.IsNullOrWhiteSpace(oauthSettings.Microsoft.ClientSecret);
+
+        services.AddIdentity<User, IdentityRole<Guid>>(options =>
         {
-            services.Configure<OAuthSettings>(configuration.GetSection(OAuthSettings.SectionName));
+            // Password settings. Match our previous PasswordValidator where possible.
+            options.Password.RequireDigit = true;
+            options.Password.RequireLowercase = true;
+            options.Password.RequireNonAlphanumeric = true;
+            options.Password.RequireUppercase = true;
+            options.Password.RequiredLength = 12;
+            options.Password.RequiredUniqueChars = 1;
 
-            var oauthSettings = configuration.GetSection(OAuthSettings.SectionName).Get<OAuthSettings>() ?? new OAuthSettings();
-            var hasGoogleAuth = !string.IsNullOrWhiteSpace(oauthSettings.Google.ClientId)
-                                && !string.IsNullOrWhiteSpace(oauthSettings.Google.ClientSecret);
-            var hasMicrosoftAuth = !string.IsNullOrWhiteSpace(oauthSettings.Microsoft.ClientId)
-                                   && !string.IsNullOrWhiteSpace(oauthSettings.Microsoft.ClientSecret);
+            // Lockout settings.
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.AllowedForNewUsers = true;
 
-            var authentication = services.AddAuthentication(AuthConstants.CookieScheme)
-                .AddCookie(AuthConstants.CookieScheme, options =>
-                {
-                    options.LoginPath = "/login";
-                    options.LogoutPath = "/logout";
-                    options.Cookie.Name = "SmartFinances.Auth";
-                    options.Cookie.HttpOnly = true;
-                    options.Cookie.SameSite = SameSiteMode.Lax;
-                    options.ExpireTimeSpan = TimeSpan.FromDays(30);
-                    options.SlidingExpiration = true;
+            // User settings.
+            options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+";
+            options.User.RequireUniqueEmail = true;
+            
+            options.SignIn.RequireConfirmedEmail = localAuthOptions.RequireEmailConfirmationForSignIn;
+        })
+        .AddEntityFrameworkStores<AppDbContext>()
+        .AddDefaultTokenProviders();
 
-                    options.Events = new CookieAuthenticationEvents
-                    {
-                        OnValidatePrincipal = async context =>
-                        {
-                            var validatedAtStr = context.Principal?.FindFirst("validated_at")?.Value;
-                            if (validatedAtStr is null || !long.TryParse(validatedAtStr, out var ticks))
-                            {
-                                context.RejectPrincipal();
-                                await context.HttpContext.SignOutAsync(AuthConstants.CookieScheme);
-                                return;
-                            }
+        services.ConfigureApplicationCookie(options =>
+        {
+            options.LoginPath = "/login";
+            options.LogoutPath = "/api/auth/logout";
+            options.AccessDeniedPath = "/access-denied";
+            options.Cookie.Name = "SmartFinances.Auth";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.ExpireTimeSpan = TimeSpan.FromDays(30);
+            options.SlidingExpiration = true;
 
-                            var startupInfo = context.HttpContext.RequestServices.GetRequiredService<AppStartupInfo>();
-                            var validatedAt = new DateTime(ticks, DateTimeKind.Utc);
-                            if (validatedAt >= startupInfo.StartedAtUtc)
-                                return;
-
-                            var userIdStr = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                            if (userIdStr is null || !Guid.TryParse(userIdStr, out var userId))
-                            {
-                                context.RejectPrincipal();
-                                await context.HttpContext.SignOutAsync(AuthConstants.CookieScheme);
-                                return;
-                            }
-
-                            var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                            if (!await db.Users.AnyAsync(u => u.Id == userId))
-                            {
-                                context.RejectPrincipal();
-                                await context.HttpContext.SignOutAsync(AuthConstants.CookieScheme);
-                                return;
-                            }
-
-                            context.ReplacePrincipal(context.Principal!);
-                            context.ShouldRenew = true;
-                        }
-                    };
-
-                    if (!environment.IsDevelopment())
-                    {
-                        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-                    }
-                })
-                .AddCookie(AuthConstants.ExternalCookieScheme, options =>
-                {
-                    options.Cookie.Name = "SmartFinances.External";
-                    options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
-                });
-
-            if (hasGoogleAuth)
+            if (!environment.IsDevelopment())
             {
-                authentication.AddGoogle(AuthConstants.GoogleScheme, options =>
-                {
-                    options.SignInScheme = AuthConstants.ExternalCookieScheme;
-                    options.ClientId = oauthSettings.Google.ClientId;
-                    options.ClientSecret = oauthSettings.Google.ClientSecret;
-                });
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
             }
+        });
 
-            if (hasMicrosoftAuth)
-            {
-                authentication.AddMicrosoftAccount(AuthConstants.MicrosoftScheme, options =>
-                {
-                    options.SignInScheme = AuthConstants.ExternalCookieScheme;
-                    options.ClientId = oauthSettings.Microsoft.ClientId;
-                    options.ClientSecret = oauthSettings.Microsoft.ClientSecret;
-                });
-            }
+        var authentication = services.AddAuthentication();
 
-            services.AddAuthorization();
-            services.AddHttpContextAccessor();
-            services.AddCascadingAuthenticationState();
-
-            return services;
-        }
-
-        public IServiceCollection ConfigureUserAuthServices()
+        if (hasGoogleAuth)
         {
-            services.AddHttpClient();
-            services.AddScoped<PasswordValidator>();
-            services.AddScoped<AuthService>();
-            services.AddScoped<DemoUserContext>();
-            services.AddScoped<AuthUserContext>();
-            services.AddScoped<IUserContext>(sp =>
+            authentication.AddGoogle(AuthConstants.GoogleScheme, options =>
             {
-                var mode = sp.GetRequiredService<IOptions<AuthModeOptions>>().Value;
-                return mode.IsDemoMode
-                    ? sp.GetRequiredService<DemoUserContext>()
-                    : sp.GetRequiredService<AuthUserContext>();
+                options.SignInScheme = IdentityConstants.ExternalScheme;
+                options.ClientId = oauthSettings.Google.ClientId;
+                options.ClientSecret = oauthSettings.Google.ClientSecret;
+                options.ClaimActions.MapJsonKey("picture", "picture");
             });
-
-            return services;
         }
 
-        public IServiceCollection ConfigureRequestLocalization(CultureInfo culture)
+        if (hasMicrosoftAuth)
         {
-            services.Configure<RequestLocalizationOptions>(options =>
+            authentication.AddMicrosoftAccount(AuthConstants.MicrosoftScheme, options =>
             {
-                options.DefaultRequestCulture = new RequestCulture(culture);
-                options.SupportedCultures = [culture];
-                options.SupportedUICultures = [culture];
+                options.SignInScheme = IdentityConstants.ExternalScheme;
+                options.ClientId = oauthSettings.Microsoft.ClientId;
+                options.ClientSecret = oauthSettings.Microsoft.ClientSecret;
+                options.ClaimActions.MapJsonKey("picture", "picture");
             });
-
-            return services;
         }
+
+        services.AddAuthorization();
+        services.AddHttpContextAccessor();
+        services.AddCascadingAuthenticationState();
+
+        return services;
+    }
+
+    public static IServiceCollection ConfigureUserAuthServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddHttpClient();
+        services.AddScoped<AuthService>();
+        services.AddScoped<DemoUserContext>();
+        services.AddScoped<AuthUserContext>();
+        services.AddScoped<IUserContext>(sp =>
+        {
+            var mode = sp.GetRequiredService<IOptions<AuthModeOptions>>().Value;
+            return mode.IsDemoMode
+                ? sp.GetRequiredService<DemoUserContext>()
+                : sp.GetRequiredService<AuthUserContext>();
+        });
+
+        services.Configure<LocalAuthOptions>(configuration.GetSection(LocalAuthOptions.SectionName));
+        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
+
+        var resendApiKey = configuration["Email:Resend:ApiKey"] ?? string.Empty;
+        services.AddSingleton<IResend>(ResendClient.Create(resendApiKey));
+
+        services.AddScoped<EmailService>();
+        services.AddScoped<PasswordResetService>();
+
+        // JWT services
+        services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+        services.AddScoped<JwtTokenService>();
+        services.AddScoped<RefreshTokenService>();
+
+        return services;
+    }
+
+    public static IServiceCollection ConfigureRequestLocalization(this IServiceCollection services, CultureInfo culture)
+    {
+        services.Configure<RequestLocalizationOptions>(options =>
+        {
+            options.DefaultRequestCulture = new RequestCulture(culture);
+            options.SupportedCultures = [culture];
+            options.SupportedUICultures = [culture];
+        });
+
+        return services;
     }
 }
+
+

@@ -18,7 +18,7 @@
         </div>
     }
 
-    <form method="post" action="/register" class="flex flex-col gap-3">
+    <form method="post" action="/api/auth/register" class="flex flex-col gap-3">
         <input type="hidden" name="returnUrl" value="@NormalizedReturnUrl" />
 
         <div class="grid grid-cols-2 gap-3">
@@ -61,6 +61,17 @@
                     <LuEye class="h-4 w-4" />
                 }
             </button>
+        </div>
+
+        <div class="px-1 flex flex-col gap-1">
+            <p class="text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">Password Requirements</p>
+            <ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <li class="flex items-center gap-1.5 line-clamp-1"><div class="size-1 rounded-full bg-border"></div> 12+ characters</li>
+                <li class="flex items-center gap-1.5 line-clamp-1"><div class="size-1 rounded-full bg-border"></div> One uppercase</li>
+                <li class="flex items-center gap-1.5 line-clamp-1"><div class="size-1 rounded-full bg-border"></div> One lowercase</li>
+                <li class="flex items-center gap-1.5 line-clamp-1"><div class="size-1 rounded-full bg-border"></div> One number</li>
+                <li class="flex items-center gap-1.5 line-clamp-1"><div class="size-1 rounded-full bg-border"></div> One special character</li>
+            </ul>
         </div>
 
         <Input
@@ -118,3 +129,4 @@
 
     private void TogglePassword() => ShowPassword = !ShowPassword;
 }
+

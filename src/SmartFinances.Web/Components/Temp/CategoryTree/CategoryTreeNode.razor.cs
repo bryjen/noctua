@@ -1,7 +1,7 @@
 namespace SmartFinances.Web.Components.Temp.CategoryTree;
 
 using Microsoft.AspNetCore.Components;
-using SmartFinances.Web.Models;
+using SmartFinances.Models;
 
 public partial class CategoryTreeNode : ComponentBase
 {
@@ -31,3 +31,4 @@ public partial class CategoryTreeNode : ComponentBase
         ? "text-primary font-medium"
         : "text-foreground";
 }
+

@@ -1,0 +1,329 @@
+﻿@page "/recurring-transaction-view"
+@page "/recurring-transaction-view/{StreamId}"
+
+@layout EmptyLayout
+
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.DataTable
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using ShadcnBlazor.Components.Skeleton
+@using ShadcnBlazor.Components.Tooltip
+@using SmartFinances.Models.Enums.Transactions
+@using SmartFinances.Web.Components.Sheets
+@using SmartFinances.Web.Components.Temp.AlertDialog
+@using SmartFinances.Web.Components.Sheets.Forms
+@using SmartFinances.Utils
+
+
+@Render
+
+@code {
+    private RenderFragment Render => __builder =>
+    {
+        <TransactionInspectorSheet @ref="_transactionInspector" />
+
+        <div class="min-h-screen bg-background p-12 text-foreground font-sans selection:bg-blue-500/30">
+            <div class="flex justify-between items-start mb-12">
+                <div class="p-2 size-10 flex items-center justify-center">
+                    <img src="/favicon.svg" alt="noctua" class="size-full" />
+                </div>
+                <button class="text-muted-foreground hover:text-foreground transition-colors cursor-pointer" @onclick="@(() => NavigationManager.NavigateTo("/subscriptions"))">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="max-w-6xl mx-auto flex gap-12">
+                <div class="flex-grow">
+                    <p class="text-muted-foreground text-sm mb-1">Recurring series for</p>
+                    <div class="flex justify-between items-end mb-10">
+                        <div>
+                            @if (_recurringTransaction is null)
+                            {
+                                <div class="flex flex-col gap-2 my-2">
+                                    <Skeleton Class="h-4 w-[250px]" />
+                                    <Skeleton Class="h-4 w-[150px]" />
+                                </div>
+                            }
+                            else
+                            {
+                                <h1 class="text-3xl font-medium @(string.IsNullOrWhiteSpace(_recurringTransaction?.MerchantName) ? "text-muted-foreground" : "text-foreground")">
+                                    @(string.IsNullOrWhiteSpace(_recurringTransaction?.MerchantName) ? "N/A" : _recurringTransaction?.MerchantName)
+                                </h1>
+                                if (!string.IsNullOrWhiteSpace(_recurringTransaction?.Description))
+                                {
+                                    <p class="text-muted-foreground text-sm mt-2">@_recurringTransaction.Description</p>
+                                }
+                            }
+                        </div>
+                        <div class="flex gap-2">
+                            
+                            @if (_recurringTransaction is not null)
+                            {
+                                var tooltipTxt = _recurringTransaction.Starred ? "Unstar subscription" : "Star subscription";
+                                RenderFragment icon = _recurringTransaction.Starred
+                                    ? @<LuStar class="text-yellow-400"/>
+                                    : @<LuStar class="opacity-25"/>;
+                                
+                                @* Star Button *@
+                                <Tooltip Class="text-xs" Content="@tooltipTxt">
+                                    <Anchor>
+                                        <button class="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                                disabled="@_starButtonDisabled"
+                                                @onclick="@StarButtonPressed">
+                                            @icon
+                                        </button>
+                                    </Anchor>
+                                </Tooltip>
+                                <span class="px-2"></span>
+                            }
+                            
+
+
+                            @* Edit form *@
+                            <RecurringTransactionSheetForm @ref="_drawer"/>
+                            <Button Variant="@Variant.Outline" OnClick="@ShowForm" Class="hover:text-primary">
+                                <LuPencil class="size-4"/> Edit
+                            </Button>
+
+                            @* Delete button *@
+                            <AlertDialog CloseOnBackdropClick="false">
+                                <AlertDialogTrigger>
+                                    <Button Variant="@Variant.Outline" Class="hover:text-primary">
+                                        <LuTrash class="size-4"/>
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Delete Recurring Transaction?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            This will permanently disconnect the account and delete all associated data from our servers. This action cannot be undone.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction ButtonVariant="@Variant.Destructive" OnClick="@DeleteRecurringTransaction">
+                                            Delete
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-16 mb-12 border-b border-border/50 pb-10">
+                        <div>
+                            <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Amount</p>
+                            @if (_recurringTransaction is null)
+                            {
+                                <Skeleton Class="h-4 w-[75px]" />
+                            }
+                            else
+                            {
+                                <p class="text-xl text-foreground font-medium">@(_recurringTransaction.AverageAmount.ToString("C"))</p>
+                            }
+                        </div>
+                        @*
+                        <div>
+                            <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Series ID</p>
+                            <p class="text-xl text-foreground font-medium">@(_stream?.PlaidStreamId ?? "—")</p>
+                        </div>
+                        *@
+                        <div>
+                            <p class="text-xs text-muted-foreground uppercase tracking-wider mb-2">Category</p>
+                            <div class="flex flex-col gap-2">
+                            </div>
+                            @if (_recurringTransaction is null)
+                            {
+                                <Skeleton Class="h-4 w-[75px]" />
+                                <Skeleton Class="h-3 mt-2 w-[100px]" />
+                            }
+                            else
+                            {
+                                <p class="text-xl text-foreground font-medium">
+                                    @CategoryFormatter.FormatPrimaryCategory(_recurringTransaction.Category.Primary.ToString())
+                                </p>
+                                <p class="text-sm text-muted-foreground">
+                                    @CategoryFormatter.FormatDetailedCategory(_recurringTransaction.Category.Detailed.ToString())
+                                </p>
+                            }
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-sm text-foreground mb-6 font-bold">Transaction activity</h3>
+                        @if (_recurringTransaction is not null && _transactions.Count == 0)
+                        {
+                            <p class="text-muted-foreground">No transactions found for this series.</p>
+                        }
+                        else
+                        {
+                            @RenderDataTable
+                        }
+                    </div>
+                </div>
+
+                <div class="w-80 border-l border-border/50 pl-10 space-y-8">
+                    <section>
+                        <p class="text-xs text-muted-foreground mb-2">Status</p>
+                        @if (_recurringTransaction is null)
+                        {
+                            <Skeleton Class="h-6 w-[100px]"/>
+                        }
+                        else
+                        {
+                            var statusClass = (_recurringTransaction?.IsActive ?? false)
+                                ? "bg-blue-500/20 text-blue-400 border-blue-500/30"
+                                : _recurringTransaction?.Status == RecurringStreamStatus.Tombstoned
+                                    ? "bg-slate-500/20 text-slate-400 border-slate-500/30"
+                                    : "bg-green-500/20 text-green-400 border-green-500/30";
+                            var statusText = (_recurringTransaction?.IsActive ?? false) ? "Active" : _recurringTransaction?.Status.ToString() ?? "Inactive";
+                            <span class="px-2 py-1 @statusClass rounded text-xs font-bold border">@statusText</span>
+                        }
+                    </section>
+
+                    <section>
+                        <p class="text-xs text-muted-foreground mb-1">Frequency</p>
+                        @if (_recurringTransaction is null)
+                        {
+                            <Skeleton Class="h-4 w-[100px]"/>
+                        }
+                        else
+                        {
+                            <p class="text-foreground font-medium">@(_recurringTransaction.Frequency.ToString())</p>
+                        }
+                    </section>
+
+                    <section>
+                        <p class="text-xs text-muted-foreground mb-1">Next on</p>
+                        @if (_recurringTransaction is null)
+                        {
+                            <Skeleton Class="h-4 w-[100px]"/>
+                        }
+                        else
+                        {
+                            var toDisplay = _recurringTransaction.PredictedNextDate.HasValue ? _recurringTransaction.PredictedNextDate.Value.ToString() : "-";
+                            <p class="text-foreground font-medium">@(toDisplay)</p>
+                        }
+                    </section>
+
+                    <section>
+                        <p class="text-xs text-muted-foreground mb-1">Ends on</p>
+                        <p class="text-foreground font-medium">Never</p>
+                    </section>
+                    
+                    <section>
+                        <p class="text-xs text-muted-foreground mb-2">Source</p>
+                        @if (_recurringTransaction is null)
+                        {
+                            <Skeleton Class="h-6 w-[100px]"/>
+                        }
+                        else
+                        {
+                            var sourceText = _recurringTransaction.Source.ToEnumString();
+                            var @class = _recurringTransaction.Source switch
+                            {
+                                RecurringSource.PlaidDetected => "bg-blue-500/20 text-blue-400 border-blue-500/30",
+                                RecurringSource.UserCreated => "bg-blue-700/20 text-blue-700 border-blue-700/30\"",
+                                RecurringSource.PlaidUserEdited => "bg-slate-500/20 text-slate-400 border-slate-500/30",
+                                _ => string.Empty
+                            };
+                            
+                            var tooltipInfo = _recurringTransaction.Source switch
+                            {
+                                RecurringSource.PlaidDetected => "Subscription info from <b>Plaid</b>.",
+                                RecurringSource.PlaidUserEdited => "Subscription info from <b>Plaid</b>. Data modified by user.",
+                                RecurringSource.UserCreated => "Info manually created by user.",
+                                _ => string.Empty
+                            };
+                            
+                            <Tooltip>
+                                <Anchor>
+                                    <span class="px-2 py-1 select-none @(@class) rounded text-xs font-bold border">@sourceText</span>
+                                </Anchor>
+                                <ChildContent>
+                                    <div class="text-xs">
+                                        @((MarkupString)tooltipInfo)
+                                    </div>
+                                </ChildContent>
+                            </Tooltip>
+                        }
+                    </section>
+
+                    <div class="pt-8 border-t border-border/50 space-y-4 text-xs">
+                        @if (_recurringTransaction is not null && _recurringTransaction.UserNotes is not null)
+                        {
+                            <div class="mb-6">
+                                <p class="text-xs text-muted-foreground mb-2">Notes:</p>
+                                <p>
+                                    @_recurringTransaction.UserNotes
+                                </p>
+                            </div>
+                        }
+
+                        <div class="flex justify-between items-center">
+                            <span class="text-muted-foreground">Last occurrence</span>
+                            <span class="text-foreground">@(_recurringTransaction != null ? _recurringTransaction.LastDate.ToString("MMM d, yyyy") : "—")</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-muted-foreground">First occurrence</span>
+                            <span class="text-foreground">@(_recurringTransaction != null ? _recurringTransaction.FirstDate.ToString("MMM d, yyyy") : "—")</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    };
+
+    private RenderFragment RenderDataTable => __builder =>
+    {
+        <style>
+            td {
+                padding-top: 2rem;
+                padding-bottom: 2rem;
+            }
+            th {
+                background-color: var(--background);
+            }
+        </style>
+        <DataTable @ref="_tableRef"
+                   T="Transaction"
+                   PageSize="25"
+                   PageSizeOptions="@(new[] { 10, 25, 50, 100 })"
+                   Items="_transactions"
+                   ShowPagination="@false"
+                   IsLoading="@(_recurringTransaction is null)"
+                   Label="Recurring transactions"
+                   OuterTableContainerClass="border-none"
+                   MultiSelection
+                   OnRowClick="InspectTransactionAsync">
+            <Columns>
+                <DataTableColumn T="Transaction" Title="DATE" Field="@(t => t.Date)" SortKey="Date" Sortable="true"
+                                 Class="bg-background border-b border-border">
+                    <CellTemplate Context="t">
+                        <span class="text-xs text-muted-foreground">@t.Date.ToString("MMM d, yyyy")</span>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="Transaction" Title="AMOUNT" Field="@(t => t.Amount)" SortKey="Amount" Sortable="true"
+                                 Class="bg-background border-b border-border">
+                    <CellTemplate Context="t">
+                        <span class="text-xs font-medium">@t.Amount.ToString("C")</span>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="Transaction" Title="STATUS" Field="@(t => t.Pending)" SortKey="Pending" Sortable="true"
+                                 Class="bg-background border-b border-border">
+                    <CellTemplate Context="t">
+                        <span class="@(t.Pending ? "bg-yellow-500/20 text-yellow-400 border-yellow-500/30" : "bg-green-500/20 text-green-400 border-green-500/30") px-2 py-1 rounded text-xs font-bold border">
+                            @(t.Pending ? "Pending" : "Settled")
+                        </span>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="Transaction" Title="CHANNEL" Field="@(t => t.PaymentChannel)" SortKey="PaymentChannel" Sortable="true"
+                                 Class="bg-background border-b border-border">
+                    <CellTemplate Context="t">
+                        <span class="text-xs text-muted-foreground">@(t.PaymentChannel ?? "—")</span>
+                    </CellTemplate>
+                </DataTableColumn>
+            </Columns>
+        </DataTable>
+    };
+}

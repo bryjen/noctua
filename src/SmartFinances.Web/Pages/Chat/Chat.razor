@@ -1,0 +1,33 @@
+@page "/chat"
+@layout ChatLayout
+
+<PageTitle>Chat – SmartFinances</PageTitle>
+
+<CascadingValue Value="@ChartTemplate" Name="BudgetChartTemplate">
+    <div class="w-full flex items-center justify-between bg-background overflow-y-auto scrollbar-hide" style="height: calc(100vh - 48px);">
+        <div class="flex-1 flex flex-col w-full h-full">
+            <div class="mx-auto w-full h-full min-w-[320px] max-w-[900px] flex flex-col flex-1">
+                <AiChatView Class="flex-1" SessionId="@SessionId" />
+            </div>
+        </div>
+    </div>
+</CascadingValue>
+
+@code {
+    private RenderFragment<IReadOnlyList<(string Name, decimal Value, string Color)>> ChartTemplate => slices =>
+        @<DoughnutChart SeriesName="@GetSeriesName()"
+                       Data="@ConvertToChartData(slices)"
+                       ShowLegend="false"
+                       Height="200px"
+                       InnerRadius="55%"
+                       OuterRadius="80%" />;
+
+    private string GetSeriesName() => "Budget Breakdown";
+
+    private IReadOnlyList<DoughnutChartSlice> ConvertToChartData(IReadOnlyList<(string Name, decimal Value, string Color)> slices) =>
+        slices.Select(s => new DoughnutChartSlice(s.Name, s.Value, s.Color)).ToList();
+
+    private static string Truncate(string s, int max) =>
+        s?.Length <= max ? s : s?[..max] + "…";
+}
+

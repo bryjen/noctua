@@ -1,0 +1,76 @@
+@inherits ShadcnComponentBase
+@inject IWebHostEnvironment Environment
+
+@Render
+
+@code {
+    private RenderFragment Render => __builder =>
+    {
+        <div class="h-full w-full py-4 px-3 flex flex-col overflow-x-hidden overflow-y-auto pt-6">
+            <div class="flex-1 flex flex-col gap-6 overflow-hidden pt-2">
+
+                <div class="flex flex-col gap-1">
+                    <span class="font-bold uppercase text-[0.6rem] text-muted-foreground">Components</span>
+                    @RenderNav(@<LuCalendar class="size-4 shrink-0"/>, "calendar")
+                    @RenderNav(@<LuNetwork class="size-4 shrink-0"/>, "category-tree")
+                    @RenderNav(@<LuCircleAlert class="size-4 shrink-0"/>, "alert-dialog")
+                    @RenderNav(@<LuShieldAlert class="size-4 shrink-0"/>, "error")
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <span class="font-bold uppercase text-[0.6rem] text-muted-foreground">Plaid</span>
+                    @RenderNav(@<LuDatabase class="size-4 shrink-0"/>, "plaid-data")
+                    @RenderNav(@<LuCreditCard class="size-4 shrink-0"/>, "plaid-items")
+                    @RenderNav(@<LuHistory class="size-4 shrink-0"/>, "plaid-sync-history")
+                    @RenderNav(@<LuWebhook class="size-4 shrink-0"/>, "plaid-webhooks")
+                    @RenderNav(@<LuSparkles class="size-4 shrink-0"/>, "plaid-enrich")
+                    @RenderNav(@<LuRepeat class="size-4 shrink-0"/>, "plaid-recurring")
+                    @RenderNav(@<LuCalendarCheck class="size-4 shrink-0"/>, "subscriptions")
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <span class="font-bold uppercase text-[0.6rem] text-muted-foreground">Charts</span>
+                    @RenderNav(@<LuTrendingUp class="size-4 shrink-0"/>, "chart-improvement")
+                </div>
+
+            </div>
+        </div>
+    };
+
+    private RenderFragment RenderNav(RenderFragment renderIcon, string path) => __builder =>
+    {
+        var displayText = path;
+        <NavLink href="@(ConstructHref(path))" class="@GetNavButtonClass(ConstructHref(path))">
+            @renderIcon
+            <span class="text-sm whitespace-nowrap">@(displayText)</span>
+        </NavLink>
+    };
+
+    private string ConstructHref(string path) => $"/debug/{path.TrimStart('/').TrimEnd('/')}";
+
+    private static string NavButtonClass => string.Join(" ", [
+        "group duration-200 transition-all",
+        "flex items-center w-full p-2 transition-all duration-200 ease-in-out bg-card cursor-pointer",
+        "text-foreground rounded-md gap-2 no-underline",
+        "hover:bg-background",
+    ]);
+
+    protected string GetNavButtonClass(string? path = null, bool prefixMatch = false, bool disabled = false)
+    {
+        var isActive = false;
+        if (path != null)
+        {
+            var currentPath = Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath;
+            isActive = prefixMatch
+                ? currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase)
+                : currentPath.Equals(path, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var classes = NavButtonClass + (disabled ? "text-muted-foreground opacity-50 bg-transparent hover:bg-transparent pointer-events-none" : string.Empty);
+        return isActive
+            ? MergeCss(classes, "bg-primary/25 hover:bg-primary/50 text-foreground")
+            : classes;
+    }
+}
+
+

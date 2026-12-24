@@ -1,0 +1,85 @@
+@using SmartFinances.Services
+@using SmartFinances.Web.Components.Charts.DoughnutChart
+
+@if (ViewModel != null)
+{
+    var fillPct = ViewModel.Budget.LimitAmount <= 0 ? 0m : Math.Min((ViewModel.Spent / ViewModel.Budget.LimitAmount) * 100m, 100m);
+    var isOver = ViewModel.Spent > ViewModel.Budget.LimitAmount;
+    var barColor = isOver ? "bg-red-500/80" : "bg-emerald-400/90";
+
+    <div class="w-full mt-4 p-4 rounded-xl border border-white/[0.05] bg-card/30 backdrop-blur-md shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-300">
+        @* Header: Code + Name + Transaction Count *@
+        <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="inline-flex items-center justify-center rounded-sm bg-muted px-1.5 py-0.5 text-[0.62rem] font-bold tracking-wider text-muted-foreground shrink-0 uppercase">
+                    @GetCategoryCode(ViewModel.Budget.Category)
+                </span>
+                <h2 class="text-sm font-semibold text-foreground truncate">@ViewModel.Budget.Category</h2>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[0.65rem] font-bold uppercase tracking-wider text-muted-foreground/60">@ViewModel.TransactionCount TXN</span>
+                <button type="button" @onclick="@(() => OnClose.InvokeAsync())" 
+                        class="text-muted-foreground/40 hover:text-foreground transition-colors p-0.5 hover:bg-muted/50 rounded-full">
+                    <LuX class="size-3.5" />
+                </button>
+            </div>
+        </div>
+
+        @* Current Spend vs Limit *@
+        <div class="flex items-baseline justify-between gap-2 mb-2.5">
+            <div class="flex items-baseline gap-1.5">
+                <p class="text-3xl font-bold tabular-nums font-mono @(isOver ? "text-rose-500" : "text-foreground") tracking-tight">
+                    @ViewModel.Spent.ToString("C0")
+                </p>
+                <span class="text-[0.65rem] font-bold text-muted-foreground/50 uppercase tracking-widest pl-1">Spent</span>
+            </div>
+            <div class="text-right">
+                <p class="text-sm font-bold text-muted-foreground/70 font-mono tabular-nums">/ @ViewModel.Budget.LimitAmount.ToString("C0")</p>
+            </div>
+        </div>
+
+        @* Progress Bar *@
+        <div class="h-1.5 w-full bg-muted/30 relative overflow-hidden rounded-full mb-4">
+            <div class="absolute left-0 top-0 h-full @barColor rounded-full transition-all duration-700 ease-out"
+                 style="width: @fillPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%">
+            </div>
+        </div>
+
+        @* Footer Statistics *@
+        <div class="grid grid-cols-3 gap-2 pt-3 border-t border-border/30">
+            <div class="flex flex-col gap-0.5">
+                <p class="text-[0.55rem] font-bold uppercase tracking-widest text-muted-foreground/50">Daily Allow</p>
+                <p class="text-[11px] font-bold tabular-nums font-mono text-foreground/90">@ViewModel.DailyAllow.ToString("C2")</p>
+            </div>
+            <div class="flex flex-col gap-0.5 px-2 border-x border-border/20">
+                <p class="text-[0.55rem] font-bold uppercase tracking-widest text-muted-foreground/50">Projected</p>
+                <p class="text-[11px] font-bold tabular-nums font-mono @(ViewModel.Projected > ViewModel.Budget.LimitAmount ? "text-amber-500" : "text-foreground/90")">
+                    @ViewModel.Projected.ToString("C0")
+                </p>
+            </div>
+            <div class="flex flex-col gap-0.5 items-end">
+                <p class="text-[0.55rem] font-bold uppercase tracking-widest text-muted-foreground/50">Last Month</p>
+                <p class="text-[11px] font-bold tabular-nums font-mono text-foreground/90">@ViewModel.LastMonthSpent.ToString("C0")</p>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public TrackedBudgetService.TrackedBudgetViewModel? ViewModel { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private static string GetCategoryCode(string category)
+    {
+        if (string.IsNullOrWhiteSpace(category))
+            return "N/A";
+
+        var letters = new string(category.Where(char.IsLetterOrDigit).ToArray());
+        if (letters.Length == 0)
+            return "N/A";
+
+        return letters.Length <= 3
+            ? letters.ToUpperInvariant()
+            : letters[..3].ToUpperInvariant();
+    }
+}

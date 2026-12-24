@@ -1,0 +1,211 @@
+@using ShadcnBlazor.Components.Accordion
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Card
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using ShadcnBlazor.Components.ToggleButton
+@using ShadcnBlazor.Components.MultiSelect
+@using ShadcnBlazor.Components.Checkbox
+@using ShadcnBlazor.Components.Radio
+@using SmartFinances.Web.Components.Temp.CategoryTree
+@using SmartFinances.Web.Components
+@using SmartFinances.Models.Transactions
+
+<div id="search-controls-slot" class="relative w-full">
+    <div id="search-controls-panel" class="z-10">
+        <Card Class="flex flex-col gap-4 p-4 rounded-md will-change-transform">
+
+            @* tab selection *@
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between mb-1">
+                    <p class="uppercase text-xs text-foreground/75 font-bold">View</p>
+                </div>
+
+                @* Tab-like toggles matching Tabs component styling *@
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-xs text-muted-foreground font-semibold">Table</label>
+                    <div class="flex items-cetner justify-center">
+                        <div class="flex w-full overflow-hidden h-9 items-center justify-center bg-muted p-1 text-muted-foreground">
+                            <button type="button"
+                                    role="tab"
+                                    class="@GetTabTriggerClass("transactions")"
+                                    @onclick="@(() => OnTabChanged.InvokeAsync("transactions"))"
+                                    data-state="@(ActiveTab == "transactions" ? "active" : "inactive")">
+                                Transactions
+                            </button>
+                            <button type="button"
+                                    role="tab"
+                                    class="@GetTabTriggerClass("daily")"
+                                    @onclick="@(() => OnTabChanged.InvokeAsync("daily"))"
+                                    data-state="@(ActiveTab == "daily" ? "active" : "inactive")">
+                                Daily Summary
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                @* Columns selection *@
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-xs text-muted-foreground font-semibold">Columns</label>
+                    <MultiSelect T="string"
+                                 @bind-Values="VisibleColumns"
+                                 Items="@ColumnOptions"
+                                 Placeholder="Columns"
+                                 MaxDisplayedValues="@(3)"/>
+                </div>
+            </div>
+
+            <div class="h-px w-full bg-border"></div>
+
+            @* filters *@
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <p class="uppercase text-xs text-foreground/75 font-bold">Filters</p>
+                    @if (FilterState.HasActiveFilters)
+                    {
+                        <Button Size="@Size.Sm" Variant="@Variant.Ghost" OnClick="@(async () => { FilterState.Clear(CategoryTreeNodes); await FilterStateChanged.InvokeAsync(FilterState); })" Class="text-[0.8rem] hover:text-foreground">
+                            <LuX class="size-4" />
+                            <span>Clear</span>
+                        </Button>
+                    }
+                </div>
+                <Accordion Type="@AccordionType.Multiple">
+                    <style>
+                        /* Target the trigger button specifically when the parent item is open */
+                        [data-slot="accordion-item"]:has([data-state="open"]) [data-slot="accordion-trigger"] {
+                            color: var(--foreground) !important;
+                        }
+                    </style>
+
+                    <AccordionItem Value="item-1" Class="border-none">
+                        <AccordionTrigger Class="@AccordionTriggerClass">Date</AccordionTrigger>
+                        <AccordionContent>
+                            <div class="flex flex-col gap-3">
+                                @* Preset buttons *@
+                                <div class="flex gap-2 flex-wrap">
+                                    @foreach (var preset in new[] { "Today", "This Week", "This Month", "Last 30 Days", "Last 3 Months" })
+                                    {
+                                        <ToggleButton IsToggled="@(FilterState.DatePreset == preset)"
+                                                      IsToggledChanged="@(async _ => { FilterState.DatePreset = preset; await FilterStateChanged.InvokeAsync(FilterState); })"
+                                                      VariantUntoggled="Variant.Ghost"
+                                                      VariantToggled="Variant.Default"
+                                                      Size="Size.Sm"
+                                                      Class="text-xs">
+                                            @preset
+                                        </ToggleButton>
+                                    }
+                                </div>
+                                @* Custom date range *@
+                                <div>
+                                    <label class="block text-xs font-medium text-muted-foreground mb-1.5">Custom Range</label>
+                                    <DateRangePicker RangeStart="@FilterState.DateFrom"
+                                                     RangeStartChanged="@(async (DateOnly? d) => { FilterState.DateFrom = d; FilterState.DatePreset = null; await FilterStateChanged.InvokeAsync(FilterState); })"
+                                                     RangeEnd="@FilterState.DateTo"
+                                                     RangeEndChanged="@(async (DateOnly? d) => { FilterState.DateTo = d; FilterState.DatePreset = null; await FilterStateChanged.InvokeAsync(FilterState); })"
+                                                     Clearable="true"
+                                                     MaxDate="@DateOnly.FromDateTime(DateTime.Today)"
+                                                     Class="w-full"/>
+                                </div>
+
+                                <div class="h-px bg-border"></div>
+                            </div>
+                        </AccordionContent>
+                    </AccordionItem>
+                    <AccordionItem Value="item-2" Class="border-none">
+                        <AccordionTrigger Class="@AccordionTriggerClass">Subcategory</AccordionTrigger>
+                        <AccordionContent>
+                            <div class="bg-muted/20 border border-border rounded p-2 max-h-[400px] overflow-y-auto">
+                                @if (CategoryTreeNodes.Count == 0)
+                                {
+                                    <p class="text-xs text-muted-foreground">No categories available</p>
+                                }
+                                else
+                                {
+                                    <CategoryTree Nodes="CategoryTreeNodes" OnSelectionChanged="@(async (List<string> cats) => { FilterState.DetailedCategories = cats; await FilterStateChanged.InvokeAsync(FilterState); })" />
+                                }
+
+                            </div>
+
+                            <div class="mt-4 h-px bg-border"></div>
+                        </AccordionContent>
+                    </AccordionItem>
+                    <AccordionItem Value="item-3" Class="border-none">
+                        <AccordionTrigger Class="@AccordionTriggerClass">Amount</AccordionTrigger>
+                        <AccordionContent>
+                            <div class="flex flex-col gap-3">
+                                @* Min/Max inputs *@
+                                <div class="flex gap-2 items-end">
+                                    <div class="flex-1">
+                                        <label class="block text-xs font-medium text-muted-foreground mb-1">Min</label>
+                                        <input type="number"
+                                               step="0.01"
+                                               value="@(FilterState.AmountMin?.ToString("F2") ?? "")"
+                                               @oninput="@(async (ChangeEventArgs e) => { FilterState.AmountMin = decimal.TryParse(e.Value?.ToString(), out var val) ? val : null; await FilterStateChanged.InvokeAsync(FilterState); })"
+                                               placeholder="$"
+                                               class="@InputClass" />
+                                    </div>
+                                    <span class="text-sm text-muted-foreground">—</span>
+                                    <div class="flex-1">
+                                        <label class="block text-xs font-medium text-muted-foreground mb-1">Max</label>
+                                        <input type="number"
+                                               step="0.01"
+                                               value="@(FilterState.AmountMax?.ToString("F2") ?? "")"
+                                               @oninput="@(async (ChangeEventArgs e) => { FilterState.AmountMax = decimal.TryParse(e.Value?.ToString(), out var val) ? val : null; await FilterStateChanged.InvokeAsync(FilterState); })"
+                                               placeholder="$"
+                                               class="@InputClass" />
+                                    </div>
+                                </div>
+                                @* Type radio *@
+                                <div>
+                                    <label class="block text-xs font-medium text-muted-foreground mb-2">Type</label>
+                                    <RadioGroup Value="@(FilterState.Type ?? "")" ValueChanged="@(async (string v) => { FilterState.Type = string.IsNullOrEmpty(v) ? null : v; await FilterStateChanged.InvokeAsync(FilterState); })">
+                                        <div class="flex flex-col gap-2">
+                                            <RadioItem Value="">All</RadioItem>
+                                            <RadioItem Value="Outflow">Money Out</RadioItem>
+                                            <RadioItem Value="Inflow">Money In</RadioItem>
+                                        </div>
+                                    </RadioGroup>
+                                </div>
+
+                                <div class="h-px bg-border"></div>
+                            </div>
+                        </AccordionContent>
+                    </AccordionItem>
+                    <AccordionItem Value="item-4" Class="border-none">
+                        <AccordionTrigger Class="@AccordionTriggerClass">Other</AccordionTrigger>
+                        <AccordionContent>
+                            <div class="flex flex-col gap-4">
+                                @* Pending status *@
+                                <div>
+                                    <label class="block text-xs font-medium text-muted-foreground mb-2">Status</label>
+                                    <RadioGroup Value="@(FilterState.Pending switch { null => "", true => "pending", false => "settled" })" ValueChanged="@(async (string v) => { FilterState.Pending = v switch { "" => null, "pending" => true, "settled" => false, _ => null }; await FilterStateChanged.InvokeAsync(FilterState); })">
+                                        <div class="flex flex-col gap-2">
+                                            <RadioItem Value="">All</RadioItem>
+                                            <RadioItem Value="pending">Pending</RadioItem>
+                                            <RadioItem Value="settled">Settled</RadioItem>
+                                        </div>
+                                    </RadioGroup>
+                                </div>
+
+                                @* Payment channels *@
+                                <div>
+                                    <label class="block text-xs font-medium text-muted-foreground mb-2">Channel</label>
+                                    <div class="flex flex-col gap-2">
+                                        @foreach (var channel in new[] { "online", "in store", "other" })
+                                        {
+                                            <Checkbox Checked="@FilterState.Channels.Contains(channel)"
+                                                      CheckedChanged="@(async (bool c) => { if (c) FilterState.Channels.Add(channel); else FilterState.Channels.Remove(channel); await FilterStateChanged.InvokeAsync(FilterState); })">
+                                                <span class="text-sm text-foreground capitalize ml-2">@channel</span>
+                                            </Checkbox>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="h-px bg-border"></div>
+                            </div>
+                        </AccordionContent>
+                    </AccordionItem>
+                </Accordion>
+            </div>
+        </Card>
+    </div>
+</div>

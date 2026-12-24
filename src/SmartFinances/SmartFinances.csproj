@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+
+        <AssemblyName>SmartFinances</AssemblyName>
+
+        <!-- Build Optimization -->
+        <BuildInParallel>true</BuildInParallel>
+        <EnableTieredCompilation>true</EnableTieredCompilation>
+        <TieredCompilationQuickJit>true</TieredCompilationQuickJit>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+            <_Parameter1>SmartFinances.Web</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+        <DebugType>embedded</DebugType>
+        <TrimMode>partial</TrimMode>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- ai -->
+        <PackageReference Include="Azure.AI.OpenAI" Version="2.8.0-beta.1" />
+        <PackageReference Include="Azure.Identity" Version="1.18.0-beta.2" />
+        <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.2.0-preview.1.26063.2" />
+        <PackageReference Include="Microsoft.SemanticKernel.Connectors.InMemory" Version="1.70.0-preview" />
+        <PackageReference Include="Microsoft.Agents.AI" Version="1.0.0-preview.260128.1" />
+        <PackageReference Include="Microsoft.Agents.AI.DevUI" Version="1.0.0-preview.260128.1" />
+        <PackageReference Include="Microsoft.Agents.AI.Hosting" Version="1.0.0-preview.260128.1" />
+        <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.0.0-preview.260128.1" />
+        <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.0.0-preview.260128.1" />
+        <PackageReference Include="Microsoft.Agents.AI.Anthropic" Version="1.0.0-preview.260128.1" />
+
+        <!-- validation -->
+        <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
+
+        <!-- DB + EF Core -->
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.*" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.*" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.*" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="9.0.*" />
+        <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.0.0" />
+        <PackageReference Include="OpenTelemetry.Api" Version="1.21.0" />
+
+        <!-- Mail + Markdown -->
+        <PackageReference Include="Resend" Version="0.*" />
+        <PackageReference Include="Mjml.Net" Version="4.*" />
+        <PackageReference Include="Markdig" Version="0.37.0" />
+
+        <!-- Third-party APIs -->
+        <PackageReference Include="Going.Plaid" Version="6.58.0" />
+
+        <!-- Logging -->
+        <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
+        <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+
+        <!-- Auth - JWT -->
+        <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.0.0" />
+
+        <!-- Hosting -->
+        <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+        <PackageReference Include="Microsoft.AspNetCore.Hosting.Abstractions" Version="2.3.9" />
+    </ItemGroup>
+
+</Project>

@@ -1,8 +1,9 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
-using SmartFinances.Web.Services.Plaid;
-using SmartFinances.Web.Services.User;
-using SmartFinances.Web.Services.User.Context;
+using SmartFinances.Services.Plaid.Account;
+using SmartFinances.Services.Plaid.Sync;
+using SmartFinances.Services.User;
+using SmartFinances.Services.User.Context;
 
 namespace SmartFinances.Web.Pages.Onboarding;
 

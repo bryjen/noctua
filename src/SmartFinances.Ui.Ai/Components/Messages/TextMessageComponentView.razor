@@ -1,0 +1,32 @@
+@namespace SmartFinances.Ui.Ai.Messages
+@using Markdig
+@using SmartFinances.Services.Ai
+@inject IJSRuntime JsRuntime
+
+<div class="px-2 markdown-content">
+    @((MarkupString)_html)
+</div>
+
+@code {
+    [Parameter]
+    public required TextMessageComponent Component { get; set; }
+
+    private string _html = string.Empty;
+    private string _lastContent = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        _html = Markdown.ToHtml(Component.Content);
+        _html = _html.Replace("<br>\n", " ").Replace("<br />", " ");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Component.Content == _lastContent)
+            return;
+
+        _lastContent = Component.Content ?? string.Empty;
+        await JsRuntime.InvokeVoidAsync("shadcnMarkdownHighlight.highlightAll");
+    }
+}
+

@@ -1,0 +1,126 @@
+@page "/debug/subscriptions"
+@using ShadcnBlazor.Components.DataTable
+@using SmartFinances.Models.Transactions
+
+<div class="space-y-8 p-6">
+    <div class="flex items-center justify-between">
+        <h1 class="text-3xl font-bold">Subscriptions Debug</h1>
+        <button @onclick="@(() => _navigationManager.NavigateTo("/debug"))" class="text-muted-foreground hover:text-foreground">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
+    </div>
+
+    <div class="grid grid-cols-4 gap-4">
+        <div class="rounded-lg border border-border bg-card p-4">
+            <p class="text-sm text-muted-foreground">Items fetched</p>
+            <p class="mt-2 text-2xl font-bold">@ItemCount</p>
+        </div>
+        <div class="rounded-lg border border-border bg-card p-4">
+            <p class="text-sm text-muted-foreground">Total streams</p>
+            <p class="mt-2 text-2xl font-bold">@TotalStreamCount</p>
+        </div>
+        <div class="rounded-lg border border-border bg-card p-4">
+            <p class="text-sm text-muted-foreground">Active streams</p>
+            <p class="mt-2 text-2xl font-bold">@ActiveStreamCount</p>
+        </div>
+        <div class="rounded-lg border border-border bg-card p-4">
+            <p class="text-sm text-muted-foreground">Last refreshed</p>
+            <p class="mt-2 text-sm font-bold">@LastRefreshedText</p>
+        </div>
+    </div>
+
+    <div class="rounded-lg border border-border bg-card p-4">
+        <button @onclick="RefreshAsync" disabled="@_isRefreshing" class="px-4 py-2 bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50">
+            @if (_isRefreshing)
+            {
+                <span>Refreshing...</span>
+            }
+            else
+            {
+                <span>Refresh data</span>
+            }
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="rounded-lg border border-destructive bg-destructive/10 p-4 text-destructive">
+            <p class="font-semibold">Error loading data</p>
+            <p class="text-sm mt-1">@_errorMessage</p>
+        </div>
+    }
+
+    @if (_transactions.Count > 0)
+    {
+        <div class="flex flex-col gap-2">
+            <p class="text-xs font-semibold uppercase tracking-widest text-muted-foreground">All recurring transactions</p>
+            <DataTable T="RecurringTransaction" Items="AllTransactions" Hover Striped Dense Label="Recurring transactions" IsLoading="@_isLoading">
+                <Columns>
+                    <DataTableColumn T="RecurringTransaction" Title="DESCRIPTION" Field="x => x.Description">
+                        <CellTemplate Context="x">
+                            <div class="flex flex-col">
+                                <span class="text-sm font-medium text-foreground">@x.Description</span>
+                                <span class="text-[11px] text-muted-foreground">@x.MerchantName</span>
+                            </div>
+                        </CellTemplate>
+                    </DataTableColumn>
+                    <DataTableColumn T="RecurringTransaction" Title="FREQUENCY" Field="x => x.Frequency">
+                        <CellTemplate Context="x">
+                            <span class="text-xs text-muted-foreground">@x.Frequency</span>
+                        </CellTemplate>
+                    </DataTableColumn>
+                    <DataTableColumn T="RecurringTransaction" Title="DATES" Field="x => x.FirstDate">
+                        <CellTemplate Context="x">
+                            <div class="text-xs text-muted-foreground">
+                                <div>First: @x.FirstDate.ToString("MMM d, yyyy")</div>
+                                <div>Last: @x.LastDate.ToString("MMM d, yyyy")</div>
+                                <div>Next: @(x.PredictedNextDate?.ToString("MMM d, yyyy") ?? "—")</div>
+                            </div>
+                        </CellTemplate>
+                    </DataTableColumn>
+                    <DataTableColumn T="RecurringTransaction" Title="AMOUNTS" Field="x => x.AverageAmount">
+                        <CellTemplate Context="x">
+                            <div class="text-xs text-muted-foreground">
+                                <div>Avg: @(x.AverageAmount.ToString("C"))</div>
+                                <div>Last: @(x.LastAmount.ToString("C"))</div>
+                            </div>
+                        </CellTemplate>
+                    </DataTableColumn>
+                    <DataTableColumn T="RecurringTransaction" Title="STATUS" Field="x => x.Status">
+                        <CellTemplate Context="x">
+                            <div class="text-xs text-muted-foreground">
+                                <span class="text-foreground">@x.Status</span>
+                                <span class="ml-2">@(x.IsActive ? "Active" : "Inactive")</span>
+                            </div>
+                        </CellTemplate>
+                    </DataTableColumn>
+                    <DataTableColumn T="RecurringTransaction" Title="CATEGORY" Field="x => x.Category.ToString()">
+                        <CellTemplate Context="x">
+                            <div class="text-[11px] text-muted-foreground">
+                                <div>@(x.Category.ToString() ?? "—")</div>
+                            </div>
+                        </CellTemplate>
+                    </DataTableColumn>
+                    <DataTableColumn T="RecurringTransaction" Title="META" Field="x => x.PlaidStreamId">
+                        <CellTemplate Context="x">
+                            <div class="text-[10px] text-muted-foreground">
+                                <div>Acct: @x.PlaidAccountId</div>
+                                <div>Stream: @x.PlaidStreamId</div>
+                            </div>
+                        </CellTemplate>
+                    </DataTableColumn>
+                </Columns>
+            </DataTable>
+        </div>
+    }
+    else
+    {
+        <p class="text-muted-foreground">No recurring transactions found.</p>
+    }
+</div>
+
+@code {
+    [Inject] private NavigationManager _navigationManager { get; set; } = null!;
+}

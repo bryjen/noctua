@@ -1,0 +1,36 @@
+@using SmartFinances.Web.Components.Temp.AlertDialog
+
+@code {
+    /// <summary>Header content for alert dialog.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter]
+    private AlertDialogContent? Content { get; set; }
+
+    [CascadingParameter]
+    private AlertDialogLayoutContext? LayoutContext { get; set; }
+
+    private string GetClass()
+    {
+        // For small dialogs: always stack vertically, center items and text
+        if (Content?.Size == AlertDialogSize.Small)
+        {
+            return "p-3 flex flex-col gap-1 items-center text-center";
+        }
+
+        // For default dialogs: check if media is present
+        if (LayoutContext?.HasMedia == true)
+        {
+            // Media present: grid with media on left, title/description on right
+            return "p-5 grid grid-cols-[auto_1fr] gap-x-3 items-start text-left";
+        }
+
+        // No media: simple column layout
+        return "p-5 flex flex-col gap-1 text-left";
+    }
+}
+
+<div class="@GetClass()">
+    @ChildContent
+</div>

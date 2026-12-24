@@ -1,0 +1,207 @@
+@page "/debug/plaid-recurring"
+
+<PageTitle>Plaid Recurring Transactions – Debug</PageTitle>
+
+<div class="px-6 py-6 flex flex-col gap-6">
+    <div class="flex items-start justify-between">
+        <div>
+            <h1 class="text-xl font-bold text-foreground">Plaid Recurring Transactions</h1>
+            <p class="text-sm text-muted-foreground mt-0.5">
+                Calls <code class="text-xs bg-muted px-1 py-0.5 rounded">/transactions/recurring/get</code> and shows the raw response.
+            </p>
+        </div>
+        <button class="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50"
+                @onclick="FetchRecurringAsync"
+                disabled="@(_selectedItem is null || _loading)">
+            @if (_loading)
+            {
+                <span class="animate-spin text-xs">⟳</span>
+                <span>Fetching...</span>
+            }
+            else
+            {
+                <span>Fetch Recurring</span>
+            }
+        </button>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+            @_error
+        </div>
+    }
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-1 space-y-4">
+            <div class="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+                <h2 class="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Target</h2>
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Plaid Item</label>
+                    <select class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value="@_selectedItemId" @onchange="OnItemChanged">
+                        <option value="">Select a Plaid Item...</option>
+                        @foreach (var item in _items)
+                        {
+                            <option value="@item.PlaidItemId">@item.InstitutionName (@AsMasked(item.PlaidItemId))</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Accounts (optional)</label>
+                    @if (_accounts.Count == 0)
+                    {
+                        <div class="text-xs text-muted-foreground">No accounts loaded.</div>
+                    }
+                    else
+                    {
+                        <div class="flex items-center gap-2 text-xs">
+                            <button class="px-2 py-1 rounded border border-border text-muted-foreground hover:text-foreground"
+                                    @onclick="SelectAllAccounts">
+                                Select all
+                            </button>
+                            <button class="px-2 py-1 rounded border border-border text-muted-foreground hover:text-foreground"
+                                    @onclick="ClearAccounts">
+                                Clear
+                            </button>
+                            <span class="text-muted-foreground">(@_selectedAccountIds.Count selected)</span>
+                        </div>
+                        <div class="mt-2 space-y-2 max-h-64 overflow-y-auto pr-1">
+                            @foreach (var account in _accounts)
+                            {
+                                <label class="flex items-center gap-2 text-xs">
+                                    <input type="checkbox"
+                                           checked="@_selectedAccountIds.Contains(account.PlaidAccountId)"
+                                           @onchange="e => ToggleAccount(account.PlaidAccountId, e)" />
+                                    <span class="text-foreground">@account.Name</span>
+                                    @if (!string.IsNullOrEmpty(account.Mask))
+                                    {
+                                        <span class="text-muted-foreground">••••@account.Mask</span>
+                                    }
+                                </label>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Personal Finance Category Version</label>
+                    <select class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" @bind="_pfcVersion">
+                        <option value="auto">Auto (no override)</option>
+                        <option value="v1">v1</option>
+                        <option value="v2">v2</option>
+                    </select>
+                    <label class="flex items-center gap-2 text-xs text-muted-foreground">
+                        Include personal finance category
+                    </label>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-border bg-card p-5 shadow-sm space-y-2">
+                <h2 class="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Notes</h2>
+                <p class="text-xs text-muted-foreground">
+                    Recurring transactions requires an Item initialized with Transactions and sufficient history
+                    (Plaid recommends at least 180 days).
+                </p>
+            </div>
+        </div>
+
+        <div class="lg:col-span-2 space-y-6">
+            @if (_response is null)
+            {
+                <div class="rounded-md border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
+                    Select an Item and click "Fetch Recurring" to view streams.
+                </div>
+            }
+            else
+            {
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="rounded-xl border border-border bg-card p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Inflow Streams</h2>
+                            <span class="text-xs text-muted-foreground">@_response.InflowStreams.Count</span>
+                        </div>
+                        <div class="space-y-3">
+                            @if (_response.InflowStreams.Count == 0)
+                            {
+                                <div class="text-xs text-muted-foreground">No inflow streams found.</div>
+                            }
+                            else
+                            {
+                                @foreach (var stream in _response.InflowStreams)
+                                {
+                                    @StreamCard(stream, "text-emerald-400", "bg-emerald-500/10")
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-border bg-card p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Outflow Streams</h2>
+                            <span class="text-xs text-muted-foreground">@_response.OutflowStreams.Count</span>
+                        </div>
+                        <div class="space-y-3">
+                            @if (_response.OutflowStreams.Count == 0)
+                            {
+                                <div class="text-xs text-muted-foreground">No outflow streams found.</div>
+                            }
+                            else
+                            {
+                                @foreach (var stream in _response.OutflowStreams)
+                                {
+                                    @StreamCard(stream, "text-rose-400", "bg-rose-500/10")
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="flex flex-col gap-2">
+                        <h2 class="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Raw Request JSON</h2>
+                        <pre class="text-xs bg-muted rounded-md p-4 overflow-auto max-h-96 text-muted-foreground whitespace-pre-wrap break-all">@_requestJson</pre>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <h2 class="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Raw Response JSON</h2>
+                        <pre class="text-xs bg-muted rounded-md p-4 overflow-auto max-h-96 text-muted-foreground whitespace-pre-wrap break-all">@_responseJson</pre>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private RenderFragment StreamCard(Going.Plaid.Entity.TransactionStream stream, string amountClass, string badgeClass)
+    {
+        var description = string.IsNullOrWhiteSpace(stream.MerchantName) ? stream.Description : stream.MerchantName;
+        var avg = stream.AverageAmount?.Amount is null ? "—" : stream.AverageAmount.Amount.Value.ToString("C");
+        var last = stream.LastAmount?.Amount is null ? "—" : stream.LastAmount.Amount.Value.ToString("C");
+
+        return @<div class="rounded-md border border-border bg-muted/30 p-3 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold text-foreground">@description</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[0.65rem] font-medium @badgeClass @amountClass">
+                    @stream.Frequency
+                </span>
+            </div>
+            <div class="flex items-center gap-3 text-xs text-muted-foreground">
+                <span>Avg: <span class="@amountClass">@avg</span></span>
+                <span>Last: <span class="@amountClass">@last</span></span>
+            </div>
+            <div class="flex items-center gap-3 text-[0.65rem] text-muted-foreground">
+                <span>@stream.FirstDate:yyyy-MM-dd → @stream.LastDate:yyyy-MM-dd</span>
+                @if (stream.PredictedNextDate is not null)
+                {
+                    <span>Next: @stream.PredictedNextDate:yyyy-MM-dd</span>
+                }
+            </div>
+            <div class="flex items-center gap-2 text-[0.6rem] text-muted-foreground">
+                <span>@stream.Status</span>
+                <span>•</span>
+                <span>@(stream.IsActive ? "active" : "inactive")</span>
+            </div>
+        </div>;
+    }
+}

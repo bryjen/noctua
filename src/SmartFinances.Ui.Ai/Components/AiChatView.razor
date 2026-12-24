@@ -1,0 +1,118 @@
+@namespace SmartFinances.Ui.Ai
+@using SmartFinances.Ui.Ai.Debug
+@using SmartFinances.Services.Ai
+@implements IDisposable
+
+<CascadingValue Value="@_chatComponentState" Name="@nameof(ChatComponentState)">
+    <div class="flex flex-col h-full overflow-hidden @Class px-8">
+        @* msg feed area *@
+        <div class="flex-1 overflow-y-auto scrollbar-hidden" id="@_messagesId">
+            @if (_error is not null)
+            {
+                @RenderError
+            }
+            else if (_chatComponentState.ShowMarkdownTestFeed)
+            {
+                <MarkdownTestFeed />
+            }
+            else if (_messages.Count == 0)
+            {
+                @RenderNoMsgsView
+            }
+            else
+            {
+                @RenderMsgsView
+            }
+        </div>
+
+        @* input *@
+        @if (_error is null)
+        {
+            <div class="flex-shrink-0 py-4 border-t border-border bg-background">
+                <CascadingValue Value="@(EventCallback.Factory.Create(this, StateHasChanged))" Name="InvokeParentStateHasChanged">
+                    <ChatInput SubmitPrompt="@SendMessage"
+                           Disabled="@_generatingResponse"
+                           IsGenerating="@_generatingResponse"
+                           CancelGeneration="@CancelGeneration" />
+                </CascadingValue>
+            </div>
+        }
+    </div>
+</CascadingValue>
+
+@code {
+
+    private RenderFragment RenderError => __builder =>
+    {
+        <div class="h-full flex flex-col items-center justify-center text-center space-y-3 p-4">
+            <div class="p-3 rounded-full bg-destructive/10">
+                <span class="text-destructive text-sm font-medium">@_error</span>
+            </div>
+        </div>
+    };
+
+    private RenderFragment RenderNoMsgsView => __builder =>
+    {
+        <div class="h-full flex flex-col items-center justify-center text-center space-y-3 p-4">
+            <div class="p-3 rounded-full bg-muted">
+                <LuWallet Size="24" class="text-muted-foreground" />
+            </div>
+            <div>
+                <p class="font-medium">How can I help you today?</p>
+                <p class="text-xs text-muted-foreground">Ask me about your budget, transactions, or financial goals.</p>
+            </div>
+        </div>
+    };
+
+    private RenderFragment RenderMsgsView => __builder =>
+    {
+        <div class="flex flex-col">
+            @foreach (var msg in _messages)
+            {
+                if (_chatComponentState.RawView)
+                {
+                    <RawChatMessageView Message="@msg" />
+                }
+                else
+                {
+                    if (msg is UserChatMessage userMsg)
+                    {
+                        <UserChatMessageView Message="@userMsg" />
+                    }
+                    else if (msg is AssistantChatMessage assistantMsg)
+                    {
+                        <div class="pt-8 w-full">
+                            <AiChatMessageView Message="@assistantMsg" />
+                        </div>
+                    }
+                }
+            }
+
+            @if (_generatingResponse)
+            {
+                <div class="pt-8 pb-6 flex items-center gap-3 select-none">
+                    <div class="relative size-6 flex items-center justify-center">
+                        <svg
+                            viewBox="0 0 100 100"
+                            class="w-full h-full text-primary"
+                            style="animation: generate-spin 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;"
+                            fill="currentColor"
+                        >
+                            <path d="M50 0 C53 35 65 47 100 50 C65 53 53 65 50 100 C47 65 35 53 0 50 C35 47 47 35 50 0 Z" />
+                        </svg>
+                        <div class="absolute inset-0 blur-sm opacity-25 animate-pulse"></div>
+                    </div>
+
+                    <style>
+                        @@keyframes generate-spin {
+                          0% { transform: rotate(0deg) scale(0.9); }
+                          50% { transform: rotate(90deg) scale(1.1); }
+                          100% { transform: rotate(180deg) scale(0.9); }
+                        }
+                    </style>
+                </div>
+            }
+        </div>
+    };
+}
+

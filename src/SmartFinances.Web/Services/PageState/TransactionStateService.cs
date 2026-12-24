@@ -1,10 +1,16 @@
 namespace SmartFinances.Web.Services.PageState;
 
+/// <summary>
+/// Persists user UI preferences across Transactions page navigation within the circuit lifetime.
+/// Stores: selected account, visible columns, active tab, search query.
+/// Does NOT store transaction data (kept in component for memory efficiency).
+/// Lifetime: Scoped (one instance per user circuit in Blazor Server).
+/// </summary>
 public class TransactionStateService
 {
     private static readonly IReadOnlyList<string> DefaultVisibleColumns =
     [
-        "date", "description", "account", "type", "amount", "balance", "confidence"
+        "date", "description", "account", "amount", "confidence"
     ];
 
     private IReadOnlyList<string> _visibleColumns = DefaultVisibleColumns;
@@ -89,5 +95,4 @@ public class TransactionStateService
         SetVisibleColumns(DefaultVisibleColumns);
     }
 }
-
 

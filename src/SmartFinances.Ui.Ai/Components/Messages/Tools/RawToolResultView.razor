@@ -1,0 +1,35 @@
+@namespace SmartFinances.Ui.Ai.Messages.Tools
+@using SmartFinances.Services.Ai
+@using System.Text.Json
+@using Microsoft.Extensions.AI
+
+<div class="flex flex-col gap-2 p-3 rounded bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800">
+    <div class="flex items-center gap-2">
+        <span class="text-xs font-semibold text-green-700 dark:text-green-300 uppercase tracking-wide">Result</span>
+        <span class="text-xs font-mono text-green-600 dark:text-green-400">@Component.Call.Name</span>
+    </div>
+    @if (Component.Call.Arguments?.Count > 0)
+    {
+        <div class="flex flex-col gap-1">
+            <span class="text-xs text-green-700 dark:text-green-400 font-semibold">Args:</span>
+            <div class="font-mono text-xs text-green-800 dark:text-green-200 bg-white dark:bg-green-950 p-2 rounded">
+                @foreach (var arg in Component.Call.Arguments)
+                {
+                    <div>@arg.Key: @JsonSerializer.Serialize(arg.Value)</div>
+                }
+            </div>
+        </div>
+    }
+    <div class="flex flex-col gap-1">
+        <span class="text-xs text-green-700 dark:text-green-400 font-semibold">Result:</span>
+        <div class="font-mono text-sm text-green-900 dark:text-green-100 whitespace-pre-wrap break-words bg-white dark:bg-green-950 p-2 rounded">
+            @Component.ResultValue
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public required ToolResultMessageComponent Component { get; set; }
+}
+

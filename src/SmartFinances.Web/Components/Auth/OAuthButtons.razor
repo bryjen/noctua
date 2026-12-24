@@ -1,5 +1,5 @@
 @using Microsoft.Extensions.Options
-@using SmartFinances.Web.Configuration.Options
+@using SmartFinances.Configuration.Options
 @using ShadcnBlazor.Components.Button
 @using ShadcnBlazor.Components.Shared.Models.Enums
 
@@ -24,7 +24,8 @@
     {
         <Button Size="@Size.Lg" 
                 Variant="@Variant.Outline" 
-                Class="w-full hover:text-primary" 
+                Class="w-full hover:text-primary"
+                State="@ButtonState.Disabled"
                 OnClick="@(() => StartExternalLogin("Microsoft"))">
             <svg class="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="none">
                 <rect x="3" y="3" width="8" height="8" fill="#f35325"/>
@@ -57,6 +58,7 @@
     {
         var safeReturnUrl = string.IsNullOrWhiteSpace(ReturnUrl) ? "/overview" : ReturnUrl;
         var encodedReturnUrl = Uri.EscapeDataString(safeReturnUrl);
-        NavigationManager.NavigateTo($"/auth/external-login?provider={provider}&returnUrl={encodedReturnUrl}", forceLoad: true);
+        NavigationManager.NavigateTo($"/api/auth/external-login?provider={provider}&returnUrl={encodedReturnUrl}", forceLoad: true);
     }
 }
+

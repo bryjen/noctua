@@ -1,0 +1,9 @@
+@code {
+    /// <summary>Description content for alert dialog.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}
+
+<p class="text-sm text-muted-foreground">
+    @ChildContent
+</p>

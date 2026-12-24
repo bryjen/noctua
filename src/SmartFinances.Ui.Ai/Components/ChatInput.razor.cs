@@ -1,0 +1,127 @@
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+using ShadcnBlazor.Components.Shared.Models.Options;
+using ShadcnBlazor.Components.Shared.Services;
+using SmartFinances.Services.Ai;
+using SmartFinances.Ui.Ai.Components;
+using Size = ShadcnBlazor.Components.Shared.Models.Enums.Size;
+using Variant = ShadcnBlazor.Components.Shared.Models.Enums.Variant;
+
+namespace SmartFinances.Ui.Ai;
+
+public partial class ChatInput : ComponentBase, IAsyncDisposable
+{
+    [Inject]
+    public KeyInterceptorService KeyInterceptor { get; set; } = null!;
+
+    [CascadingParameter(Name = nameof(Size))]
+    public Size Size { get; set; } = Size.Md;
+
+    [CascadingParameter(Name = nameof(ChatComponentState))]
+    public ChatComponentState ChatComponentState { get; set; } = new();
+
+    [CascadingParameter(Name = "InvokeParentStateHasChanged")]
+    public EventCallback InvokeParentStateHasChanged { get; set; } = new();
+
+    [Parameter]
+    public EventCallback<string> SubmitPrompt { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public bool IsGenerating { get; set; }
+
+    [Parameter]
+    public EventCallback CancelGeneration { get; set; }
+
+    private string _prompt = string.Empty;
+    private bool _extendedThinkingToggle = true;
+
+    private async Task CheckedChanged()
+    {
+        ChatComponentState.RawView = !ChatComponentState.RawView;
+        await InvokeParentStateHasChanged.InvokeAsync();
+    }
+
+    private async Task ShowToolCallsChanged()
+    {
+        ChatComponentState.ShowToolCalls = !ChatComponentState.ShowToolCalls;
+        await InvokeParentStateHasChanged.InvokeAsync();
+    }
+
+    private async Task ShowMarkdownTestFeedChanged()
+    {
+        ChatComponentState.ShowMarkdownTestFeed = !ChatComponentState.ShowMarkdownTestFeed;
+        await InvokeParentStateHasChanged.InvokeAsync();
+    }
+
+    private async Task SubmitRequestedAsync()
+    {
+        if (IsGenerating) return;
+        if (string.IsNullOrWhiteSpace(_prompt) || Disabled) return;
+
+        var promptToSubmit = _prompt;
+        _prompt = string.Empty;
+        await SubmitPrompt.InvokeAsync(promptToSubmit);
+        await InvokeAsync(StateHasChanged);
+    }
+
+#region KeyInterceptor
+    private readonly string _elementId = "chat-input-" + Guid.NewGuid().ToString("N")[..8];
+    private DotNetObjectReference<ChatInput>? _dotNetRef;
+
+    [JSInvokable]
+    public async Task OnKeyDown(string elementId, KeyInterceptorEventArgs args)
+    {
+        if (args.Key == "Enter" && !args.CtrlKey && !args.MetaKey && !args.ShiftKey)  // submit on plain Enter
+        {
+            await SubmitRequestedAsync();
+        }
+        else if (args.Key == "Escape")  // clear on escape
+        {
+            _prompt = string.Empty;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnKeyUp(string elementId, KeyInterceptorEventArgs args)
+    {
+        await Task.CompletedTask;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+            var options = new KeyInterceptorOptions(
+                new KeyOptions("Enter", subscribeDown: true, preventDown: "key+none", stopDown: "key+none"),
+                new KeyOptions("Escape", subscribeDown: true)
+            );
+            try
+            {
+                await KeyInterceptor.ConnectAsync(_elementId, _dotNetRef, options);
+            }
+            catch
+            {
+                // Element not mounted yet
+            }
+        }
+    }
+
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        if (_dotNetRef is not null)
+        {
+            try 
+            {
+                await KeyInterceptor.DisconnectAsync(_elementId);
+            }
+            catch {}
+            _dotNetRef.Dispose();
+        }
+    }
+#endregion
+}

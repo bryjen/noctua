@@ -1,0 +1,36 @@
+﻿@Render
+
+@code {
+
+    private RenderFragment Render => __builder =>
+    {
+        @if (_set.Streams.Count == 0)
+        {
+            @RenderEmptyState
+        }
+        else
+        {
+            @RenderContent
+        }
+    };
+
+    private RenderFragment RenderEmptyState => __builder =>
+    {
+        <div class="p-12 text-center text-muted-foreground">
+            <p>No active recurring outflows yet.</p>
+            @if (_set.ExcludedCount > 0)
+            {
+                <p class="text-xs mt-1">@_set.ExcludedCount stream(s) excluded (unknown frequency).</p>
+            }
+        </div>
+    };
+
+    private RenderFragment RenderContent => __builder =>
+    {
+        <div class="flex flex-col gap-6">
+            <AnalyticsSummary Streams="@_set.Streams" ExcludedCount="@_set.ExcludedCount" />
+            <AnalyticsInsights Streams="@_set.Streams" />
+        </div>
+    };
+
+}

@@ -1,0 +1,86 @@
+﻿@using ShadcnBlazor.Components.Accordion
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using ShadcnBlazor.Components.Tabs
+@using SmartFinances.Ui.Ai.Debug
+@using SmartFinances.Services.Ai.Debug
+
+@Render
+
+@code {
+    private RenderFragment Render => __builder =>
+    {
+        <Tabs Value="@_activeTab" ValueChanged="@((string v) => { _activeTab = v; StateHasChanged(); })" Class="flex flex-col flex-1 overflow-hidden">
+
+            <div class="shrink-0 flex items-center justify-between px-3 h-10 border-b border-border">
+                <TabsList Class="h-8">
+                    <TabsTrigger Value="events"  Class="text-xs px-2.5 py-1">Events</TabsTrigger>
+                    <TabsTrigger Value="tools"   Class="text-xs px-2.5 py-1">Tools</TabsTrigger>
+                    <TabsTrigger Value="tracing" Class="text-xs px-2.5 py-1">Tracing</TabsTrigger>
+                </TabsList>
+            </div>
+
+            <TabsContent Value="events" Class="flex-1 overflow-y-auto nav-scroll px-3 py-3 mt-0">
+                @if (DiagnosticService?.Diagnostics?.Count > 0)
+                {
+                    <Accordion Type="@AccordionType.Multiple" Class="flex flex-col gap-4">
+                        @foreach (var diag in DiagnosticService.Diagnostics.AsEnumerable().Reverse())
+                        {
+                            <DiagnosticView Diagnostic="@diag" />
+                        }
+                    </Accordion>
+                }
+                else
+                {
+                    <p class="text-xs text-muted-foreground italic">No events yet.</p>
+                }
+            </TabsContent>
+
+            <TabsContent Value="tools" Class="flex-1 overflow-y-auto nav-scroll px-3 py-3 mt-0">
+                @{
+                    var toolDiags = new List<Diagnostic>();
+                    if (DiagnosticService?.Diagnostics != null)
+                    {
+                        toolDiags.AddRange(DiagnosticService.Diagnostics.OfType<FunctionCallDiagnostic>());
+                        toolDiags.AddRange(DiagnosticService.Diagnostics.OfType<FunctionReturnDiagnostic>());
+                    }
+                }
+                @if (toolDiags.Count > 0)
+                {
+                    <Accordion>
+                        @foreach (var diag in toolDiags.AsEnumerable().Reverse())
+                        {
+                            <DiagnosticView Diagnostic="@diag" />
+                        }
+                    </Accordion>
+                }
+                else
+                {
+                    <p class="text-xs text-muted-foreground italic">No tools registered.</p>
+                }
+            </TabsContent>
+
+            <TabsContent Value="tracing" Class="flex-1 overflow-y-auto nav-scroll px-3 py-3 mt-0">
+                @{
+                    var contentDiags = DiagnosticService?.Diagnostics?
+                        .OfType<ContentDiagnostic>()
+                        .ToList() ?? new List<ContentDiagnostic>();
+                }
+                @if (contentDiags.Count > 0)
+                {
+                    <Accordion>
+                        @foreach (var diag in contentDiags.AsEnumerable().Reverse())
+                        {
+                            <DiagnosticView Diagnostic="@diag" />
+                        }
+                    </Accordion>
+                }
+                else
+                {
+                    <p class="text-xs text-muted-foreground italic">No traces recorded.</p>
+                }
+            </TabsContent>
+
+        </Tabs>
+    };
+
+}

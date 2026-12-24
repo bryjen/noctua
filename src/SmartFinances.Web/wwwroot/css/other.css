@@ -115,6 +115,16 @@ body {
     background: oklch(0.40 0.004 106);
 }
 
+.scrollbar-hidden {
+    overflow-y: auto;
+    -ms-overflow-style: none;
+    scrollbar-width: none !important;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+    display: none;
+}
+
 /* 
  * We let Shadcn/Radix handle scroll-locking padding.
  * No local overrides for data-scroll-locked.
@@ -127,13 +137,20 @@ html.no-scrollbar-gutter {
 
 /* ── Layout panel size tokens ────────────────────────────────────────────── */
 :root {
+    /* Activity rail (VS Code-style icon strip) */
+    --rail-width:         3rem;    /* Fixed width icon strip on left */
+
     /* Left: Nav panel */
-    --nav-expanded:        16rem;   /* w-64 equivalent */
-    --nav-collapsed:        4rem;   /* w-16 equivalent */
-    
+    --nav-expanded:       16rem;   /* w-64 equivalent */
+    --nav-collapsed:      4rem;    /* w-16 equivalent */
+
+    /* Derived: total left panel width (rail + nav) */
+    --left-total-expanded:   calc(var(--rail-width) + var(--nav-expanded));
+    --left-total-collapsed:  var(--rail-width);
+
     /* Right: Debug panel */
-    --debug-expanded:      25rem;   /* debug panel expanded width  */
-    --debug-collapsed:      4rem;   /* debug panel collapsed width */
+    --debug-expanded:     25rem;   /* debug panel expanded width  */
+    --debug-collapsed:    4rem;    /* debug panel collapsed width */
 
     /* derived: header right edge / chat padding-right */
     --debug-offset-expanded:  var(--debug-expanded);
@@ -142,5 +159,13 @@ html.no-scrollbar-gutter {
 
 /* ── Panel transition (replaces Tailwind transition-[width]) ─────────────── */
 .panel-width-transition {
-    transition: width 300ms ease-in-out;
+    transition: width var(--panel-transition-duration, 300ms) ease-in-out;
+}
+
+/* ── Responsive Layout: Narrow Viewports (< 48rem / 768px) ───────────────── */
+@media (width < 48rem) {
+  :root {
+    --nav-expanded: 0rem;
+    --left-total-expanded: var(--rail-width);
+  }
 }

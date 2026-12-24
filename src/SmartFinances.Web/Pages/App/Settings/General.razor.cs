@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using SmartFinances.Web.Configuration.Options;
-using SmartFinances.Web.Data;
+using SmartFinances.Configuration.Options;
+using SmartFinances.Data;
 
 namespace SmartFinances.Web.Pages.App.Settings;
 

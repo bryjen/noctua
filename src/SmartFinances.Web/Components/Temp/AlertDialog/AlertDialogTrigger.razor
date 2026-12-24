@@ -1,0 +1,11 @@
+@using ShadcnBlazor.Components.Dialog
+
+<DialogTrigger>
+    @ChildContent
+</DialogTrigger>
+
+@code {
+    /// <summary>Trigger element (typically a Button).</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

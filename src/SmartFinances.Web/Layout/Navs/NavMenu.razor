@@ -1,0 +1,126 @@
+@using ShadcnBlazor.Components.Tooltip
+@inherits ShadcnComponentBase
+@inject IWebHostEnvironment Environment
+
+@Render
+
+@code {
+    private RenderFragment Render => __builder =>
+    {
+        <div class="h-full w-full py-4 px-3 flex flex-col overflow-x-hidden overflow-y-auto pt-6">
+            <div class="flex-1 flex flex-col gap-6 overflow-hidden pt-2">
+                <div class="flex flex-col gap-1">
+                    <NavLink href="@ConstructHref("overview")" class="@GetNavButtonClass(ConstructHref("overview"))">
+                        <LuLayoutDashboard class="size-4 shrink-0" />
+                        <span class="text-sm whitespace-nowrap">Dashboard</span>
+                    </NavLink>
+
+                    <NavLink href="@ConstructHref("budgets")" class="@GetNavButtonClass(ConstructHref("budgets"), disabled: true)">
+                        <LuListCheck class="size-4 shrink-0"/>
+                        <span class="flex-1 text-sm whitespace-nowrap">Tasks</span>
+                        <div class="flex items-center justify-center size-5 bg-foreground/25 text-xs">
+                            1
+                        </div>
+                    </NavLink>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <span class="font-bold uppercase text-[0.6rem] text-muted-foreground">Transactions</span>
+                    <NavLink href="@ConstructHref("transactions")" class="@GetNavButtonClass(ConstructHref("transactions"))">
+                        <LuArrowLeftRight class="size-4 shrink-0"/>
+                        <span class="text-sm whitespace-nowrap">All Transactions</span>
+                    </NavLink>
+                    
+                    <NavLink href="@ConstructHref("subscriptions")" class="@GetNavButtonClass(ConstructHref("subscriptions"))">
+                        <LuRepeat2 class="size-4 shrink-0"/>
+                        <span class="text-sm whitespace-nowrap">Subscriptions</span>
+                    </NavLink>
+
+                    <Tooltip Offset="@(0)">
+                        <Anchor>
+                            <NavLink href="@ConstructHref("transactions")"
+                                     class="@(GetNavButtonClass(ConstructHref("merchants"), disabled: true))">
+                                <LuStore class="size-4 shrink-0"/>
+                                <span class="text-sm whitespace-nowrap">Merchants</span>
+                            </NavLink>
+                        </Anchor>
+                        <ChildContent>
+                            <div class="text-xs">
+                                Under development...
+                            </div>
+                        </ChildContent>
+                    </Tooltip>
+                    
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <span class="font-bold uppercase text-[0.6rem] text-muted-foreground">Analyze</span>
+                    <NavLink href="@ConstructHref("budgets")" class="@GetNavButtonClass(ConstructHref("budgets"))">
+                        <LuTarget class="size-4 shrink-0" />
+                        <span class="text-sm whitespace-nowrap">Budgets</span>
+                    </NavLink>
+
+                    <Tooltip Offset="@(0)">
+                        <Anchor>
+                            <NavLink class="@GetNavButtonClass(ConstructHref(""), disabled: true)">
+                                <LuChartBar class="size-4 shrink-0" />
+                                <span class="text-sm whitespace-nowrap">Saving</span>
+                            </NavLink>
+                        </Anchor>
+                        <ChildContent>
+                            <div class="text-xs">
+                                Under development...
+                            </div>
+                        </ChildContent>
+                    </Tooltip>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <span class="font-bold uppercase text-[0.6rem] text-muted-foreground">Other</span>
+                    <NavLink href="@ConstructHref("accounts")" class="@GetNavButtonClass(ConstructHref("accounts"))">
+                        <LuLandmark class="size-4 shrink-0" />
+                        <span class="text-sm whitespace-nowrap">Accounts</span>
+                    </NavLink>
+                </div>
+            </div>
+
+            <div class="shrink-0 flex flex-col gap-2 pt-2">
+                @if (Environment.IsDevelopment())
+                {
+                    <NavLink href="@(ConstructHref("/debug/calendar"))" class="@GetNavButtonClass(ConstructHref("debug"), prefixMatch: true)">
+                        <LuBug class="size-4 shrink-0" />
+                        <span class="text-sm whitespace-nowrap">Debug</span>
+                    </NavLink>
+                }
+            </div>
+        </div>
+    };
+
+    private string ConstructHref(string path) => $"/{path.TrimStart('/').TrimEnd('/')}";
+
+    private static string NavButtonClass => string.Join(" ", [
+        "group duration-200 transition-all",
+        "flex items-center w-full p-2 transition-all duration-200 ease-in-out bg-card cursor-pointer",
+        "text-foreground rounded-md gap-2 no-underline",
+        "hover:bg-background",
+    ]);
+
+    protected string GetNavButtonClass(string? path = null, bool prefixMatch = false, bool disabled = false)
+    {
+        var isActive = false;
+        if (path != null)
+        {
+            var currentPath = Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath;
+            isActive = prefixMatch
+                ? currentPath.StartsWith(path, StringComparison.OrdinalIgnoreCase)
+                : currentPath.Equals(path, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var classes = NavButtonClass + (disabled ? "text-muted-foreground opacity-50 bg-transparent hover:bg-transparent pointer-events-none" : string.Empty);
+        return isActive
+            ? MergeCss(classes, "bg-primary/25 hover:bg-primary/50 text-foreground")
+            : classes;
+    }
+}
+
+

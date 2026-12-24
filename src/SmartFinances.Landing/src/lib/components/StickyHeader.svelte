@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Button } from '$lib/components/ui/button';
+    import { base } from '$app/paths';
 
     export let isVisible: boolean = false;
 </script>
@@ -13,20 +14,14 @@
     class:invisible={!isVisible}
 >
     <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-        <div class="font-bold text-xl tracking-widest text-foreground">NOCTUA</div>
-        
-        <nav class="hidden md:flex gap-8 font-mono text-sm text-foreground/70">
-            <a href="#about" class="hover:text-foreground transition-colors selection:bg-primary/20">About</a>
-            <a href="#projects" class="hover:text-foreground transition-colors selection:bg-primary/20">Projects</a>
-            <a href="#mission" class="hover:text-foreground transition-colors selection:bg-primary/20">Mission</a>
-        </nav>
-        
-        <div class="flex gap-4">
-            <Button variant="outline" class="h-9 px-5 font-mono text-xs rounded-full border-border bg-background/50 hover:bg-muted text-foreground transition-all" onclick={() => window.location.href = 'https://noctua-demo.bryjen.net'}>
-                <span class="mr-2 text-secondary">⎋</span> Log In
+        <a href={base} class="font-bold text-lg sm:text-xl tracking-widest text-foreground hover:opacity-80 transition-opacity">NOCTUA</a>
+
+        <div class="flex gap-2 sm:gap-4">
+            <Button variant="outline" class="h-8 sm:h-9 px-3 sm:px-5 font-mono text-[10px] sm:text-xs rounded-full border-border bg-background/50 hover:bg-muted text-foreground transition-all" onclick={() => window.location.href = 'https://noctua.bryjen.net'}>
+                <span class="mr-1 sm:mr-2 text-secondary">⎋</span> <span class="hidden xs:inline">Log In</span><span class="xs:hidden">IN</span>
             </Button>
-            <Button variant="outline" class="h-9 px-5 font-mono text-xs rounded-full border-border bg-background/50 hover:bg-muted text-foreground transition-all" onclick={() => window.location.href = 'https://noctua-demo.bryjen.net'}>
-                <span class="mr-2 text-primary">⚲</span> Sign Up
+            <Button variant="outline" class="h-8 sm:h-9 px-3 sm:px-5 font-mono text-[10px] sm:text-xs rounded-full border-border bg-background/50 hover:bg-muted text-foreground transition-all" onclick={() => window.location.href = 'https://noctua.bryjen.net'}>
+                <span class="mr-1 sm:mr-2 text-primary">⚲</span> <span class="hidden xs:inline">Sign Up</span><span class="xs:hidden">UP</span>
             </Button>
         </div>
     </div>

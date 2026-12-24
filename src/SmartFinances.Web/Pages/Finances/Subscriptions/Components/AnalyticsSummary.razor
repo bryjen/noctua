@@ -1,0 +1,98 @@
+@using ShadcnBlazor.Components.Card
+
+@Render
+
+@code {
+
+    private RenderFragment Render => __builder =>
+    {
+        <div class="flex flex-col gap-6">
+            @RenderStatCards
+            @RenderBreakdowns
+        </div>
+    };
+
+    private RenderFragment RenderStatCards => __builder =>
+    {
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card Class="flex flex-col gap-1 p-4">
+                <span class="text-xs text-muted-foreground">Monthly cost</span>
+                <span class="text-2xl font-bold text-foreground">@_data.MonthlyTotal.ToString("C")</span>
+            </Card>
+            <Card Class="flex flex-col gap-1 p-4">
+                <span class="text-xs text-muted-foreground">Annual cost</span>
+                <span class="text-2xl font-bold text-foreground">@_data.AnnualTotal.ToString("C")</span>
+            </Card>
+            <Card Class="flex flex-col gap-1 p-4">
+                <span class="text-xs text-muted-foreground">Active subscriptions</span>
+                <span class="text-2xl font-bold text-foreground">@_data.ActiveCount</span>
+                @if (ExcludedCount > 0)
+                {
+                    <span class="text-xs text-muted-foreground">@ExcludedCount excluded (unknown frequency)</span>
+                }
+            </Card>
+            <Card Class="flex flex-col gap-1 p-4">
+                <span class="text-xs text-muted-foreground">Next charge</span>
+                @if (_data.NextCharge is { } next)
+                {
+                    <span class="text-2xl font-bold text-foreground">@next.Date.ToString("MMM d")</span>
+                    <span class="text-xs text-muted-foreground truncate">@next.Name &middot; @next.Amount.ToString("C")</span>
+                }
+                else
+                {
+                    <span class="text-2xl font-bold text-foreground">&mdash;</span>
+                }
+            </Card>
+        </div>
+    };
+
+    private RenderFragment RenderBreakdowns => __builder =>
+    {
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            @RenderCategoryBreakdown
+            @RenderTopSubscriptions
+        </div>
+    };
+
+    private RenderFragment RenderCategoryBreakdown => __builder =>
+    {
+        <Card Class="flex flex-col gap-4 p-4">
+            <h3 class="text-sm font-semibold text-foreground">By category</h3>
+            @foreach (var slice in _data.ByCategory)
+            {
+                <div class="flex flex-col gap-1">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-foreground">@slice.Name</span>
+                        <span class="text-muted-foreground">@slice.Monthly.ToString("C")/mo &middot; @slice.Percent.ToString("0")%</span>
+                    </div>
+                    <div class="h-1.5 w-full rounded bg-muted">
+                        <div class="h-full rounded bg-primary" style="@BarStyle(slice.Percent)"></div>
+                    </div>
+                </div>
+            }
+        </Card>
+    };
+
+    private RenderFragment RenderTopSubscriptions => __builder =>
+    {
+        <Card Class="flex flex-col gap-4 p-4">
+            <h3 class="text-sm font-semibold text-foreground">Top subscriptions</h3>
+            @foreach (var item in _data.Top)
+            {
+                <div class="flex flex-col gap-1">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-foreground truncate">@item.Name</span>
+                        <span class="text-muted-foreground shrink-0">@item.Monthly.ToString("C")/mo &middot; @item.Percent.ToString("0")%</span>
+                    </div>
+                    <div class="h-1.5 w-full rounded bg-muted">
+                        <div class="h-full rounded bg-primary" style="@BarStyle(item.Percent)"></div>
+                    </div>
+                </div>
+            }
+        </Card>
+    };
+
+    private static string BarStyle(decimal percent) =>
+        $"width: {Math.Clamp(percent, 0m, 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%";
+
+}

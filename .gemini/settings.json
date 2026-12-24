@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "shadcnblazor": {
+      "command": "dotnet run --project C:\\Users\\bryan\\projects\\ShadcnBlazor\\src\\ShadcnBlazor.Mcp",
+      "args": []
+    }
+  }
+}

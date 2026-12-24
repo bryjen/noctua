@@ -1,0 +1,33 @@
+@using ShadcnBlazor.Components.Dialog
+
+<CascadingValue Value="this">
+    <CascadingValue Value="@_layoutContext">
+        <DialogContent Unstyled="true" Class="@GetClass()">
+            @ChildContent
+        </DialogContent>
+    </CascadingValue>
+</CascadingValue>
+
+@code {
+    /// <summary>Content for the alert dialog.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Size of the alert dialog. Default: AlertDialogSize.Default.</summary>
+    [Parameter]
+    public AlertDialogSize Size { get; set; } = AlertDialogSize.Default;
+
+    private AlertDialogLayoutContext _layoutContext = null!;
+
+    protected override void OnInitialized()
+    {
+        _layoutContext = new AlertDialogLayoutContext { Size = Size };
+    }
+
+    private string GetClass()
+    {
+        var baseClass = "relative p-0 bg-card text-card-foreground rounded-lg border border-border shadow-xl w-full";
+        var sizeClass = Size == AlertDialogSize.Small ? "max-w-xs" : "max-w-md";
+        return $"{baseClass} {sizeClass}";
+    }
+}

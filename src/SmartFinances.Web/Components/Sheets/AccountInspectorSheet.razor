@@ -1,0 +1,140 @@
+@using SmartFinances.Models.Plaid
+@using SmartFinances.Services.Plaid.Account
+@using SmartFinances.Services.Plaid.Parsing
+@using ShadcnBlazor.Components.Drawer
+@implements IDisposable
+
+<DrawerRoot @ref="_drawer" Direction="@DrawerDirection.Left">
+    <DrawerPortal>
+        <DrawerOverlay />
+        <DrawerContent Class="h-full max-h-[100%] w-[35vw] overflow-y-hidden">
+            @if (Account != null)
+            {
+                <div class="w-full">
+                    <div class="flex flex-col h-[100vh]">
+
+            @* Header *@
+            <div class="flex items-center justify-between px-6 py-4 border-b border-border">
+                <div class="flex flex-col gap-1">
+                    <h2 class="text-lg font-bold text-foreground">Account Inspector</h2>
+                    <p class="text-xs text-muted-foreground">@Account.Name</p>
+                </div>
+                <button type="button" class="text-muted-foreground hover:text-foreground" @onclick="Close">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            @* Content *@
+            <div class="flex-1 overflow-y-auto px-6 py-4 space-y-6">
+
+                @* ── Account Info ── *@
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Account Info</h3>
+                    <div class="grid grid-cols-2 gap-y-2.5 gap-x-4 text-sm">
+                        <div>
+                            <span class="text-xs text-muted-foreground">Institution</span>
+                            <p class="text-foreground">@(Account.InstitutionName ?? "—")</p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-muted-foreground">Plaid Account ID</span>
+                            <p class="text-foreground font-mono break-all text-xs">@Account.PlaidAccountId</p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-muted-foreground">Name</span>
+                            <p class="text-foreground font-medium">@Account.Name</p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-muted-foreground">Official Name</span>
+                            <p class="text-foreground">@(Account.OfficialName ?? "—")</p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-muted-foreground">Mask</span>
+                            <p class="text-foreground font-mono">@(Account.Mask is not null ? $"••••{Account.Mask}" : "—")</p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-muted-foreground">Classification</span>
+                            <p class="text-foreground">
+                                @{
+                                    var (badgeClass, label) = Account.Classification switch
+                                    {
+                                        NetClassification.Asset     => ("bg-emerald-500/10 text-emerald-400", "Asset"),
+                                        NetClassification.Liability => ("bg-red-500/10 text-red-400", "Liability"),
+                                        _                           => ("bg-zinc-500/10 text-zinc-400", "Unknown")
+                                    };
+                                }
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium @badgeClass">@label</span>
+                            </p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-muted-foreground">Type</span>
+                            <p class="text-foreground">@Account.AccountType.ToDisplayString()</p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-muted-foreground">Subtype</span>
+                            <p class="text-foreground">@(Account.AccountSubtype != AccountSubtype.Unknown ? Account.AccountSubtype.ToDisplayString() : "—")</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="h-px bg-border"></div>
+
+                @* ── Balances ── *@
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Balances</h3>
+                    <div class="grid grid-cols-2 gap-y-2.5 gap-x-4 text-sm">
+                        <div>
+                            <span class="text-xs text-muted-foreground">Current</span>
+                            <p class="text-foreground font-mono font-semibold tabular-nums">@(Account.CurrentBalance.HasValue ? Account.CurrentBalance.Value.ToString("C") : "—")</p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-muted-foreground">Available</span>
+                            <p class="text-foreground font-mono tabular-nums">@(Account.AvailableBalance.HasValue ? Account.AvailableBalance.Value.ToString("C") : "—")</p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-muted-foreground">Currency</span>
+                            <p class="text-foreground font-mono">@(Account.Currency ?? "—")</p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-muted-foreground">Local ID</span>
+                            <p class="text-foreground font-mono">@Account.Id</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            @* Footer *@
+            <div class="flex justify-end px-6 py-4 border-t border-border gap-2">
+                <button type="button" class="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-md" @onclick="Close">
+                    Close
+                </button>
+            </div>
+
+                </div>
+                </div>
+            }
+        </DrawerContent>
+    </DrawerPortal>
+</DrawerRoot>
+
+@code {
+    private DrawerRoot _drawer = null!;
+
+    [Parameter]
+    public LinkedAccountView? Account { get; set; }
+
+    public Task OpenAsync(LinkedAccountView account)
+    {
+        Account = account;
+        return _drawer.OpenAsync();
+    }
+
+    private Task Close() => _drawer.CloseAsync();
+
+    public void Dispose()
+    {
+        // Cleanup if needed
+    }
+}

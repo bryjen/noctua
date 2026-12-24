@@ -1,0 +1,82 @@
+@namespace SmartFinances.Ui.Ai.Messages.Tools
+@using SmartFinances.Models
+@using SmartFinances.Services.Ai
+@using ShadcnBlazor.Components.Accordion
+@using System.Text.Json
+
+@if (_results is not null)
+{
+    <Accordion Collapsible Value="@_accordionValue" ValueChanged="OnValueChanged" Class="w-full">
+        <AccordionItem Value="thinking" Class="border-0">
+            <AccordionTrigger Class="p-2 text-xs text-muted-foreground cursor-pointer duration-300 transition-all hover:bg-card/75 hover:no-underline">
+                <div class="flex items-center gap-2">
+                    Searched the web
+                </div>
+            </AccordionTrigger>
+            <AccordionContent>
+                @RenderCore
+            </AccordionContent>
+        </AccordionItem>
+    </Accordion>
+
+}
+
+@code {
+    private RenderFragment RenderCore => __builder =>
+    {
+        <div class="flex flex-col font-sans text-sm mt-2 pl-2">
+            <!-- Header -->
+            <div class="flex items-center gap-3 h-6 mb-1">
+                <div class="w-5 flex justify-center flex-shrink-0">
+                    <LuGlobe class="text-muted-foreground size-4" />
+                </div>
+                <span class="text-muted-foreground font-medium">@_query</span>
+                <span class="ml-auto text-xs text-muted-foreground">@_results!.Count results</span>
+            </div>
+
+            <!-- Spine + results box -->
+            <div class="flex h-[180px]">
+                <div class="w-5 flex justify-center flex-shrink-0">
+                    <div class="w-[1px] h-full bg-border"></div>
+                </div>
+
+                <div class="flex-1 pt-2 pb-2 relative select-none h-full">
+                    <div class="absolute left-0 top-[35px] w-4 h-[1px] invisible z-10"></div>
+
+                    <div class="ml-4 bg-card border border-border rounded-xl shadow-2xl h-full flex flex-col">
+                        <div class="overflow-y-auto flex-1 p-1">
+                            @for (var i = 0; i < _results!.Count; i++)
+                            {
+                                var result = _results[i];
+                                var domain = GetDomain(result.Url);
+                                <a class="flex items-center justify-between px-3 py-1.5 hover:bg-muted cursor-pointer group my-1"
+                                   href="@(result.Url)"
+                                   target="_blank">
+                                    <div class="flex items-center gap-2 overflow-hidden">
+                                        <img src="https://www.google.com/s2/favicons?domain=@domain&sz=32" class="w-3.5 h-3.5 flex-shrink-0" alt="" />
+                                        <span class="text-xs text-muted-foreground truncate font-thin group-hover:text-primary transition-colors">
+                                            @result.Title
+                                        </span>
+                                    </div>
+                                    <span class="text-xs text-muted-foreground ml-3 flex-shrink-0">@domain</span>
+                                </a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="flex items-center gap-3 h-6 mt-1">
+                <div class="w-5 flex justify-center flex-shrink-0">
+                    <div class="rounded-full border border-border w-[18px] h-[18px] flex items-center justify-center bg-background">
+                        <LuCircleCheck class="text-muted-foreground size-4" />
+                    </div>
+                </div>
+                <span class="text-foreground">Done</span>
+            </div>
+
+        </div>
+    };
+}
+

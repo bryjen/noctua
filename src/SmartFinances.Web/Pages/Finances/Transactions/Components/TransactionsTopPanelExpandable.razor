@@ -1,0 +1,319 @@
+@using ShadcnBlazor.Components.Popover
+@using ShadcnBlazor.Components.Popover.Models
+@using SmartFinances.Web.Components.Charts.BalanceChart
+@using SmartFinances.Web.Pages.Finances.Transactions.Models
+
+<div class="w-full mx-auto border-t border-l border-r border-border overflow-hidden">
+    @if (!_expanded)
+    {
+        @RenderCollapsedView()
+    }
+
+    @if (_expanded)
+    {
+        @RenderExpandedView()
+    }
+</div>
+
+@code {
+    private RenderFragment RenderCollapsedView() => __builder =>
+    {
+        @if (_collapsedLoading)
+        {
+            <div class="flex items-center space-x-12 p-5 text-muted-foreground">
+                <span class="text-sm">Loading...</span>
+            </div>
+        }
+        else
+        {
+            <div @onclick="@(async () => { _expanded = true; await OnExpandAsync(); })"
+                 class="flex items-center space-x-12 p-5 cursor-pointer">
+                <div>
+                    <p class="text-[10px] uppercase tracking-[0.15em] text-muted-foreground font-medium mb-1">Net change — @MonthLabel</p>
+                    <div class="flex items-baseline gap-1 font-mono @NetChangeColorClass">
+                        <span class="text-2xl font-light tracking-tighter">@NetChangeInteger</span>
+                        <span class="text-base font-light opacity-60">@NetChangeCents</span>
+                    </div>
+                </div>
+                <div>
+                    <p class="text-xs text-muted-foreground mb-1">Money in</p>
+                    <p class="text-xl font-medium text-income">@IncomeFormatted</p>
+                </div>
+                <div>
+                    <p class="text-xs text-muted-foreground mb-1">Money out</p>
+                    <p class="text-xl font-medium text-foreground">@SpendingFormatted</p>
+                </div>
+                <div class="ml-auto">
+                    <svg class="w-5 h-5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </div>
+            </div>
+        }
+    };
+
+    private RenderFragment RenderExpandedView() => __builder =>
+    {
+        <div class="relative py-12">
+            <button @onclick="@(() => _expanded = false)"
+                    class="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-transform hover:scale-110 z-10">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                </svg>
+            </button>
+
+            @if (_errorMessage is not null)
+            {
+                <div class="text-sm text-destructive p-3">@_errorMessage</div>
+            }
+
+            @if (_expandedLoading)
+            {
+                <div class="flex h-[400px] items-center justify-center">
+                    <p class="text-sm text-muted-foreground">Loading chart...</p>
+                </div>
+            }
+            else
+            {
+                <div class="flex h-[400px] gap-8 pl-6">
+                @RenderExpandedSidebar()
+
+                @* ── Right panel ── *@
+                <div class="flex-1 flex flex-col gap-4 min-w-0">
+
+                    @* Controls header *@
+                    <div class="flex items-center justify-end gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="inline-flex items-center gap-1 p-1 group transition-all hover:border-border">
+                                <div class="flex items-center gap-0.5">
+                                    @foreach (var preset in new[] { "1M", "3M", "6M", "YTD" })
+                                    {
+                                        <button type="button"
+                                                class="@PresetButtonClass(preset)"
+                                                @onclick="@(() => ApplyPreset(preset))">
+                                            @preset
+                                        </button>
+                                    }
+                                </div>
+
+                                <div class="h-4 w-px bg-border/60 mx-2"></div>
+
+                                <div class="flex items-center gap-1">
+                                    <Popover @bind-Open="_rangePickerOpen"
+                                             CloseOnOutsideClick="true"
+                                             AnchorOrigin="PopoverPlacement.BottomLeft"
+                                             TransformOrigin="PopoverPlacement.TopLeft"
+                                             WidthMode="PopoverWidthMode.None"
+                                             Offset="6">
+                                        <Anchor>
+                                            <button type="button"
+                                                    class="flex items-center pr-2 py-1 group/input"
+                                                    @onclick="@(() => _rangePickerOpen = !_rangePickerOpen)">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="bg-transparent text-[11px] w-[84px] text-muted-foreground font-mono font-medium transition-colors tabular-nums cursor-pointer group-hover/input:text-foreground">
+                                                        @RangeStartText
+                                                    </span>
+
+                                                    <span class="text-muted-foreground/50 text-[10px] font-bold">→</span>
+
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="bg-transparent text-[11px] w-[84px] text-muted-foreground font-mono font-medium transition-colors tabular-nums cursor-pointer text-right group-hover/input:text-foreground">
+                                                            @RangeEndText
+                                                        </span>
+                                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                                             class="h-2.5 w-2.5 text-muted-foreground/60 group-hover/input:text-muted-foreground transition-colors"
+                                                             fill="none"
+                                                             viewBox="0 0 24 24"
+                                                             stroke="currentColor">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7" />
+                                                        </svg>
+                                                    </div>
+                                                </div>
+                                            </button>
+                                        </Anchor>
+                                        <ChildContent>
+                                            <CalendarView Mode="CalendarMode.Range"
+                                                          RangeStart="RangeStart"
+                                                          RangeStartChanged="OnRangeStartChanged"
+                                                          RangeEnd="RangeEnd"
+                                                          RangeEndChanged="OnRangeEndChanged"
+                                                          MaxDate="@DateOnly.FromDateTime(DateTime.Today)" />
+                                        </ChildContent>
+                                    </Popover>
+
+                                    <div class="h-4 w-px bg-border/60 mx-1"></div>
+
+                                    <div class="flex items-center gap-1">
+                                        <button type="button"
+                                                class="@GraphViewButtonClass(GraphView.NetInOut)"
+                                                @onclick="@(() => _graphView = GraphView.NetInOut)">
+                                            <LuChartNoAxesCombined class="size-3.5" />
+                                            <span>Net in/out</span>
+                                        </button>
+                                        <button type="button"
+                                                class="@GraphViewButtonClass(GraphView.RawBalance)"
+                                                @onclick="@(() => _graphView = GraphView.RawBalance)">
+                                            <LuTrendingUp class="size-3.5" />
+                                            <span>Net balance</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @* Chart body *@
+                    <div class="flex flex-1 min-h-0 overflow-hidden">
+                        @if (_graphView == GraphView.RawBalance)
+                        {
+                            @if (BalanceChartData.Count < 2)
+                            {
+                                <p class="text-sm text-muted-foreground p-4">Need at least two days with activity to chart balance.</p>
+                            }
+                            else
+                            {
+                                <BalanceChart Labels="BalanceChartLabels"
+                                              Balance="BalanceChartValues"
+                                              DefaultLabel="@BalancePeriodLabel"
+                                              Class="chart-improvement-animate"
+                                              Style="width: 100%; height: 100%; --chart-entry-delay: 150ms;" />
+                            }
+                        }
+                        else if (ChartLabels.Count == 0)
+                        {
+                            <p class="text-sm text-muted-foreground p-4">No transactions to chart yet.</p>
+                        }
+                        else
+                        {
+                            <CreditDebitChart Labels="ChartLabels"
+                                              Debit="ChartDebit"
+                                              Credit="ChartCredit"
+                                              DefaultLabel="@PeriodLabel"
+                                              Class="chart-improvement-animate"
+                                              Style="width: 100%; --chart-entry-delay: 150ms;" />
+                        }
+                    </div>
+
+                </div>
+
+            </div>
+            }
+        </div>
+    };
+
+    private RenderFragment RenderExpandedSidebar() => __builder =>
+    {
+        <div id="graph-side-panel" class="w-72 shrink-0 flex flex-col justify-between chart-improvement-animate" style="--chart-entry-delay: 0ms;">
+
+            @* Top: account info *@
+            @if (SelectedAccount is not null)
+            {
+                var account = SelectedAccount;
+                var balClass = SelectedAccount?.CurrentBalance >= 0
+                    ? "text-income"
+                    : SelectedAccount?.CurrentBalance < 0
+                        ? "text-expense"
+                        : "text-foreground";
+
+                <div>
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-xl font-medium text-zinc-100">@(account.Name)</span>
+                        <span class="text-base font-semibold @(balClass)">
+                            @(SelectedAccount?.CurrentBalance?.ToString("C") ?? "—")
+                        </span>
+                    </div>
+                    <div class="flex flex-col mt-0.5">
+                        <span class="text-[10px] font-mono opacity-40 uppercase tracking-[0.2em]">
+                            ••••@account.Mask
+                        </span>
+                        <span class="text-xs text-muted-foreground">
+                            @account.Type@(account.Subtype != null ? $"/{account.Subtype}" : "")
+                        </span>
+                    </div>
+                </div>
+            }
+
+            @if (_graphView == GraphView.RawBalance)
+            {
+                @* Middle: hero balance stat *@
+                <div>
+                    <p id="balance-label" class="text-[10px] uppercase tracking-[0.15em] mb-3 text-muted-foreground font-medium">@BalancePeriodLabel</p>
+                    <div id="balance-color" class="flex items-baseline gap-1 font-mono mb-3 @BalanceEndClass">
+                        <span id="balance-value" class="text-5xl font-light tracking-tighter">@BalanceEndInteger</span>
+                        <span id="balance-cents" class="text-2xl font-light opacity-60">@BalanceEndCents</span>
+                    </div>
+                </div>
+
+                @* Bottom: Start / End / Change *@
+                <div class="space-y-2.5 pt-4 border-t border-border">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Start</span>
+                        <span id="balance-start" class="text-xs font-mono text-foreground">@BalanceStartText</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">End</span>
+                        <span id="balance-end" class="text-xs font-mono text-foreground">@BalanceEndText</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Change</span>
+                        <span id="balance-change" class="text-xs font-mono @BalanceDeltaClass">@BalanceDeltaText</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @* Middle: hero net change stat *@
+                <div>
+                    <p id="label" class="text-[10px] uppercase tracking-[0.15em] mb-3 text-muted-foreground font-medium">Net Change — @DateTime.Today.ToString("MMMM")</p>
+                    <div id="net-color" class="flex items-baseline gap-1 text-income font-mono mb-3">
+                        <span id="value" class="text-5xl font-light tracking-tighter">@NetSavingsInteger</span>
+                        <span id="cents" class="text-2xl font-light opacity-60">@NetSavingsCents</span>
+                    </div>
+                </div>
+
+                @* Bottom: Money Out / Money In *@
+                <div class="space-y-2.5 pt-4 border-t border-border">
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-1.5 h-1.5 rounded-full bg-expense/80 shadow-[0_0_8px_color-mix(in_oklch,var(--expense)_30%,transparent)]"></div>
+                            <span class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Money Out</span>
+                        </div>
+                        <span id="out" class="text-xs font-mono text-foreground">@TotalSpending.ToString("C")</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-1.5 h-1.5 rounded-full bg-income/80 shadow-[0_0_8px_color-mix(in_oklch,var(--income)_30%,transparent)]"></div>
+                            <span class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Money In</span>
+                        </div>
+                        <span id="in" class="text-xs font-mono text-foreground">@TotalIncome.ToString("C")</span>
+                    </div>
+                </div>
+            }
+
+        </div>
+    };
+}
+
+<!--suppress CssUnresolvedCustomProperty -->
+<style>
+    .chart-improvement-animate {
+        opacity: 0;
+        transform: translateY(12px);
+        transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+        transition-delay: var(--chart-entry-delay, 0ms);
+        will-change: opacity, transform;
+    }
+
+    .chart-improvement-animate.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .chart-improvement-animate {
+            transition: none;
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>

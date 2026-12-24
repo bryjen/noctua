@@ -1,0 +1,58 @@
+@using SmartFinances.Services.Ai
+@using ShadcnBlazor.Components.Button
+@using SmartFinances.Models
+@using SmartFinances.Models.Chat
+@inject AiChatState AiChatState
+@inject NavigationManager NavManager
+
+@page "/chats"
+@layout ChatLayout
+@implements IDisposable
+
+<PageTitle>Chats – SmartFinances</PageTitle>
+@Render
+
+@code {
+    private RenderFragment Render => __builder =>
+    {
+        <div class="w-full h-full flex items-center justify-center bg-background overflow-y-auto scrollbar-hide" style="height: calc(100vh - 48px);">
+            <div class="w-full h-full max-w-2xl px-8 py-8 flex flex-col justify-start gap-8">
+                <!-- Header -->
+                <div class="flex items-center justify-between">
+                    <h1 class="text-3xl font-semibold">Chats</h1>
+                    <Button OnClick="@NewChat" Class="gap-2">
+                        <LuPlus Size="16" />
+                        New chat
+                    </Button>
+                </div>
+
+                <!-- Search -->
+                <input
+                    type="text"
+                    placeholder="Search your chats..."
+                    @bind="_searchQuery"
+                    @bind:event="oninput"
+                    class="w-full px-4 py-2 rounded-md border border-border bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" />
+
+                <!-- Chat list -->
+                <div class="flex flex-col gap-3">
+                    @foreach (var session in FilteredSessions)
+                    {
+                        @RenderChatItem(session)
+                    }
+                </div>
+            </div>
+        </div>
+    };
+
+    private RenderFragment RenderChatItem(ChatSession session) => __builder =>
+    {
+        <div class="p-4 rounded-lg border-b border-border hover:bg-card/80 cursor-pointer transition-colors"
+             @onclick="@(() => NavigateToChat(session.Id))">
+            <div class="font-medium text-foreground">@session.Title</div>
+            <div class="text-xs text-muted-foreground mt-1">Last message @FormatTime(session.UpdatedAt)</div>
+        </div>
+    };
+}
+
+

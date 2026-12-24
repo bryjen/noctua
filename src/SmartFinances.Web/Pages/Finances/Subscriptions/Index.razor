@@ -1,0 +1,192 @@
+﻿@page "/subscriptions"
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.DataTable
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<PageTitle>Recurring Series – SmartFinances</PageTitle>
+
+@Render
+
+@code {
+    private RenderFragment Render => __builder =>
+    {
+        <main class="p-6 w-full flex flex-col justify-center bg-background">
+            <div class="flex flex-col justify-center w-full mx-auto max-w-5xl">
+                @* ── Header ── *@
+                <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-8">
+                    <div class="shrink-0">
+                        <h1 class="text-2xl font-bold text-foreground">Subscriptions</h1>
+                        <p class="text-sm text-muted-foreground mt-0.5">View recurring in and out streams.</p>
+                    </div>
+
+                    <div class="flex gap-4">
+                        <div class="flex items-center gap-1">
+                            <button type="button"
+                                    class="@GraphViewButtonClass(RecurringView.Outflow)"
+                                    @onclick="@(() => _recurringView = RecurringView.Outflow)">
+                                <LuFolderInput class="size-3.5" />
+                                <span>Outflows</span>
+                            </button>
+                            <button type="button"
+                                    class="@GraphViewButtonClass(RecurringView.Inflow)"
+                                    @onclick="@(() => _recurringView = RecurringView.Inflow)">
+                                <LuFolderOutput class="size-3.5" />
+                                <span>Inflows</span>
+                            </button>
+                            <button type="button"
+                                    class="@GraphViewButtonClass(RecurringView.Analytics)"
+                                    @onclick="@(() => _recurringView = RecurringView.Analytics)">
+                                <LuChartCandlestick class="size-3.5" />
+                                <span>Analytics</span>
+                            </button>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <Button Variant="@Variant.Outline"
+                                    Class="h-auto hover:text-primary"
+                                    OnClick="RefreshAsync"
+                                    State="@(_isLoading ? ButtonState.Loading : null)">
+                                <LuRefreshCw class="size-4" />
+                            </Button>
+                            
+                            @* DEBUG: Delete all button *@
+                            <Button Variant="@Variant.Destructive"
+                                    Class="h-auto text-xs"
+                                    OnClick="DebugDeleteAllAsync"
+                                    Title="Debug: Delete all recurring transactions">
+                                <span class="opacity-50">DEBUG: Clear</span>
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+
+                @* ── Error Banner ── *@
+                @if (!string.IsNullOrWhiteSpace(_errorMessage))
+                {
+                    <div class="mb-4 p-4 rounded-md border border-destructive/30 bg-destructive/10 text-sm text-destructive">
+                        @_errorMessage
+                    </div>
+                }
+
+                @RenderContent
+            </div>
+        </main>
+    };
+
+    private RenderFragment RenderContent => __builder =>
+    {
+        @if (_recurringView == RecurringView.Analytics)
+        {
+            <SmartFinances.Web.Pages.Finances.Subscriptions.Components.Analytics Transactions="@_transactions" />
+        }
+        else
+        {
+            @RenderTable
+        }
+    };
+
+    private RenderFragment RenderTable => __builder =>
+    {
+        <style>
+            td {
+                padding-top: 2rem;
+                padding-bottom: 2rem;
+            }
+        </style>
+        <DataTable @ref="_tableRef"
+                   T="RecurringTransaction"
+                   Items="@(GetFilteredTransactions().ToList())"
+                   ShowPagination="@false"
+                   PageSize="100"
+                   IsLoading="@_isLoading"
+                   PageSizeOptions="@(new[] { 100 })"
+                   Label="Recurring transactions"
+                   OuterTableContainerClass="border-none"
+                   OnRowClick="@(tx => HandleRowClick(tx.PlaidStreamId ?? string.Empty))">
+            <Columns>
+                <DataTableColumn T="RecurringTransaction" Title="Merchant" Field="@(t => t.MerchantName)" Sortable="false">
+                    <CellTemplate Context="tx">
+                        <div class="flex items-center gap-2">
+                            <div class="min-w-0 flex-1">
+                                <div class="@(string.IsNullOrWhiteSpace(tx.MerchantName) ? "text-muted-foreground" : "text-foreground") text-sm font-medium">
+                                    @(string.IsNullOrWhiteSpace(tx.MerchantName) ? tx.Description : tx.MerchantName)
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(tx.MerchantName))
+                                {
+                                    <div class="text-muted-foreground text-xs">@tx.Description</div>
+                                }
+                            </div>
+                            @if (tx.Starred)
+                            {
+                                <LuStar class="text-yellow-400 size-4 shrink-0" />
+                            }
+                        </div>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="RecurringTransaction" Title="Category" Field="@(t => t.Category.Primary.ToString())" Sortable="false">
+                    <CellTemplate Context="tx">
+                        <div>
+                            <div class="text-foreground text-sm font-medium">@tx.Category.Primary.ToString()</div>
+                            <div class="text-muted-foreground text-xs">@tx.Category.Detailed.ToString()</div>
+                        </div>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="RecurringTransaction" Title="Status" Field="@(t => t.Status)" Sortable="false">
+                    <CellTemplate Context="tx">
+                        @{
+                            var statusClass = tx.Status switch
+                            {
+                                RecurringStreamStatus.Tombstoned => "bg-slate-500/20 text-slate-400 border-slate-500/30",
+                                RecurringStreamStatus.EarlyDetection => "bg-blue-500/20 text-blue-400 border-blue-500/30",
+                                RecurringStreamStatus.Mature => "bg-green-500/20 text-green-400 border-green-500/30",
+                                _ => "bg-gray-500/10 text-gray-400 border-gray-500/20" // Handles Unknown or future additions
+                            };
+                            var statusText = tx.Status.ToString();
+                        }
+                        <span class="inline-flex items-center px-3 py-1 rounded text-xs font-medium border @statusClass">
+                            @statusText
+                        </span>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="RecurringTransaction" Title="Amount" Field="@(t => t.AverageAmount)" Sortable="false" Class="text-right">
+                    <CellTemplate Context="tx">
+                        <span class="font-semibold text-foreground text-sm">@(tx.AverageAmount.ToString("C"))</span>
+                    </CellTemplate>
+                </DataTableColumn>
+                <DataTableColumn T="RecurringTransaction" Title="Frequency" Field="@(t => t.Frequency)" Sortable="false">
+                    <CellTemplate Context="tx">
+                        <div class="text-foreground text-xs font-medium">@tx.Frequency</div>
+                        <div class="text-muted-foreground text-xs">Next on @(tx.PredictedNextDate?.ToString("MMM d") ?? "—")</div>
+                    </CellTemplate>
+                </DataTableColumn>
+            </Columns>
+        </DataTable>
+    };
+
+
+
+    private string _searchQuery = string.Empty;
+    private DataTable<RecurringTransaction>? _tableRef;
+
+    private async Task HandleRowClick(string streamId)
+    {
+        NavigationManager.NavigateTo($"/recurring-transaction-view/{streamId}");
+    }
+
+    private string GetInitials(string description)
+    {
+        var words = description.Split(' ');
+        if (words.Length >= 2)
+            return (words[0][0].ToString() + words[1][0].ToString()).ToUpper();
+        return description.Substring(0, Math.Min(2, description.Length)).ToUpper();
+    }
+
+    private string GetNextSettlement()
+    {
+        var next = _transactions
+            .Where(t => t.IsActive && t.PredictedNextDate.HasValue)
+            .MinBy(t => t.PredictedNextDate)?
+            .PredictedNextDate;
+        return next?.ToString("MMM dd") ?? "—";
+    }
+}

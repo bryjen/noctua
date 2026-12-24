@@ -50,4 +50,23 @@ namespace SmartFinances.Web.Configuration.Options;
         public string TenantId { get; set; } = "common";
         public string ClientSecret { get; set; } = string.Empty;
     }
+    /// Email sending settings (Resend).
+    public class EmailSettings
+    {
+        public const string SectionName = "Email:Resend";
+        public string ApiKey { get; set; } = string.Empty;
+        public string Domain { get; set; } = string.Empty; // e.g. "noctua.app"
+    }
+
+    /// Local registration and sign-in policy.
+    public sealed class LocalAuthOptions
+    {
+        public const string SectionName = "Auth:Local";
+
+        /// <summary>
+        /// When true, local sign-in requires EmailConfirmed and registration sends a confirmation email.
+        /// </summary>
+        public bool RequireEmailConfirmationForSignIn { get; set; }
+    }
 #endregion
+

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Build Optimization -->
+    <BuildInParallel>true</BuildInParallel>
+    <EnableTieredCompilation>true</EnableTieredCompilation>
+    <TieredCompilationQuickJit>true</TieredCompilationQuickJit>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <DebugType>embedded</DebugType>
+    <TrimMode>partial</TrimMode>
+    <!-- Suppress Razor generated code nullable warnings -->
+    <NoWarn>$(NoWarn);CS8669</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="EasyAppDev.Blazor.Icons.Lucide" Version="2.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SmartFinances\SmartFinances.csproj" />
+    <ProjectReference Include="..\ShadcnBlazor\src\ShadcnBlazor\ShadcnBlazor.csproj" />
+  </ItemGroup>
+</Project>

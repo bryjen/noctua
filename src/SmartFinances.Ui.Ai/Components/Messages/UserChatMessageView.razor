@@ -1,0 +1,13 @@
+@namespace SmartFinances.Ui.Ai.Messages
+@using SmartFinances.Services.Ai
+
+<div class="w-full flex justify-end text-sm pt-8">
+    <div class="w-fit p-2 bg-primary/50 border border-primary/20 rounded-lg">
+        @Message.Content
+    </div>
+</div>
+
+@code {
+    [Parameter] public required UserChatMessage Message { get; set; }
+}
+

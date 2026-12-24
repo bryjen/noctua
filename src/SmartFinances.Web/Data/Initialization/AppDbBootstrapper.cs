@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartFinances.Data;
 
 namespace SmartFinances.Web.Data.Initialization;
 
@@ -94,7 +95,7 @@ public static class AppDbBootstrapper
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN ConfidenceLevel TEXT NULL;"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN LogoUrl TEXT NULL;"); } catch { /* already exists */ }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN Website TEXT NULL;"); } catch { /* already exists */ }
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN NameClean TEXT NULL;"); } catch { /* already exists */ }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN MerchantNameClean TEXT NULL;"); } catch { /* already exists */ }
 
         db.Database.ExecuteSqlRaw("""
             CREATE TABLE IF NOT EXISTS TransactionEnrichment (
@@ -113,5 +114,58 @@ public static class AppDbBootstrapper
                 UserOverride INTEGER NOT NULL DEFAULT 0
             );
             """);
+    }
+
+    public static void EnsureRecurringSchema(AppDbContext db)
+    {
+        db.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS PlaidRecurringSnapshots (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                UserId TEXT NOT NULL,
+                PlaidItemFk INTEGER NOT NULL REFERENCES PlaidItems(Id),
+                Environment TEXT NOT NULL,
+                FetchedAt TEXT NOT NULL,
+                UpdatedDatetime TEXT NULL,
+                RequestId TEXT NULL,
+                RawResponseJson TEXT NULL,
+                ErrorMessage TEXT NULL
+            );
+            """);
+
+        db.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS PlaidRecurringStreams (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                SnapshotFk INTEGER NOT NULL REFERENCES PlaidRecurringSnapshots(Id),
+                PlaidItemFk INTEGER NOT NULL REFERENCES PlaidItems(Id),
+                Direction TEXT NOT NULL,
+                StreamId TEXT NOT NULL,
+                AccountId TEXT NULL,
+                Description TEXT NULL,
+                MerchantName TEXT NULL,
+                Category TEXT NULL,
+                CategoryId TEXT NULL,
+                FirstDate TEXT NOT NULL,
+                LastDate TEXT NOT NULL,
+                PredictedNextDate TEXT NULL,
+                Frequency TEXT NULL,
+                TransactionIdsJson TEXT NULL,
+                AverageAmount REAL NULL,
+                AverageIsoCurrencyCode TEXT NULL,
+                AverageUnofficialCurrencyCode TEXT NULL,
+                LastAmount REAL NULL,
+                LastIsoCurrencyCode TEXT NULL,
+                LastUnofficialCurrencyCode TEXT NULL,
+                IsActive INTEGER NOT NULL DEFAULT 0,
+                Status TEXT NULL,
+                PfcPrimary TEXT NULL,
+                PfcDetailed TEXT NULL,
+                PfcConfidenceLevel TEXT NULL
+            );
+            """);
+
+        db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_PlaidRecurringSnapshots_UserId ON PlaidRecurringSnapshots(UserId);");
+        db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_PlaidRecurringSnapshots_PlaidItemFk ON PlaidRecurringSnapshots(PlaidItemFk);");
+        db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_PlaidRecurringStreams_SnapshotFk ON PlaidRecurringStreams(SnapshotFk);");
+        db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_PlaidRecurringStreams_PlaidItemFk_StreamId_Direction ON PlaidRecurringStreams(PlaidItemFk, StreamId, Direction);");
     }
 }

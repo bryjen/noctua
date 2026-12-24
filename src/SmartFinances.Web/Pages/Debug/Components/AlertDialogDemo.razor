@@ -1,0 +1,163 @@
+@page "/debug/alert-dialog"
+@using SmartFinances.Web.Components.Temp.AlertDialog
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Shared.Models.Enums
+
+<PageTitle>AlertDialog Demo</PageTitle>
+
+<div class="px-6 py-6 container mx-auto py-8 px-4">
+    <h1 class="text-3xl font-bold mb-2">AlertDialog Component</h1>
+    <p class="text-muted-foreground mb-8">A modal dialog that interrupts the user with important content and expects a response.</p>
+
+    <!-- Basic -->
+    <section class="mb-12">
+        <h2 class="text-2xl font-semibold mb-4">Basic</h2>
+        <p class="text-sm text-muted-foreground mb-4">A basic alert dialog with title, description, and cancel/continue buttons.</p>
+        <div class="flex justify-center p-8 border border-border rounded-lg bg-card">
+            <AlertDialog @ref="_basicDialog">
+                <AlertDialogTrigger>
+                    <Button Variant="@Variant.Outline">Show Dialog</Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will permanently delete your account from our servers.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction>Continue</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    </section>
+
+    <!-- Small Size -->
+    <section class="mb-12">
+        <h2 class="text-2xl font-semibold mb-4">Small</h2>
+        <p class="text-sm text-muted-foreground mb-4">Use the <code class="bg-muted px-2 py-1 rounded">Size="AlertDialogSize.Small"</code> prop to make the alert dialog smaller.</p>
+        <div class="flex justify-center p-8 border border-border rounded-lg bg-card">
+            <AlertDialog @ref="_smallDialog">
+                <AlertDialogTrigger>
+                    <Button Variant="@Variant.Outline">Show Small Dialog</Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent Size="AlertDialogSize.Small">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Confirm</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to continue with this action?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction>Continue</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    </section>
+
+    <!-- With Media -->
+    <section class="mb-12">
+        <h2 class="text-2xl font-semibold mb-4">Media</h2>
+        <p class="text-sm text-muted-foreground mb-4">Use the <code class="bg-muted px-2 py-1 rounded">AlertDialogMedia</code> component to add an icon or image.</p>
+        <div class="flex justify-center p-8 border border-border rounded-lg bg-card">
+            <AlertDialog @ref="_mediaDialog">
+                <AlertDialogTrigger>
+                    <Button Variant="@Variant.Outline">Show Dialog with Icon</Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogMedia>
+                            <svg class="w-8 h-8" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z" />
+                                <path d="M12 6v6l4 2" />
+                            </svg>
+                        </AlertDialogMedia>
+                        <AlertDialogTitle>Schedule Maintenance</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will schedule a maintenance window for your account.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction>Schedule</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    </section>
+
+    <!-- Small with Media -->
+    <section class="mb-12">
+        <h2 class="text-2xl font-semibold mb-4">Small with Media</h2>
+        <p class="text-sm text-muted-foreground mb-4">Combine <code class="bg-muted px-2 py-1 rounded">Size="AlertDialogSize.Small"</code> with <code class="bg-muted px-2 py-1 rounded">AlertDialogMedia</code>.</p>
+        <div class="flex justify-center p-8 border border-border rounded-lg bg-card">
+            <AlertDialog @ref="_smallMediaDialog">
+                <AlertDialogTrigger>
+                    <Button Variant="@Variant.Outline">Show Small Dialog with Icon</Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent Size="AlertDialogSize.Small">
+                    <AlertDialogHeader>
+                        <AlertDialogMedia>
+                            <svg class="w-8 h-8" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10" />
+                                <path d="M12 6v6l4 2" />
+                            </svg>
+                        </AlertDialogMedia>
+                        <AlertDialogTitle>Sync Data</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Sync your data now?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Later</AlertDialogCancel>
+                        <AlertDialogAction>Sync</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    </section>
+
+    <!-- Destructive -->
+    <section class="mb-12">
+        <h2 class="text-2xl font-semibold mb-4">Destructive</h2>
+        <p class="text-sm text-muted-foreground mb-4">Use <code class="bg-muted px-2 py-1 rounded">ButtonVariant="Variant.Destructive"</code> for dangerous actions.</p>
+        <div class="flex justify-center p-8 border border-border rounded-lg bg-card">
+            <AlertDialog @ref="_destructiveDialog">
+                <AlertDialogTrigger>
+                    <Button Variant="@Variant.Destructive">Delete Account</Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogMedia>
+                            <svg class="w-8 h-8 text-red-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10" />
+                                <path d="M8 12h8M12 8v8" />
+                            </svg>
+                        </AlertDialogMedia>
+                        <AlertDialogTitle>Delete Account</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will permanently delete your account and remove all your data from our servers.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction ButtonVariant="@Variant.Destructive">Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    </section>
+
+</div>
+
+@code {
+    private AlertDialog? _basicDialog;
+    private AlertDialog? _smallDialog;
+    private AlertDialog? _mediaDialog;
+    private AlertDialog? _smallMediaDialog;
+    private AlertDialog? _destructiveDialog;
+}

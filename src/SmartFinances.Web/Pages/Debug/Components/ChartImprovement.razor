@@ -1,0 +1,192 @@
+@page "/debug/chart-improvement"
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using ShadcnBlazor.Components.ToggleButton
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Checkbox
+@using SmartFinances.Web.Components.Charts.CreditDebitChart
+
+<!--suppress CssUnresolvedCustomProperty -->
+<div class="px-6 py-6 p-5">
+    <div class="flex h-[400px] p-5">
+
+        <div id="graph-side-panel" class="w-fit flex flex-col justify-between chart-improvement-animate" style="--chart-entry-delay: 0ms;">
+
+            <div id="graph-side-panel-top" class="flex flex-col gap-6">
+                <div id="presets" class="w-95 flex gap-4 items-stretch justify-between">
+                    <div class="h-full inline-flex p-0.5 bg-muted border-0 overflow-hidden">
+                        @foreach (var preset in new[] { "1M", "3M", "6M", "YTD" })
+                        {
+                            <ToggleButton IsToggled="@(ActivePreset == preset)"
+                                          IsToggledChanged="@(_ => ApplyPreset(preset))"
+                                          VariantUntoggled="Variant.Ghost"
+                                          VariantToggled="Variant.Default"
+                                          Size="Size.Sm"
+                                          Class="h-auto text-xs px-2">
+                                @preset
+                            </ToggleButton>
+                        }
+                    </div>
+
+                    <DateRangePicker @bind-RangeStart="RangeStart"
+                                     @bind-RangeEnd="RangeEnd"
+                                     Clearable="false"
+                                     Size="DatePickerSize.Sm"
+                                     MaxDate="@DateOnly.FromDateTime(DateTime.Today)"
+                                     Class="w-full h-auto"/>
+                </div>
+
+                <div id="data">
+                    <div id="label" class="text-sm font-bold text-foreground mb-2">Net change — February</div>
+                    <div id="net-color" class="text-muted-foreground font-mono">
+                        <span id="value" class="text-3xl font-bold">$0</span>
+                        <span id="cents" class="text-2xl font-semibold align-super">.00</span>
+                    </div>
+                    <div class="text-sm text-muted-foreground font-light mb-4">vs. $2,918.44 last month</div>
+
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center text-[15px]">
+                            <div class="w-0.5 h-4 mr-2 bg-expense"></div>
+                            <span class="flex-1 text-muted-foreground">Outflow</span>
+                            <span id="out" class="text-expense font-mono">$0</span>
+                        </div>
+                        <div class="flex items-center text-[15px]">
+                            <div class="w-0.5 h-4 mr-2 bg-income"></div>
+                            <span class="flex-1 text-muted-foreground">Inflow</span>
+                            <span id="in" class="text-income font-mono">$0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="graph-side-panel-bottom" class="flex items-center justify-between gap-4">
+                <div class="flex flex-col w-fit gap-2">
+                    <Button Variant="Variant.Outline" Class="w-fit hover:text-primary">
+                        <LuRefreshCw class="size-4 mr-1.5"/>
+                        Refresh
+                    </Button>
+                    <span class="text-[0.67rem] text-muted-foreground">
+                        Last synced: @(DateTime.Now.ToLocalTime().ToString("MMM d, yyyy 'at' h:mm tt"))
+                    </span>
+                </div>
+
+                <div class="flex flex-col w-fit items-end">
+                    <div class="flex items-center gap-3">
+                        <div class="text-end">
+                            <p class="text-sm font-semibold text-foreground leading-tight">Scotiabank</p>
+                            <p class="text-xs text-muted-foreground">Investment</p>
+                        </div>
+                        <div class="size-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                            <LuLandmark class="size-5 text-primary" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex w-full">
+            <CreditDebitChart Labels="_labels"
+                              Debit="@(_showDebit ? _debitData : null)"
+                              Credit="@(_showCredit ? _creditData : null)"
+                              Class="chart-improvement-animate"
+                              Style="width: 100%; --chart-entry-delay: 150ms;" />
+        </div>
+    </div>
+</div>
+
+<div class="flex flex-col gap-1.5 mt-1">
+    <Checkbox Checked="_showDebit" CheckedChanged="@((bool v) => { _showDebit = v; })">
+        <span class="text-xs text-muted-foreground ml-2">Outflow</span>
+    </Checkbox>
+    <Checkbox Checked="_showCredit" CheckedChanged="@((bool v) => { _showCredit = v; })">
+        <span class="text-xs text-muted-foreground ml-2">Inflow</span>
+    </Checkbox>
+</div>
+
+@* ReSharper disable Html.PathError *@
+<style>
+    .chart-improvement-animate {
+        opacity: 0;
+        transform: translateY(12px);
+        transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+        transition-delay: var(--chart-entry-delay, 0ms);
+        will-change: opacity, transform;
+    }
+
+    .chart-improvement-animate.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .chart-improvement-animate {
+            transition: none;
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+@* ReSharper restore Html.PathError *@
+
+@code {
+    private bool _showDebit  = true;
+    private bool _showCredit = true;
+
+    private static readonly string[] _labels =
+    [
+        "Feb 1",  "Feb 2",  "Feb 3",  "Feb 4",  "Feb 5",  "Feb 6",  "Feb 7",
+        "Feb 8",  "Feb 9",  "Feb 10", "Feb 11", "Feb 12", "Feb 13", "Feb 14",
+        "Feb 15", "Feb 16", "Feb 17", "Feb 18", "Feb 19", "Feb 20", "Feb 21",
+        "Feb 22", "Feb 23", "Feb 24", "Feb 25", "Feb 26", "Feb 27", "Feb 28",
+    ];
+
+    private static readonly double[] _debitData =
+    [
+        1285, 1285, 1363, 1382, 1409, 1417, 1469,
+        1505, 1519, 1605, 1627, 1669, 1687, 1735,
+        1829, 1829, 1853, 1915, 1923, 1974, 1996,
+        2075, 2075, 2097, 2179, 2203, 2271, 2363,
+    ];
+
+    private static readonly double[] _creditData =
+    [
+           0,    0,    0,    0,    0,    0,    0,
+           0,    0,    0,    0,    0,    0, 2800,
+        2800, 2800, 2800, 2800, 2800, 2800, 2800,
+        2800, 2800, 2800, 2800, 2800, 2800, 5600,
+    ];
+
+    // ── Preset / date range ───────────────────────────────────────────────────
+
+    protected string? ActivePreset { get; private set; } = "1M";
+
+    protected void ApplyPreset(string preset)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        _rangeStart = preset switch
+        {
+            "1W"  => today.AddDays(-7),
+            "1M"  => today.AddMonths(-1),
+            "3M"  => today.AddMonths(-3),
+            "6M"  => today.AddMonths(-6),
+            "YTD" => new DateOnly(today.Year, 1, 1),
+            _     => today.AddMonths(-1),
+        };
+        _rangeEnd = today;
+        ActivePreset = preset;
+    }
+
+    private DateOnly _rangeStart = DateOnly.FromDateTime(DateTime.Today.AddMonths(-1));
+    private DateOnly _rangeEnd   = DateOnly.FromDateTime(DateTime.Today);
+
+    protected DateOnly? RangeStart
+    {
+        get => _rangeStart;
+        set { _rangeStart = value ?? DateOnly.FromDateTime(DateTime.Today.AddMonths(-1)); ActivePreset = null; }
+    }
+
+    protected DateOnly? RangeEnd
+    {
+        get => _rangeEnd;
+        set { _rangeEnd = value ?? DateOnly.FromDateTime(DateTime.Today); ActivePreset = null; }
+    }
+}

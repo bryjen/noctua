@@ -1,0 +1,35 @@
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Dialog
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using SmartFinances.Web.Components.Temp.AlertDialog
+
+@code {
+    /// <summary>Cancel button content.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Button variant. Default: "Outline".</summary>
+    [Parameter]
+    public Variant ButtonVariant { get; set; } = Variant.Outline;
+
+    [CascadingParameter]
+    private DialogContext? Context { get; set; }
+
+    [CascadingParameter]
+    private AlertDialogContent? Content { get; set; }
+
+    private Size GetButtonSize()
+    {
+        // Small buttons for small dialogs
+        return Content?.Size == AlertDialogSize.Small ? Size.Sm : Size.Md;
+    }
+
+    private async Task OnClick()
+    {
+        await Context?.CloseAsync()!;
+    }
+}
+
+<Button Variant="@ButtonVariant" Size="@GetButtonSize()" @onclick="OnClick">
+    @ChildContent
+</Button>

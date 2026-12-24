@@ -1,10 +1,14 @@
-@using ShadcnBlazor.Components.Sheet
+@using ShadcnBlazor.Components.Drawer
 @using ShadcnBlazor.Components.Button
 @using ShadcnBlazor.Components.Shared.Models.Enums
-@using SmartFinances.Web.Services
+@using SmartFinances.Services
 @implements IDisposable
 
-<div class="w-full h-[100vh] flex flex-col">
+<DrawerRoot @ref="_drawer" Direction="@DrawerDirection.Left">
+    <DrawerPortal>
+        <DrawerOverlay />
+        <DrawerContent Class="h-full max-h-[100%] w-[35vw] overflow-y-hidden">
+            <div class="w-full h-[100vh] flex flex-col">
     @* Header *@
     <div class="flex items-center justify-between px-6 py-4 border-b border-border">
         <div class="flex flex-col gap-1">
@@ -48,6 +52,102 @@
             </div>
         </div>
 
+        @* Rollover (Sinking Funds) *@
+        <div class="space-y-2">
+            <label class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rollover</label>
+            <div class="flex items-center justify-between gap-3 rounded-md border border-input bg-background px-3 py-2">
+                <div class="space-y-1">
+                    <p class="text-sm font-medium text-foreground">Carry remaining balance to next month</p>
+                    <p class="text-xs text-muted-foreground">Example badge: <span class="inline-flex items-center rounded-sm bg-muted px-1.5 py-0.5 text-[0.65rem] font-semibold tracking-wider text-muted-foreground">+$45.00</span></p>
+                </div>
+                <input type="checkbox"
+                       class="h-4 w-4 accent-primary"
+                       @bind="EnableRollover" />
+            </div>
+        </div>
+
+        @* Smart Limits *@
+        <div class="space-y-3">
+            <label class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Smart Limits</label>
+            <div class="grid gap-3">
+                <div class="rounded-md border border-input bg-background px-3 py-2">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Limit Style</p>
+                    <div class="mt-2 flex items-center gap-4 text-sm text-foreground">
+                        <label class="inline-flex items-center gap-2">
+                            <input type="radio" name="limitStyle" class="h-3.5 w-3.5 accent-primary" checked="@IsHardLimit" @onchange="@(() => IsHardLimit = true)" />
+                            Hard (block overages)
+                        </label>
+                        <label class="inline-flex items-center gap-2">
+                            <input type="radio" name="limitStyle" class="h-3.5 w-3.5 accent-primary" checked="@(!IsHardLimit)" @onchange="@(() => IsHardLimit = false)" />
+                            Soft (warn only)
+                        </label>
+                    </div>
+                </div>
+
+                <div class="rounded-md border border-input bg-background px-3 py-2">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Warning Threshold</p>
+                    <div class="mt-2 flex items-center gap-2">
+                        <input type="number"
+                               min="0"
+                               max="100"
+                               step="1"
+                               placeholder="80"
+                               class="w-24 rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                               @bind="WarningPercent"
+                               @bind:event="oninput" />
+                        <span class="text-xs text-muted-foreground">% of budget</span>
+                    </div>
+                    <p class="mt-2 text-[0.65rem] uppercase tracking-wider text-orange-400/80 font-bold">Spending faster than usual</p>
+                </div>
+
+                <div class="rounded-md border border-input bg-background px-3 py-2">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-medium text-foreground">High Velocity Alert</p>
+                            <p class="text-xs text-muted-foreground">Example: day 10 at 60% spent</p>
+                        </div>
+                        <input type="checkbox"
+                               class="h-4 w-4 accent-primary"
+                               @bind="EnableVelocityAlert" />
+                    </div>
+                    <div class="mt-3 flex items-center gap-3">
+                        <input type="number"
+                               min="1"
+                               max="31"
+                               step="1"
+                               placeholder="10"
+                               class="w-20 rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                               @bind="VelocityDay"
+                               @bind:event="oninput" />
+                        <span class="text-xs text-muted-foreground">day</span>
+                        <input type="number"
+                               min="0"
+                               max="100"
+                               step="1"
+                               placeholder="60"
+                               class="w-20 rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                               @bind="VelocityPercent"
+                               @bind:event="oninput" />
+                        <span class="text-xs text-muted-foreground">% spent</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* Ignore From Total *@
+        <div class="space-y-2">
+            <label class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Ignore From Total</label>
+            <div class="flex items-center justify-between gap-3 rounded-md border border-input bg-background px-3 py-2">
+                <div>
+                    <p class="text-sm font-medium text-foreground">Exclude from total spend charts</p>
+                    <p class="text-xs text-muted-foreground">Use for fixed costs like rent</p>
+                </div>
+                <input type="checkbox"
+                       class="h-4 w-4 accent-primary"
+                       @bind="ExcludeFromTotal" />
+            </div>
+        </div>
+
         @if (!string.IsNullOrWhiteSpace(ErrorMessage))
         {
             <p class="text-sm text-red-400">@ErrorMessage</p>
@@ -61,11 +161,13 @@
             Add Budget
         </Button>
     </div>
-</div>
+            </div>
+        </DrawerContent>
+    </DrawerPortal>
+</DrawerRoot>
 
 @code {
-    [CascadingParameter]
-    public required ISheetInstance SheetInstance { get; set; }
+    private DrawerRoot _drawer = null!;
 
     [Parameter]
     public List<string> Categories { get; set; } = [];
@@ -80,12 +182,22 @@
     private decimal LimitAmount { get; set; }
     private bool IsSaving { get; set; }
     private string? ErrorMessage { get; set; }
+    private bool EnableRollover { get; set; }
+    private bool IsHardLimit { get; set; } = true;
+    private decimal? WarningPercent { get; set; }
+    private bool EnableVelocityAlert { get; set; }
+    private int? VelocityDay { get; set; }
+    private decimal? VelocityPercent { get; set; }
+    private bool ExcludeFromTotal { get; set; }
 
-    private Task Cancel()
+    public Task OpenAsync(List<string> categories, Func<string, decimal, Task> onConfirm)
     {
-        SheetInstance.Cancel();
-        return Task.CompletedTask;
+        Categories = categories;
+        OnConfirm = onConfirm;
+        return _drawer.OpenAsync();
     }
+
+    private Task Cancel() => _drawer.CloseAsync();
 
     private async Task ConfirmAsync()
     {
@@ -109,7 +221,7 @@
             if (OnConfirm is not null)
                 await OnConfirm(SelectedCategory, LimitAmount);
 
-            SheetInstance.Close();
+            await _drawer.CloseAsync();
         }
         catch (Exception ex)
         {

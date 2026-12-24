@@ -1,0 +1,43 @@
+@namespace SmartFinances.Ui.Ai.Messages.Tools
+@using SmartFinances.Services.Ai
+
+@if (!Component.IsCompleted)
+{
+    <div class="flex items-center gap-2 p-2 text-xs text-muted-foreground select-none">
+        <div class="flex items-center gap-1.5">
+            <span>Searching the web for: <strong class="query-glow">@Query</strong></span>
+        </div>
+    </div>
+
+    <style>
+        .query-glow {
+            display: inline-block;
+            color: transparent;
+            background: linear-gradient(
+                to right,
+                rgb(140, 140, 140) 0%,
+                rgb(140, 140, 140) 40%,
+                rgb(255, 255, 255) 50%,
+                rgb(140, 140, 140) 60%,
+                rgb(140, 140, 140) 100%
+            );
+            background-size: 300% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            animation: sweep 2.5s linear infinite;
+        }
+
+        @@keyframes sweep {
+            0%   { background-position: 100% 0; }
+            100% { background-position: 0% 0; }
+        }
+    </style>
+}
+
+@code {
+    [Parameter]
+    public required ToolCallMessageComponent Component { get; set; }
+
+    private string Query => Component.Args.TryGetValue("query", out var q) ? q?.ToString() ?? "" : "";
+}
+

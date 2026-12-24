@@ -1,0 +1,241 @@
+@using ShadcnBlazor.Components.DataTable
+@using ShadcnBlazor.Components.Button
+@using ShadcnBlazor.Components.Shared.Models.Enums
+@using SmartFinances.Models
+
+<style>
+th {
+    background-color: var(--background);
+}
+</style>
+<DataTable @ref="_tableRef"
+           T="Transaction"
+           MultiSelection
+           DataProvider="FetchTransactionsAsync"
+           PageSize="100"
+           PageSizeOptions="@(new[] { 100, 200 })"
+           Label="Transactions table"
+           Hover="true"
+           IsLoading="@IsLoading"
+           OnRowClick="@((Transaction t) => OnRowClick.InvokeAsync(t))">
+
+    <Columns>
+        @if (ColVisible("date"))
+        {
+            <DataTableColumn T="Transaction" Title="Date"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.Date)" SortKey="Date" Sortable="true">
+                <CellTemplate Context="t">
+                    <span class="text-xs text-muted-foreground whitespace-nowrap">
+                        @t.Date.ToString("ddd, MMM. d, yyyy")
+                    </span>
+                </CellTemplate>
+            </DataTableColumn>
+        }
+        @if (ColVisible("description"))
+        {
+            <DataTableColumn T="Transaction" Title="Description"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.Description)" SortKey="Description" Sortable="true">
+                <CellTemplate Context="t">
+                    <span class="text-xs font-medium text-foreground">@t.Description</span>
+                </CellTemplate>
+            </DataTableColumn>
+        }
+        @if (ColVisible("account"))
+        {
+            <DataTableColumn T="Transaction" Title="Account"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.PlaidAccountId)" SortKey="Account" Sortable="true">
+                <CellTemplate Context="t">
+                    <span class="text-xs text-muted-foreground whitespace-nowrap">@ResolveAccountName(t)</span>
+                </CellTemplate>
+            </DataTableColumn>
+        }
+        @if (ColVisible("type"))
+        {
+            <DataTableColumn T="Transaction" Title="Flow"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.Amount)" Sortable="true">
+                <CellTemplate Context="t">
+                    @{
+                        var isInflow = t.Amount < 0;
+                    }
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium @(isInflow ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400")">
+                        @(isInflow ? "INFLOW" : "OUTFLOW")
+                    </span>
+                </CellTemplate>
+            </DataTableColumn>
+        }
+        @if (ColVisible("amount"))
+        {
+            <DataTableColumn T="Transaction" Title="Amount"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.Amount)" SortKey="Amount" Sortable="true">
+                <CellTemplate Context="t">
+                    @{
+                        var isInflow = t.Amount < 0;
+                        var amount = Math.Abs(t.Amount);
+                    }
+                    <span class="text-sm font-semibold tabular-nums font-mono @(isInflow ? "text-income" : "text-expense")">
+                        @(isInflow ? "+" : "-")$@amount.ToString("N2")
+                    </span>
+                </CellTemplate>
+            </DataTableColumn>
+        }
+        @if (ColVisible("confidence"))
+        {
+            <DataTableColumn T="Transaction" Title="Confidence"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.PlaidCategory.Confidence)" SortKey="Confidence" Sortable="true">
+                <CellTemplate Context="t">
+                    @{
+                        var confidenceText = t.PlaidCategory.Confidence.ToString() ?? "Unknown";
+                        var confidenceStyle = confidenceText switch
+                        {
+                            "Low" => "bg-red-500/10 text-red-400",
+                            "Medium" => "bg-amber-500/10 text-amber-400",
+                            "High" => "bg-emerald-500/10 text-emerald-400",
+                            "VeryHigh" => "bg-green-500/10 text-green-400",
+                            "ManuallySet" => "bg-blue-500/10 text-blue-400",
+                            _ => "bg-zinc-500/10 text-zinc-400"
+                        };
+                    }
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium @confidenceStyle">
+                        @confidenceText
+                    </span>
+                </CellTemplate>
+            </DataTableColumn>
+        }
+
+        @if (ColVisible("merchant"))
+        {
+            <DataTableColumn T="Transaction" Title="Merchant"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.Merchant != null ? t.Merchant.Name : null)">
+                <CellTemplate Context="t">
+                    <span class="text-sm text-foreground">@(t.Merchant?.Name ?? "—")</span>
+                </CellTemplate>
+            </DataTableColumn>
+        }
+        @if (ColVisible("category"))
+        {
+            <DataTableColumn T="Transaction" Title="Category"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.Category)">
+                <CellTemplate Context="t">
+                    <span class="text-sm text-foreground">@(t.Category ?? "—")</span>
+                </CellTemplate>
+            </DataTableColumn>
+        }
+        @if (ColVisible("subcategory"))
+        {
+            <DataTableColumn T="Transaction" Title="Subcategory"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.DetailedCategory ?? t.RawDetailedCategory)" SortKey="Subcategory" Sortable="true">
+                <CellTemplate Context="t">
+                    <span class="text-sm text-foreground">@FormatSubcategoryDisplay(t)</span>
+                </CellTemplate>
+            </DataTableColumn>
+        }
+        @if (ColVisible("payment_channel"))
+        {
+            <DataTableColumn T="Transaction" Title="Chanel"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.PaymentChannel)">
+                <CellTemplate Context="t">
+                    @{
+                        var channel = t.PaymentChannel;
+                        var channelDisplay = string.IsNullOrEmpty(channel)
+                            ? "—"
+                            : char.ToUpper(channel[0]) + channel[1..];
+                    }
+                    <span class="text-sm text-foreground">@channelDisplay</span>
+                </CellTemplate>
+            </DataTableColumn>
+        }
+        @if (ColVisible("pending"))
+        {
+            <DataTableColumn T="Transaction" Title="Pending"
+                             Class="bg-background border-b border-border"
+                             Field="@(t => t.Pending)">
+                <CellTemplate Context="t">
+                    @if (t.Pending)
+                    {
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-500/10 text-yellow-400">
+                            PENDING
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-zinc-500/10 text-zinc-400">
+                            SETTLED
+                        </span>
+                    }
+                </CellTemplate>
+            </DataTableColumn>
+        }
+    </Columns>
+
+    <PaginationContent Context="p">
+        <div class="flex items-center justify-between gap-4 text-sm px-6">
+            <div class="flex items-center gap-1">
+                <Button Variant="Variant.Outline"
+                        Size="@Size.Sm"
+                        State="@(p.IsFirstPage ? ButtonState.Disabled : null)"
+                        aria-label="Go to first page"
+                        Class="hover:text-primary"
+                        OnClick="@(_ => p.FirstPageAsync())">
+                    <LuChevronsLeft Size="16" aria-hidden="true"/>
+                </Button>
+                <Button Variant="Variant.Outline"
+                        Size="@Size.Sm"
+                        State="@(p.IsFirstPage ? ButtonState.Disabled : null)"
+                        aria-label="Go to previous page"
+                        Class="hover:text-primary"
+                        OnClick="@(_ => p.PrevPageAsync())">
+                    <LuChevronLeft Size="16" aria-hidden="true"/>
+                </Button>
+                <Button Variant="Variant.Outline"
+                        Size="@Size.Sm"
+                        State="@(p.IsLastPage ? ButtonState.Disabled : null)"
+                        aria-label="Go to next page"
+                        Class="hover:text-primary"
+                        OnClick="@(_ => p.NextPageAsync())">
+                    <LuChevronRight Size="16" aria-hidden="true"/>
+                </Button>
+                <Button Variant="Variant.Outline"
+                        Size="@Size.Sm"
+                        State="@(p.IsLastPage ? ButtonState.Disabled : null)"
+                        aria-label="Go to last page"
+                        Class="hover:text-primary"
+                        OnClick="@(_ => p.LastPageAsync())">
+                    <LuChevronsRight Size="16" aria-hidden="true"/>
+                </Button>
+            </div>
+
+            <div class="flex items-center gap-2">
+                @{
+                    var startItem = p.TotalItems > 0 ? (p.CurrentPage * p.PageSize) + 1 : 0;
+                    var endItem = Math.Min((p.CurrentPage + 1) * p.PageSize, p.TotalItems);
+                }
+                <span class="text-muted-foreground">
+                    Showing <span class="text-foreground font-medium">@startItem–@endItem</span> of <span class="text-foreground font-medium">@p.TotalItems.ToString("N0")</span>
+                </span>
+
+                <span class="text-muted-foreground/50">·</span>
+
+                <div class="flex items-center gap-1.5">
+                    <span class="text-muted-foreground">Page</span>
+                    <span class="text-primary bg-primary/20 px-2">@(p.CurrentPage + 1)</span>
+                    <span class="text-muted-foreground">of @p.TotalPages</span>
+                </div>
+            </div>
+
+        </div>
+    </PaginationContent>
+</DataTable>
+
+@code {
+
+}

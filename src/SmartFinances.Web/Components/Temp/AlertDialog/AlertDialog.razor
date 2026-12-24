@@ -1,0 +1,34 @@
+@implements IAsyncDisposable
+@using ShadcnBlazor.Components.Dialog
+
+<DialogRoot @ref="_dialogRoot" CloseOnBackdropClick="@CloseOnBackdropClick" CloseOnEscapeKey="@CloseOnEscapeKey">
+    @ChildContent
+</DialogRoot>
+
+@code {
+    /// <summary>Dialog content and triggers.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Whether clicking the backdrop closes the dialog. Default: true.</summary>
+    [Parameter]
+    public bool CloseOnBackdropClick { get; set; } = true;
+
+    /// <summary>Whether pressing Escape closes the dialog. Default: true.</summary>
+    [Parameter]
+    public bool CloseOnEscapeKey { get; set; } = true;
+
+    private DialogRoot? _dialogRoot;
+
+    /// <summary>Opens the alert dialog. Call via @ref="alertDialog".</summary>
+    public void OpenDialog() => _dialogRoot?.OpenDialog();
+
+    /// <summary>Closes the alert dialog with animation. Call via @ref="alertDialog".</summary>
+    public async Task CloseAsync() => await (_dialogRoot?.CloseAsync() ?? Task.CompletedTask);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dialogRoot != null)
+            await _dialogRoot.DisposeAsync();
+    }
+}

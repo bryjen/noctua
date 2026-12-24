@@ -7,6 +7,8 @@ on:
     paths:
       - 'src/SmartFinances.Landing/**'
   workflow_dispatch:
+  repository_dispatch:
+    types: [deploy_landing_page]
 
 permissions:
   contents: read

@@ -7,9 +7,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using Serilog.Sinks.Grafana.Loki;
-using SmartFinances.Web.Services.User;
-using SmartFinances.Web.Services.User.Auth;
-using SmartFinances.Web.Services.User.Jwt;
+using SmartFinances.Services.User;
+using SmartFinances.Services.User.Auth;
+using SmartFinances.Services.User.Jwt;
 
 namespace SmartFinances.Web.Configuration.Builder;
 
@@ -36,43 +36,6 @@ public static class GeneralConfiguration
         // Fall back to appsettings.json array
         var corsOriginsArray = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
         return corsOriginsArray ?? Array.Empty<string>();
-    }
-    
-    /// <summary>
-    /// Configures Serilog logging for non-development environments.
-    /// In development, the default ASP.NET logging pipeline is used to preserve
-    /// console formatting and avoid shipping local logs to Loki.
-    /// In production, logs are shipped to Grafana Loki via the host Docker gateway,
-    /// labeled by app name and environment.
-    /// </summary>
-    /// <param name="builder">The <see cref="WebApplicationBuilder"/> to configure.</param>
-    /// <returns>The same <see cref="WebApplicationBuilder"/> for chaining.</returns>
-    public static WebApplicationBuilder ConfigureLogging(
-        this WebApplicationBuilder builder)
-    {
-        if (builder.Environment.IsDevelopment())
-            return builder;
-        
-        var lokiUrl = builder.Environment.IsDevelopment() 
-            ? "http://100.111.130.40:3100" 
-            : "http://host.docker.internal:3100";
-
-        builder.Host.UseSerilog((context, services, configuration) => configuration
-            .ReadFrom.Configuration(context.Configuration)
-            .ReadFrom.Services(services)
-            .Enrich.FromLogContext()
-            .WriteTo.Console(
-                outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}",
-                theme: Serilog.Sinks.SystemConsole.Themes.AnsiConsoleTheme.Code,
-                applyThemeToRedirectedOutput: true
-            )
-            .WriteTo.GrafanaLoki(lokiUrl, new[]
-            {
-                new LokiLabel { Key = "app", Value = "noctua" },
-                new LokiLabel { Key = "env", Value = builder.Environment.EnvironmentName }
-            }));
-    
-        return builder;
     }
 
     /// <summary>

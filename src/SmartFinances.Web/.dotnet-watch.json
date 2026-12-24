@@ -1,0 +1,16 @@
+{
+  "watch": {
+    "ignore": [
+      "**/bin/**",
+      "**/obj/**",
+      "**/.git/**",
+      "**/node_modules/**",
+      "**/.vs/**",
+      "**/.vscode/**",
+      "**/artifacts/**",
+      "**/.DS_Store",
+      "**/dist/**",
+      "**/build/**"
+    ]
+  }
+}

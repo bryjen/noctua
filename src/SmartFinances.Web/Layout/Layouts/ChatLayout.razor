@@ -1,0 +1,188 @@
+@using SmartFinances.Web.Layout
+@using SmartFinances.Services.User.Context
+@using SmartFinances.Web.Layout.Navs
+@inherits LayoutComponentBase
+@implements IAsyncDisposable
+@inject OnboardingService OnboardingSvc
+@inject IUserContext UserContext
+@inject NavigationManager NavManager
+@inject IJSRuntime JS
+
+<div class="relative scrollbar-hide">
+    <ActivityRail />
+
+    <nav class="fixed top-0 h-screen bg-card border-r border-border z-1 overflow-hidden
+                transition-[width] duration-300 ease-in-out"
+         style="left: var(--rail-width); width: @((!Layout.LeftCollapsed) ? "var(--nav-expanded)" : "0")">
+        @switch (Layout.ActiveTab)
+        {
+            case ActivityTab.Home:
+                <NavMenu/>
+                break;
+            case ActivityTab.Chat:
+                <ChatNavMenu ActiveSessionId="@_chatSessionId"/>
+                break;
+            case ActivityTab.Investments:
+                break;
+            case ActivityTab.Debug:
+                <DebugNavMenu/>
+                break;
+        }
+    </nav>
+
+    <div class="fixed top-0 h-screen bg-card border-l border-border flex flex-col panel-width-transition z-10"
+         style="right: @(Layout.RightCollapsed ? "calc(-1 * var(--debug-collapsed))" : "0"); width: @(Layout.RightCollapsed ? "var(--debug-collapsed)" : "var(--debug-expanded)")">
+        @if (!Layout.RightCollapsed)
+        {
+            <div id="@_resizeHandleId"
+                 class="absolute left-0 top-0 h-full w-1 cursor-col-resize hover:bg-primary/40 transition-colors z-10"
+                 title="Drag to resize"></div>
+        }
+        <SidePanel Collapsed="@Layout.RightCollapsed" Context="@_sidePanelContext" />
+    </div>
+
+    <Header Collapsed="@(Layout.LeftCollapsed)" ToggleNav="@TogglePanel" RightCollapsed="@Layout.RightCollapsed" OnToggleRight="@ToggleRightPanel">
+    </Header>
+
+    <CascadingValue Value="@_sidePanelContext" IsFixed="true">
+        <main class="z-1 transition-all duration-300 ease-in-out pt-12 h-screen" style="@MainStyle">
+            @Body
+        </main>
+    </CascadingValue>
+</div>
+
+@code {
+    [CascadingParameter]
+    private LayoutState Layout { get; set; } = null!;
+
+    private readonly SidePanelContext _sidePanelContext = new();
+
+    private string? _chatSessionId;
+
+    private IJSObjectReference? _jsModule;
+    private DotNetObjectReference<ChatLayout>? _dotNetRef;
+    private readonly string _resizeHandleId = "debug-resize-handle-" + Guid.NewGuid().ToString("N")[..8];
+
+    private string MainStyle =>
+        $"margin-left: {(Layout.LeftCollapsed ? "var(--left-total-collapsed)" : "var(--left-total-expanded)")}; " +
+        $"margin-right: {(Layout.RightCollapsed ? "0" : "var(--debug-offset-expanded)")};";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("document.documentElement.classList.add", "no-scrollbar-gutter");
+            _jsModule = await JS.InvokeAsync<IJSObjectReference>("import", "./Layout/Layouts/ChatLayout.razor.js");
+            _dotNetRef = DotNetObjectReference.Create(this);
+            await _jsModule.InvokeVoidAsync("initialize", _dotNetRef, _resizeHandleId);
+        }
+        else if (!Layout.RightCollapsed && _jsModule is not null)
+        {
+            // Re-attach after the handle element is re-rendered (e.g. panel was just expanded)
+            await _jsModule.InvokeVoidAsync("initialize", _dotNetRef, _resizeHandleId);
+        }
+    }
+
+    [JSInvokable]
+    public void OnResizeDone(double widthPx)
+    {
+        // Width is already applied to the CSS variable by JS; nothing extra needed.
+        // Hook point for future persistence (e.g. localStorage via JS or user preference).
+    }
+
+    protected override void OnInitialized()
+    {
+        Layout.OnChange += StateHasChanged;
+        _sidePanelContext.OnChanged += StateHasChanged;
+        _sidePanelContext.RequestExpand = () =>
+        {
+            if (Layout.RightCollapsed)
+            {
+                Layout.RightCollapsed = false;
+                Layout.LeftCollapsed = true;
+                Layout.NotifyChanged();
+            }
+        };
+        _sidePanelContext.RequestCollapse = () =>
+        {
+            if (!Layout.RightCollapsed)
+            {
+                Layout.RightCollapsed = true;
+                Layout.NotifyChanged();
+            }
+        };
+        Layout.ActiveTab = ActivityRail.DeriveTabFromUrl(NavManager.Uri, NavManager);
+        ExtractChatSessionId();
+        NavManager.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Skip check when already navigating to onboarding (avoid redirect loop).
+        var path = NavManager.ToBaseRelativePath(NavManager.Uri).TrimStart('/');
+        if (path.StartsWith("onboarding", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            var userId = await UserContext.GetCurrentUserIdAsync();
+            var status = await OnboardingSvc.GetStatusAsync(userId);
+            if (!status.IsComplete)
+            {
+                NavManager.NavigateTo("/onboarding");
+            }
+        }
+        catch
+        {
+            // Not authenticated or user context unavailable — let the auth middleware handle it.
+        }
+    }
+
+    private void OnLocationChanged(object? _, LocationChangedEventArgs e)
+    {
+        Layout.ActiveTab = ActivityRail.DeriveTabFromUrl(e.Location, NavManager);
+        ExtractChatSessionId();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void ExtractChatSessionId()
+    {
+        if (Layout.ActiveTab == ActivityTab.Chat)
+        {
+            var uri = new Uri(NavManager.Uri);
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+            _chatSessionId = query.TryGetValue("sessionId", out var v) ? (string?)v : null;
+        }
+        else
+        {
+            _chatSessionId = null;
+        }
+    }
+
+    private void TogglePanel()
+    {
+        Layout.LeftCollapsed = !Layout.LeftCollapsed;
+        Layout.NotifyChanged();
+    }
+
+    private void ToggleRightPanel()
+    {
+        Layout.RightCollapsed = !Layout.RightCollapsed;
+        Layout.NotifyChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Layout.OnChange -= StateHasChanged;
+        _sidePanelContext.OnChanged -= StateHasChanged;
+        NavManager.LocationChanged -= OnLocationChanged;
+
+        if (_jsModule is not null)
+        {
+            try { await _jsModule.InvokeVoidAsync("dispose"); } catch { }
+            try { await _jsModule.DisposeAsync(); } catch (JSDisconnectedException) { }
+        }
+        _dotNetRef?.Dispose();
+    }
+}
+

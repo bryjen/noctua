@@ -1,0 +1,115 @@
+@namespace SmartFinances.Ui.Ai.Messages.Tools
+@using SmartFinances.Services
+@using SmartFinances.Services.User.Context
+@inject BudgetService BudgetService
+@inject IUserContext UserContext
+
+<div class="flex flex-col gap-4 text-sm font-sans">
+
+    @* Stats *@
+    <div class="flex flex-col gap-1.5 text-xs">
+        <div class="flex justify-between">
+            <span class="text-muted-foreground">Limit</span>
+            <span class="font-medium">@Vm.Budget.LimitAmount.ToString("C")</span>
+        </div>
+        <div class="flex justify-between">
+            <span class="text-muted-foreground">Spent</span>
+            <span class="font-medium">@Vm.Spent.ToString("C")</span>
+        </div>
+        <div class="flex justify-between">
+            <span class="text-muted-foreground">Remaining</span>
+            <span class="font-medium">@((Vm.Budget.LimitAmount - Vm.Spent).ToString("C"))</span>
+        </div>
+        <div class="flex justify-between">
+            <span class="text-muted-foreground">Projected</span>
+            <span class="font-medium">@Vm.Projected.ToString("C")</span>
+        </div>
+        <div class="flex justify-between">
+            <span class="text-muted-foreground">Daily</span>
+            <span class="font-medium">@Vm.DailyAllow.ToString("C")</span>
+        </div>
+    </div>
+
+    @* Subcategory chart *@
+    @if (_slices is null)
+    {
+        <p class="text-xs text-muted-foreground">Loading breakdown...</p>
+    }
+    else if (_slices.Count == 0)
+    {
+        <p class="text-xs text-muted-foreground">No subcategory data.</p>
+    }
+    else
+    {
+        <div class="flex flex-col gap-2 border-t border-border pt-4">
+            <div class="flex items-baseline gap-2">
+                <span class="text-xs font-semibold text-foreground">Breakdown</span>
+                <span class="text-[10px] text-muted-foreground uppercase tracking-wider">@_slices.Count subcategor@(_slices.Count == 1 ? "y" : "ies")</span>
+            </div>
+
+            @if (ChartTemplate is not null && _slices is not null)
+            {
+                @ChartTemplate(_slices)
+            }
+
+            <div class="flex flex-col gap-1 mt-1">
+                @{
+                    var slices = _slices ?? new();
+                }
+                @foreach (var slice in slices)
+                {
+                    var total = slices.Sum(s => s.Value);
+                    var pct = total > 0 ? (double)slice.Value / (double)total * 100 : 0;
+                    <div class="flex items-center gap-2.5 px-1.5 py-1 rounded-lg">
+                        <div class="size-2 rounded-full shrink-0" style="background-color: @slice.Color;"></div>
+                        <div class="flex items-center justify-between flex-1 min-w-0 gap-2">
+                            <span class="text-[10px] font-semibold text-foreground truncate uppercase tracking-tight">@slice.Name</span>
+                            <span class="text-[10px] text-muted-foreground font-mono whitespace-nowrap">@pct.ToString("F0")% • @slice.Value.ToString("C0")</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required BudgetToolResultView.BudgetVmDto Vm { get; set; }
+
+    [CascadingParameter(Name = "BudgetChartTemplate")]
+    public RenderFragment<IReadOnlyList<(string Name, decimal Value, string Color)>>? ChartTemplate { get; set; }
+
+    private List<(string Name, decimal Value, string Color)>? _slices;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var userId = await UserContext.GetCurrentUserIdAsync();
+            var subcategories = await BudgetService.GetSubcategorySpendAsync(
+                userId, Vm.Budget.Month, Vm.Budget.Year, Vm.Budget.Category);
+
+            _slices = subcategories
+                .Where(s => s.Spent > 0)
+                .Select((s, idx) => (
+                    Name: StripPrefix(Vm.Budget.Category, s.Subcategory),
+                    Value: s.Spent,
+                    Color: $"var(--chart-{(idx % 5) + 1})"))
+                .ToList();
+        }
+        catch
+        {
+            _slices = [];
+        }
+    }
+
+    private static string StripPrefix(string parent, string subcategory)
+    {
+        if (!subcategory.StartsWith(parent, StringComparison.OrdinalIgnoreCase))
+            return subcategory;
+
+        var trimmed = subcategory[parent.Length..].TrimStart(' ', '-', ':', '/');
+        return string.IsNullOrWhiteSpace(trimmed) ? subcategory : trimmed;
+    }
+}

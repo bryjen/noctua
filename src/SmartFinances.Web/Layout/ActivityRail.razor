@@ -1,0 +1,119 @@
+@using SmartFinances.Web.Layout
+@inherits ShadcnComponentBase
+
+@Render
+
+@code {
+    [CascadingParameter]
+    private LayoutState Layout { get; set; } = null!;
+
+    [Inject]
+    public IWebHostEnvironment Environment { get; set; } = null!;
+
+    [Inject]
+    public NavigationManager NavManager { get; set; } = null!;
+
+    private RenderFragment Render => __builder =>
+    {
+        var buttonClassCustomizable = (ActivityTab activityTab, string classes) =>
+            MergeCss(GetButtonClass(Layout.ActiveTab == activityTab), classes);
+
+        <div class="fixed left-0 top-0 h-screen w-12 bg-card border-r border-border z-10 flex flex-col items-center justify-between py-3 px-1.5">
+            @* Logo *@
+            <div class="flex-shrink-0">
+                <img src="/favicon.svg" alt="noctua" class="size-6" />
+            </div>
+
+            @* Icon buttons *@
+            <div class="flex flex-col gap-1">
+                @* Home button *@
+                <button
+                    class="@GetButtonClass(Layout.ActiveTab == ActivityTab.Home)"
+                    title="Finances"
+                    @onclick="@(() => HandleTabClick(ActivityTab.Home))">
+                    <LuLayoutDashboard class="size-5" />
+                </button>
+
+                @* Chat button *@
+                <button
+                    class="@GetButtonClass(Layout.ActiveTab == ActivityTab.Chat)"
+                    title="Chat"
+                    @onclick="@(() => HandleTabClick(ActivityTab.Chat))">
+                    <LuMessageSquareText class="size-5" />
+                </button>
+
+                @* Investments feature later *@
+                @*
+                <button
+                    class="@GetButtonClass(Layout.ActiveTab == ActivityTab.Investments)"
+                    title="Investments"
+                    @onclick="@(() => HandleTabClick(ActivityTab.Investments))">
+                    <LuChartCandlestick class="size-5" />
+                </button>
+*@
+
+                @if (Environment.IsDevelopment())
+                {
+                    <button
+                        class="@(buttonClassCustomizable(ActivityTab.Debug, "mt-4"))"
+                        title="Debug"
+                        @onclick="@(() => HandleTabClick(ActivityTab.Debug))">
+                        <LuBug class="size-5" />
+                    </button>
+                }
+            </div>
+
+            @* User menu (collapsed) at bottom *@
+            <div class="flex-shrink-0">
+                <UserNavMenu Collapsed="true" />
+            </div>
+        </div>
+    };
+
+    private string GetButtonClass(bool isActive) =>
+        isActive
+            ? "p-1.5 rounded-md cursor-pointer bg-primary/25 text-foreground transition-colors"
+            : "p-1.5 rounded-md cursor-pointer text-muted-foreground hover:bg-muted transition-colors";
+
+    private void HandleTabClick(ActivityTab tab)
+    {
+        if (tab == Layout.ActiveTab)
+        {
+            Layout.LeftCollapsed = !Layout.LeftCollapsed;
+        }
+        else
+        {
+            Layout.ActiveTab = tab;
+            Layout.LeftCollapsed = false;
+            NavManager.NavigateTo(GetDefaultUrlForTab(tab));
+        }
+        Layout.NotifyChanged();
+    }
+
+    /// <summary>
+    /// Gets the default URL for a given activity tab.
+    /// </summary>
+    public static string GetDefaultUrlForTab(ActivityTab tab) => tab switch
+    {
+        ActivityTab.Chat => "/chat",
+        ActivityTab.Debug => "/debug",
+        ActivityTab.Investments => "/investments",
+        _ => "/overview"
+    };
+
+    /// <summary>
+    /// Derives the active tab from a URL path.
+    /// </summary>
+    public static ActivityTab DeriveTabFromUrl(string url, NavigationManager navManager)
+    {
+        var path = navManager.ToBaseRelativePath(url);
+
+        return path switch
+        {
+            _ when path.StartsWith("chat", StringComparison.OrdinalIgnoreCase)        => ActivityTab.Chat,
+            _ when path.StartsWith("debug", StringComparison.OrdinalIgnoreCase)       => ActivityTab.Debug,
+            _ when path.StartsWith("investments", StringComparison.OrdinalIgnoreCase) => ActivityTab.Investments,
+            _ => ActivityTab.Home
+        };
+    }
+}

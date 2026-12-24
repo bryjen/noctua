@@ -17,6 +17,7 @@ public partial class LineChart : ComponentBase, IAsyncDisposable
 
     [Parameter, EditorRequired] public object Data { get; set; } = default!;
     [Parameter] public string Height { get; set; } = "300px";
+    [Parameter] public LineChartHoverPanel? HoverPanel { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     internal LineXAxis? XAxis { get; private set; }
@@ -139,8 +140,8 @@ public partial class LineChart : ComponentBase, IAsyncDisposable
                 Highlighted: s.Highlighted))
             .ToList();
 
-        var options = LineChartOptionBuilder.Build(Data, XAxis.DataKey, definitions, Tooltip is not null, Grid);
-        await _module.InvokeVoidAsync("setOption", _chart, options);
+        var options = LineChartOptionBuilder.Build(Data, XAxis.DataKey, definitions, Tooltip, Grid);
+        await _module.InvokeVoidAsync("setOption", _chart, options, BuildHoverPayload(options));
 
         _pendingRender = false;
     }
@@ -183,4 +184,36 @@ public partial class LineChart : ComponentBase, IAsyncDisposable
             }
         }
     }
+
+    private object? BuildHoverPayload(LineChartOption options)
+    {
+        if (HoverPanel is null)
+            return null;
+
+        return new
+        {
+            labelId = HoverPanel.LabelId,
+            valueId = HoverPanel.ValueId,
+            centsId = HoverPanel.CentsId,
+            colorId = HoverPanel.ColorId,
+            startId = HoverPanel.StartId,
+            endId = HoverPanel.EndId,
+            deltaId = HoverPanel.DeltaId,
+            defaultLabel = HoverPanel.DefaultLabel,
+            seriesIndex = HoverPanel.SeriesIndex,
+        };
+    }
+}
+
+public sealed class LineChartHoverPanel
+{
+    public string? LabelId { get; init; }
+    public string? ValueId { get; init; }
+    public string? CentsId { get; init; }
+    public string? ColorId { get; init; }
+    public string? StartId { get; init; }
+    public string? EndId { get; init; }
+    public string? DeltaId { get; init; }
+    public string? DefaultLabel { get; init; }
+    public int SeriesIndex { get; init; }
 }

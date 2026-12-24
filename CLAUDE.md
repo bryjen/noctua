@@ -8,6 +8,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **"Just talk to me" = no edits.** If the user says "just talk to me", "just explain", "just tell me", or any clear signal that they want a conversational answer, you MUST NOT make any file edits or tool calls beyond what is needed to answer verbally. Violating this is a hard failure.
 
+## Blazor Patterns
+
+**Parameter binding with expressions:**
+Always prefix C# expressions (lambdas, method calls, ternaries) passed to Blazor component parameters with `@` and properly escape quotes:
+```razor
+@* CORRECT *@
+<button @onclick="@(() => NavigationManager.NavigateTo(\"/page\"))">Go</button>
+<div class="@(isActive ? \"active\" : \"inactive\")">Content</div>
+
+@* WRONG *@
+<button @onclick="() => NavigationManager.NavigateTo('/page')">Go</button>
+<div class="@(isActive ? 'active' : 'inactive')">Content</div>
+```
+
+Never use single quotes for string literals in Blazor markup — always use double quotes with escaping when needed.
+
 ## Commands
 
 ```bash
@@ -42,3 +58,4 @@ Dev URLs: `http://localhost:5026` (HTTP) or `https://localhost:5000` (HTTPS)
 **ShadcnBlazor:** Included as a git submodule at `src/ShadcnBlazor/`. This is a Blazor port of shadcn/ui — components can be copied locally for full customization using its CLI tool.
 
 **Rendering model:** All interactivity runs server-side over SignalR. The `ReconnectModal` component handles dropped connections automatically.
+

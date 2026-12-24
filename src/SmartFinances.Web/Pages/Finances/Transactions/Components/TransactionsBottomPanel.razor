@@ -1,0 +1,18 @@
+<div id="transactions-bottom-panel" class="flex-1">
+    @* Table area *@
+    <div class="flex flex-col">
+        @if (ActiveTab == "transactions")
+        {
+            <TransactionsDataTable FilteredTransactions="@FilteredTransactions"
+                AccountLookup="@AccountLookup"
+                VisibleColumns="@VisibleColumns"
+                OnRowClick="@OnTransactionSelected"
+                IsSyncing="@IsSyncing" />
+        }
+        else if (ActiveTab == "daily")
+        {
+            <DailyAggregatesDataTable
+                DataProvider="FetchDailyAggregatesAsync" />
+        }
+    </div>
+</div>

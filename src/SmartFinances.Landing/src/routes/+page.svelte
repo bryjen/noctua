@@ -1,8 +1,9 @@
 <script lang="ts">
     import CanvasHero from '$lib/components/CanvasHero.svelte';
-    import { Button } from '$lib/components/ui/button';
-    import StickyHeader from '$lib/components/StickyHeader.svelte';
+    import HeroButton from '$lib/components/HeroButton.svelte';
+    import MainNavbar from '$lib/components/MainNavbar.svelte';
     import InteractiveCards from '$lib/components/InteractiveCards.svelte';
+    import { base } from '$app/paths';
     import { onMount, onDestroy } from 'svelte';
 
     let isHeaderVisible = false;
@@ -35,34 +36,37 @@
     <title>NOCTUA // HOME</title>
 </svelte:head>
 
-<div class="landing-page text-foreground bg-background">
-    <StickyHeader isVisible={isHeaderVisible} />
+<div class="landing-page">
+    <MainNavbar class={isHeaderVisible ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0 pointer-events-none"} />
 
     <!-- Top 75vh Hero Section -->
     <section class="hero-section" bind:this={heroSection}>
         <CanvasHero>
-            <div class="hero-actions flex gap-4 mt-16 mt-auto mb-16">
-                <Button variant="outline" 
-                    class="bg-background/80 backdrop-blur-sm border-border text-foreground hover:bg-muted font-mono h-12 px-8 rounded-full shadow-lg"
-                    onclick={() => window.location.href = 'https://noctua-demo.bryjen.net'}>
-                    <span class="mr-2 text-primary">⚲</span> Sign Up
-                </Button>
-                <Button variant="outline" 
-                    class="bg-background/80 backdrop-blur-sm border-border text-foreground hover:bg-muted font-mono h-12 px-8 rounded-full shadow-lg"
-                    onclick={() => window.location.href = 'https://noctua-demo.bryjen.net'}>
-                    <span class="mr-2 text-secondary">⎋</span> Log In
-                </Button>
-                <Button variant="outline" 
-                    class="bg-background/80 backdrop-blur-sm border-border text-foreground hover:bg-muted font-mono h-12 px-8 rounded-full shadow-lg"
-                    onclick={() => window.location.href = 'https://noctua-demo.bryjen.net'}>
-                    <span class="mr-2 text-destructive">⌬</span> Explore Demo
-                </Button>
+            <div class="hero-actions flex flex-col sm:flex-row gap-4 mt-auto mb-16 px-6 sm:px-0">
+                <HeroButton 
+                    icon="⚲" 
+                    label="Sign Up" 
+                    variant="primary"
+                    onClick={() => window.location.href = 'https://noctua.bryjen.net'} 
+                />
+                <HeroButton 
+                    icon="⎋" 
+                    label="Log In" 
+                    variant="secondary"
+                    onClick={() => window.location.href = 'https://noctua.bryjen.net'} 
+                />
+                <HeroButton 
+                    icon="⌬" 
+                    label="Explore Demo" 
+                    variant="destructive"
+                    onClick={() => window.location.href = 'https://noctua.bryjen.net'} 
+                />
             </div>
         </CanvasHero>
     </section>
 
     <!-- Below the fold content -->
-    <main class="max-w-7xl mx-auto px-6 py-16 font-mono space-y-162">
+    <main class="max-w-7xl mx-auto px-6 py-16 font-mono space-y-16">
         <!-- About Section -->
         <section class="about-section max-w-5xl">
             <div class="flex items-center gap-3 mb-8">
@@ -100,6 +104,7 @@
             </div>
         </section>
     </main>
+
 </div>
 
 <style>
@@ -111,13 +116,9 @@
     }
 
     .hero-section {
-        height: 80vh;
+        height: 80dvh; /* Use dvh for better mobile support */
         width: 100%;
         position: relative;
         border-bottom: 1px solid var(--border);
-    }
-    
-    .about-section {
-        min-height: 50vh;
     }
 </style>

@@ -13,7 +13,7 @@ internal static class LineChartOptionBuilder
         object data,
         string xAxisDataKey,
         IReadOnlyList<LineSeriesDefinition> seriesDefinitions,
-        bool showTooltip = false,
+        LineTooltip? tooltip = null,
         LineGrid? grid = null)
     {
         var rows = GetRows(data);
@@ -87,14 +87,27 @@ internal static class LineChartOptionBuilder
 
         return new LineChartOption
         {
+            Animation = false,
             Grid = gridOption,
-            Tooltip = showTooltip
+            Tooltip = tooltip is not null
                 ? new LineChartTooltipOption
                 {
                     Trigger = "axis",
                     Confine = true,
                     AppendToBody = true,
-                    AxisPointer = new LineChartAxisPointerOption { Type = "line" },
+                    Show = tooltip.Show,
+                    ShowContent = tooltip.ShowContent,
+                    AxisPointer = new LineChartAxisPointerOption
+                    {
+                        Type = "line",
+                        Show = true,
+                        LineStyle = new LineChartLineStyleOption
+                        {
+                            Width = 1,
+                            Color = "var(--muted-foreground)",
+                            Opacity = 0.6,
+                        },
+                    },
                 }
                 : null,
             XAxis = new LineChartAxisOption
@@ -225,6 +238,7 @@ internal sealed record LineSeriesDefinition(
 
 internal sealed class LineChartOption
 {
+    public bool Animation { get; init; }
     public LineChartGridOption? Grid { get; init; }
     public LineChartTooltipOption? Tooltip { get; init; }
     public required LineChartAxisOption XAxis { get; init; }
@@ -246,12 +260,16 @@ internal sealed class LineChartTooltipOption
     public required string Trigger { get; init; }
     public bool Confine { get; init; }
     public bool AppendToBody { get; init; }
+    public bool Show { get; init; } = true;
+    public bool ShowContent { get; init; } = true;
     public required LineChartAxisPointerOption AxisPointer { get; init; }
 }
 
 internal sealed class LineChartAxisPointerOption
 {
     public required string Type { get; init; }
+    public bool Show { get; init; }
+    public LineChartLineStyleOption? LineStyle { get; init; }
 }
 
 internal sealed class LineChartAxisOption

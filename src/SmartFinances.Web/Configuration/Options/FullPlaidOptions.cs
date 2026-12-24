@@ -7,47 +7,26 @@ namespace SmartFinances.Web.Configuration.Options;
 public sealed class FullPlaidOptions
 {
     public const string SectionName = "Plaid";
-    public const string PlaidOptionsCoreSectionName = "Core";
     
-    [JsonPropertyName(PlaidOptionsCoreSectionName)]
-    [ConfigurationKeyName(PlaidOptionsCoreSectionName)]
-    public PlaidOptions PlaidOptions { get; set; } = new();
-    
-    [JsonPropertyName(PlaidSecrets.SectionName)]
-    [ConfigurationKeyName(PlaidSecrets.SectionName)]
-    public PlaidSecrets Secrets { get; set; } = new();
-    
-    [JsonPropertyName(PlaidSyncOptions.SectionName)]
-    [ConfigurationKeyName(PlaidSyncOptions.SectionName)]
-    public PlaidSyncOptions SyncOptions  { get; set; } = new();
+    public string ClientId { get; set; } = string.Empty;
+    public string ClientName { get; set; } = "SmartFinances";
+    public string Language { get; set; } = "en";
+    public string[] CountryCodes { get; set; } = ["US"];
+    public ApiVersion ApiVersion { get; set; } = ApiVersion.v20200914;
+
+    public PlaidEnvOptions Sandbox { get; set; } = new();
+    public PlaidEnvOptions Production { get; set; } = new();
+    public PlaidWebhookOptions Webhook { get; set; } = new();
 }
 
-public sealed class PlaidSecrets
+public sealed class PlaidEnvOptions
 {
-    public const string SectionName = "Secrets";
-    
-    public string Sandbox { get; set; } = string.Empty;
-    public string Production { get; set; } = string.Empty;
-}
-
-public sealed class PlaidSyncOptions
-{
-    public const string SectionName = "Sync";
-    
-    /// <summary>
-    /// Public webhook URL Plaid should call for SYNC_UPDATES_AVAILABLE events.
-    /// Example: https://app.example.com/api/plaid/webhook
-    /// </summary>
+    public string Secret { get; set; } = string.Empty;
     public string? WebhookUrl { get; set; }
+}
 
-    /// <summary>
-    /// Number of historical days requested during Link token creation.
-    /// Plaid supports 1..730; default is 90.
-    /// </summary>
+public sealed class PlaidWebhookOptions
+{
     public int TransactionsDaysRequested { get; set; } = 90;
-
-    /// <summary>
-    /// Maximum retries for TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION.
-    /// </summary>
     public int MutationRetryLimit { get; set; } = 3;
 }

@@ -10,6 +10,8 @@ riderModule.iml
 /_ReSharper.Caches/
 .idea/
 SmartFinances.sln.DotSettings.user
+
+appsettings.json
 appsettings.Development.json
 appsettings.Production.json
 
@@ -19,13 +21,13 @@ src/SmartFinances.Web/smartfinances.db-shm
 src/SmartFinances.Web/smartfinances.db-wal
 !src/SmartFinances.Web/Configuration/App
 !src/SmartFinances.Web/Pages/App
+!src/SmartFinances/Configuration/App
 
 /.tmp-build
 /artifacts
 /temp
 
 .env.example
-
 
 # @* Svelte *@
 # SvelteKit specific
@@ -36,7 +38,6 @@ src/SmartFinances.Web/smartfinances.db-wal
 # Environment secrets (NEVER commit these)
 .env
 .env.*
-!.env.example
 
 # Dependencies (This folder is massive, let npm recreate it)
 node_modules/
@@ -59,3 +60,5 @@ $RECYCLE.BIN/
 # Vite/Rollup temporary files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+.ignore/
